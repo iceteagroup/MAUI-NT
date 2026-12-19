@@ -42,6 +42,9 @@ internal abstract class NtMauiApplication : MgMauiApplication
 
 	static NtMauiApplication()
 	{
+		// MAUI's Application.Quit() ("Terminate", which native MAUI's platform handlers map) ends the application.
+		Microsoft.Maui.Platform.MauiGraphics.Handlers.ApplicationHandler.CommandMapper.AppendToMapping("Terminate",
+			static (handler, _, _) => (handler.PlatformView as NtMauiApplication)?.Quit());
 		// An app configured with MAUI's UseMauiApp<App>() alone gets the NT backend right after UseMauiApp (as native MAUI's
 		// platform heads add theirs).
 		MauiAppBuilder.AppConfigured += static builder =>

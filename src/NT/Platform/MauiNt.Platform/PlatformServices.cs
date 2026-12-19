@@ -348,7 +348,7 @@ public static class PlatformServices
     }
 
     // A platform type named by the application (the AppContext switch or MAUINT_PLATFORM, an assembly-qualified name).
-    [UnconditionalSuppressMessage("Trimming", "IL2057:UnrecognizedTypeName", Justification = "The type an application names must be kept by it: the MAUI NT platform assemblies are rooted by eng/MAUI-NT/MauiNt.Trimming.targets; another platform assembly is rooted by the application that names it.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2057:UnrecognizedTypeName", Justification = "The type an application names must be kept by it: the MAUI NT platform assemblies are rooted by eng/NT/sdk/buildTransitive/MauiNt.Trimming.props; another platform assembly is rooted by the application that names it.")]
     [UnconditionalSuppressMessage("Trimming", "IL2073:ReturnValueMismatch", Justification = "As above: a kept platform type keeps its public parameterless constructor (rooted assemblies keep all members).")]
     [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
     private static Type? GetTypeByName(string name) => Type.GetType(name, throwOnError: false);

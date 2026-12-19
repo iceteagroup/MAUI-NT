@@ -218,9 +218,9 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 	{
 	}
 
-	public void OnWebMessage(string json, string sourceUri) => OnUi(() => WebMessage(json));
+	public void OnWebMessage(string json, string sourceUri) => OnUi(() => WebMessage(json, sourceUri));
 
-	protected virtual void WebMessage(string json)
+	protected virtual void WebMessage(string json, string sourceUri)
 	{
 	}
 
@@ -429,8 +429,11 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 		}
 	}
 
-	protected override void WebMessage(string json)
+	protected override void WebMessage(string json, string sourceUri)
 	{
+		// Only the application's own pages talk to .NET: a page the view navigated to (a link to another site) does not.
+		if (!IsAllowedSource(sourceUri))
+			return;
 		string? message;
 		try
 		{
@@ -442,6 +445,29 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 		}
 		if (message is not null)
 			Message(Uri.UnescapeDataString(message));
+	}
+
+	/// <summary>
+	/// Whether a message's page may reach .NET: the application's origin (<c>app://0.0.0.1/</c>), or an origin listed in
+	/// <c>MAUINT_HYBRIDWEBVIEW_ORIGINS</c> (comma-separated, such as <c>http://127.0.0.1:5173</c>: a development
+	/// server whose page uses the bridge, during development only).
+	/// </summary>
+	internal static bool IsAllowedSource(string sourceUri)
+	{
+		if (sourceUri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase))
+			return true;
+		if (!Uri.TryCreate(sourceUri, UriKind.Absolute, out var source) || source.Scheme is not ("http" or "https"))
+			return false;
+		var allowed = Environment.GetEnvironmentVariable("MAUINT_HYBRIDWEBVIEW_ORIGINS");
+		if (string.IsNullOrWhiteSpace(allowed))
+			return false;
+		foreach (var entry in allowed.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+		{
+			if (Uri.TryCreate(entry, UriKind.Absolute, out var origin)
+				&& string.Equals(origin.GetLeftPart(UriPartial.Authority), source.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
+				return true;
+		}
+		return false;
 	}
 
 	// hybridwebview.js's "<type>|<payload>" messages.

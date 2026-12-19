@@ -315,9 +315,22 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	public void SetWindowFrame(MauiRect frame)
 	{
-		_window.Move(frame.X, frame.Y);
-		_window.Resize(frame.Width, frame.Height);
+		// The platform reports the move at once (X11), before the resize: not to MAUI, which would set the old size back.
+		_settingFrame = true;
+		try
+		{
+			_window.Move(frame.X, frame.Y);
+			_window.Resize(frame.Width, frame.Height);
+		}
+		finally
+		{
+			_settingFrame = false;
+		}
+		_reportedPosition = _window.ScreenPosition;
 	}
+
+	bool _settingFrame;
+	PixelPoint? _reportedPosition;
 
 	// ── IPlatformWindowClient ───────────────────────────────────────────────
 
@@ -338,6 +351,15 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	void IPlatformWindowClient.OnMoved(PixelPoint position)
 	{
+		// MAUI's Window.X and Y follow the platform window when the user moves it (applications remember where their
+		// windows were): only a new position, and only the position (the size is OnResized's).
+		if (_settingFrame || _closed || _root?.VirtualWindow is not { } window || position == _reportedPosition)
+			return;
+		_reportedPosition = position;
+		var frame = WindowFrame;
+		var width = double.IsFinite(window.Width) && window.Width > 0 ? window.Width : frame.Width;
+		var height = double.IsFinite(window.Height) && window.Height > 0 ? window.Height : frame.Height;
+		window.FrameChanged(new MauiRect(frame.X, frame.Y, width, height));
 	}
 
 	void IPlatformWindowClient.OnExposed()
