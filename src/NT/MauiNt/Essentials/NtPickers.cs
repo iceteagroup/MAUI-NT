@@ -13,11 +13,13 @@ namespace MauiNt.Essentials;
 /// (<see cref="NtFileDialogPage"/>), the same on every platform; MAUI NT's while an MCP agent drives the application
 /// (<see cref="UseDrawnDialogs"/>).
 /// </summary>
-static class NtFileDialogs
+public static class NtFileDialogs
 {
-	internal static async Task<IReadOnlyList<string>> ShowAsync(PlatformFileDialogRequest request)
+	/// <summary>Shows an open, save or folder dialog (<see cref="PlatformFileDialogRequest.Kind"/>): the platform's, else MAUI NT's drawn one. Returns the chosen paths, none when cancelled.</summary>
+	public static async Task<IReadOnlyList<string>> ShowAsync(PlatformFileDialogRequest request)
 	{
-		if (NtEssentials.Application?.WindowHosts.LastOrDefault(h => !h.IsClosed) is { } host)
+		ArgumentNullException.ThrowIfNull(request);
+		if (request.Owner is null && NtEssentials.Application?.WindowHosts.LastOrDefault(h => !h.IsClosed) is { } host)
 			request.Owner = host.PlatformWindow;
 		if (!UseDrawnDialogs && PlatformDialogs.For(NtEssentials.Platform) is { } dialogs)
 		{
