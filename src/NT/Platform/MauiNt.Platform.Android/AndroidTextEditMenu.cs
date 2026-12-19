@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 using System;
+using System.Collections.Generic;
 using Android.Views;
 using MauiNt.Platform.Windowing;
 using ARect = Android.Graphics.Rect;
@@ -21,10 +22,16 @@ internal sealed class AndroidTextEditMenu : IPlatformTextEditMenu
     private ARect _contentRect = new();
     private PlatformEditActions _actions;
     private Action<PlatformEditActions>? _chosen;
+    private IReadOnlyList<PlatformMenuItem> _items = Array.Empty<PlatformMenuItem>();
+    private readonly Dictionary<int, PlatformMenuItem> _itemIds = new();
 
     internal AndroidTextEditMenu(AndroidPlatform platform) => _platform = platform;
 
     public bool Show(IPlatformWindow window, double x, double y, double width, double height, PlatformEditActions actions, Action<PlatformEditActions> chosen)
+        => Show(window, x, y, width, height, actions, Array.Empty<PlatformMenuItem>(), chosen);
+
+    /// <summary>The toolbar with an app's items (a context flyout's) after the text actions, as plain text actions.</summary>
+    public bool Show(IPlatformWindow window, double x, double y, double width, double height, PlatformEditActions actions, IReadOnlyList<PlatformMenuItem> items, Action<PlatformEditActions> chosen)
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(23) || window is not AndroidWindow host)
         {
@@ -41,13 +48,14 @@ internal sealed class AndroidTextEditMenu : IPlatformTextEditMenu
         {
             _contentRect = rect;
             _chosen = chosen;
-            if (_mode is not null && actions == _actions)
+            if (_mode is not null && actions == _actions && items.Count == 0 && _items.Count == 0)
             {
                 _mode.InvalidateContentRect();
                 return;
             }
 
             _actions = actions;
+            _items = items;
             _mode?.Finish();
             _mode = _platform.View.StartActionMode(new ToolbarCallback(this), ActionModeType.Floating);
         });
@@ -87,9 +95,14 @@ internal sealed class AndroidTextEditMenu : IPlatformTextEditMenu
 
             if (menu._actions.HasFlag(PlatformEditActions.SelectAll))
             {
-                items.Add(0, global::Android.Resource.Id.SelectAll, order, global::Android.Resource.String.SelectAll);
+                items.Add(0, global::Android.Resource.Id.SelectAll, order++, global::Android.Resource.String.SelectAll);
             }
 
+            // The app's items follow, in a group of their own, without pictures or sub menus.
+            menu._itemIds.Clear();
+            int id = 1000;
+            int group = 1;
+            AndroidContextMenu.Write(items, menu._items, ref id, ref group, ref order, subMenus: false, (item, source) => menu._itemIds[item.ItemId] = source);
             return true;
         }
 
@@ -97,6 +110,17 @@ internal sealed class AndroidTextEditMenu : IPlatformTextEditMenu
 
         public override bool OnActionItemClicked(ActionMode? mode, IMenuItem? item)
         {
+            if (item is not null && menu._itemIds.TryGetValue(item.ItemId, out var own))
+            {
+                if (own.IsEnabled)
+                {
+                    own.Invoked?.Invoke();
+                }
+
+                mode?.Finish();
+                return true;
+            }
+
             PlatformEditActions action = item?.ItemId switch
             {
                 global::Android.Resource.Id.Cut => PlatformEditActions.Cut,

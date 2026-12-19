@@ -212,12 +212,13 @@ public static class MgViewHandler
 
 	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MgView, MgPointerExtras> Extras = new();
 
-	/// <summary>FlyoutBase.ContextFlyout (right click or long press) and ToolTipProperties.Text (hover).</summary>
+	/// <summary>FlyoutBase.ContextFlyout (MgContextFlyouts: long press, secondary click, keyboard) and ToolTipProperties.Text (hover).</summary>
 	public static void MapPointerExtras(IViewHandler handler, IView view)
 	{
 		if (Node(handler) is not { } node)
 			return;
-		var menu = (view as IContextFlyoutElement)?.ContextFlyout as IMenuFlyout;
+		MgContextFlyouts.Register(node, view);
+		var menu = MgContextFlyouts.AreEnabled ? (view as IContextFlyoutElement)?.ContextFlyout as IMenuFlyout : null;
 		var tip = (view as IToolTipElement)?.ToolTip?.Content?.ToString();
 		node.Semantics.HasContextMenu = menu is not null;
 		// The menu's entries are custom actions too (VoiceOver's Actions rotor, TalkBack's actions menu, UIA).
@@ -225,7 +226,7 @@ public static class MgViewHandler
 			.Where(i => i.IsEnabled && i is not IMenuFlyoutSubItem && !string.IsNullOrEmpty(i.Text))
 			.Select(i => (i.Text, (Action)i.Clicked))
 			.ToArray();
-		if (menu is null && string.IsNullOrEmpty(tip))
+		if (string.IsNullOrEmpty(tip))
 		{
 			if (Extras.TryGetValue(node, out var existing))
 			{
@@ -235,7 +236,6 @@ public static class MgViewHandler
 			return;
 		}
 		var extras = Extras.GetValue(node, static n => new MgPointerExtras(n));
-		extras.Menu = menu;
 		extras.ToolTip = tip;
 	}
 
@@ -419,13 +419,12 @@ public abstract class MgViewHandler<TVirtualView, TPlatformView> : ViewHandler<T
 	protected IFontManager? FontManager => MauiContext?.Services.GetService<IFontManager>();
 }
 
-/// <summary>A node's context menu and tooltip: right click (or a touch long press) opens the menu; hovering shows the tip.</summary>
+/// <summary>A node's tooltip: hovering with the mouse shows it (context menus: <see cref="MgContextFlyouts"/>).</summary>
 internal sealed class MgPointerExtras : IDisposable
 {
 	readonly MgView _node;
 	IDispatcherTimer? _timer;
 	Point _pointer;
-	bool _longPressArmed;
 	Controls.MgToolTip? _shown;
 
 	public MgPointerExtras(MgView node)
@@ -440,58 +439,19 @@ internal sealed class MgPointerExtras : IDisposable
 		node.PointerCanceled += OnCanceled;
 	}
 
-	public IMenuFlyout? Menu { get; set; }
 	public string? ToolTip { get; set; }
 
 	void OnPressed(object? sender, MgPointerEventArgs e)
 	{
+		_timer?.Stop();
 		HideTip();
-		if (Menu is null)
-			return;
-		if (e.Buttons.HasFlag(MgPointerButtons.Secondary))
-		{
-			e.Handled = true;
-			return;
-		}
-		if (e.Device == MgPointerDevice.Touch)
-		{
-			_pointer = e.WindowPosition;
-			_longPressArmed = true;
-			Start(TimeSpan.FromMilliseconds(550), () =>
-			{
-				if (_longPressArmed)
-					ShowMenu(_pointer);
-			});
-		}
 	}
 
-	void OnReleased(object? sender, MgPointerEventArgs e)
-	{
-		_longPressArmed = false;
-		_timer?.Stop();
-		if (Menu is not null && e.Buttons.HasFlag(MgPointerButtons.Secondary))
-		{
-			e.Handled = true;
-			ShowMenu(e.WindowPosition);
-		}
-	}
+	void OnReleased(object? sender, MgPointerEventArgs e) => _timer?.Stop();
 
-	void OnMoved(object? sender, MgPointerEventArgs e)
-	{
-		if (_longPressArmed && Math.Abs(e.WindowPosition.X - _pointer.X) + Math.Abs(e.WindowPosition.Y - _pointer.Y) > 10)
-		{
-			_longPressArmed = false;
-			_timer?.Stop();
-		}
-		if (!_longPressArmed)
-			_pointer = e.WindowPosition;
-	}
+	void OnMoved(object? sender, MgPointerEventArgs e) => _pointer = e.WindowPosition;
 
-	void OnCanceled(object? sender, MgPointerEventArgs e)
-	{
-		_longPressArmed = false;
-		_timer?.Stop();
-	}
+	void OnCanceled(object? sender, MgPointerEventArgs e) => _timer?.Stop();
 
 	void OnEntered(object? sender, MgPointerEventArgs e)
 	{
@@ -516,13 +476,6 @@ internal sealed class MgPointerExtras : IDisposable
 		_timer.IsRepeating = false;
 		_timer.Tick += (_, _) => action();
 		_timer.Start();
-	}
-
-	void ShowMenu(Point at)
-	{
-		if (Menu is null || _node.Root is not { } root)
-			return;
-		Controls.MgMenu.Show(root, Controls.MgMenus.Entries(Menu.OfType<IMenuElement>()), at);
 	}
 
 	void ShowTip()

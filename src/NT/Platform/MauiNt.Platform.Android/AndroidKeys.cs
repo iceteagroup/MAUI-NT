@@ -36,7 +36,7 @@ internal static class AndroidKeys
             Keycode.Del => 0x08,                // Backspace
             Keycode.ForwardDel => 0x2E,
             Keycode.Tab => 0x09,
-            Keycode.Enter or Keycode.NumpadEnter => 0x0D,
+            Keycode.Enter or Keycode.NumpadEnter or Keycode.DpadCenter => 0x0D, // D-pad center confirms, as Enter
             Keycode.Escape => 0x1B,
             Keycode.Space => 0x20,
             Keycode.PageUp => 0x21,

@@ -103,6 +103,11 @@ public sealed partial class IosPlatform : IPlatform, IWindowingPlatform
 
     private IosTextEditMenu? _textEditMenu;
 
+    /// <summary>Gets the system's context menu: a UIKit menu where the view was pressed (<see cref="IosContextMenu"/>, iOS 17.4 and later).</summary>
+    public IPlatformContextMenu ContextMenu => _contextMenu ??= new IosContextMenu(this);
+
+    private IosContextMenu? _contextMenu;
+
     private IosDialogs? _dialogs;
 
     /// <summary>Raises the clipboard's change when another application copied since (main thread).</summary>

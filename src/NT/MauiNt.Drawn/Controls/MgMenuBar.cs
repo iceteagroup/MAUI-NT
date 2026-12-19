@@ -9,21 +9,30 @@ public static class MgMenus
 	static bool Apple => OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || MgPlatform.IsApple;
 
 	public static IReadOnlyList<MgMenuEntry> Entries(IEnumerable<IMenuElement> items)
-		=> items.Select(Entry).ToList();
+		=> Entries(items, icons: false);
 
-	static MgMenuEntry Entry(IMenuElement item) => item switch
+	/// <summary>
+	/// The entries of <paramref name="items"/>; with <paramref name="icons"/>, the items' file and font images
+	/// (<see cref="MgImages.MenuIcon"/>), as context menus show them.
+	/// </summary>
+	public static IReadOnlyList<MgMenuEntry> Entries(IEnumerable<IMenuElement> items, bool icons)
+		=> items.Select(item => Entry(item, icons)).ToList();
+
+	static MgMenuEntry Entry(IMenuElement item, bool icons) => item switch
 	{
 		IMenuFlyoutSeparator => MgMenuEntry.Separator,
 		IMenuFlyoutSubItem sub => new MgMenuEntry
 		{
 			Text = sub.Text ?? "",
 			IsEnabled = sub.IsEnabled,
-			Children = Entries(sub.OfType<IMenuElement>()),
+			Icon = icons ? MgImages.MenuIcon(sub.Source) : null,
+			Children = Entries(sub.OfType<IMenuElement>(), icons),
 		},
 		IMenuFlyoutItem flyoutItem => new MgMenuEntry
 		{
 			Text = flyoutItem.Text ?? "",
 			IsEnabled = flyoutItem.IsEnabled,
+			Icon = icons ? MgImages.MenuIcon(flyoutItem.Source) : null,
 			Shortcut = flyoutItem.KeyboardAccelerators?.FirstOrDefault() is { } accelerator ? Describe(accelerator) : null,
 			Invoked = () => flyoutItem.Clicked(),
 		},

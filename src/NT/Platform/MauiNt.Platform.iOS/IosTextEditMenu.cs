@@ -23,10 +23,15 @@ internal sealed class IosTextEditMenu : IPlatformTextEditMenu
     private CGRect _target;
     private PlatformEditActions _actions;
     private Action<PlatformEditActions>? _chosen;
+    private IReadOnlyList<PlatformMenuItem> _items = Array.Empty<PlatformMenuItem>();
 
     internal IosTextEditMenu(IosPlatform platform) => _platform = platform;
 
     public bool Show(IPlatformWindow window, double x, double y, double width, double height, PlatformEditActions actions, Action<PlatformEditActions> chosen)
+        => Show(window, x, y, width, height, actions, Array.Empty<PlatformMenuItem>(), chosen);
+
+    /// <summary>The edit menu with an app's items (a context flyout's) in a section after the system's actions.</summary>
+    public bool Show(IPlatformWindow window, double x, double y, double width, double height, PlatformEditActions actions, IReadOnlyList<PlatformMenuItem> items, Action<PlatformEditActions> chosen)
     {
         if (!OperatingSystem.IsIOSVersionAtLeast(16) || window is not IosWindow host)
         {
@@ -41,6 +46,7 @@ internal sealed class IosTextEditMenu : IPlatformTextEditMenu
         {
             _target = target;
             _actions = actions;
+            _items = items;
             _chosen = chosen;
             if (_interaction is null)
             {
@@ -72,6 +78,11 @@ internal sealed class IosTextEditMenu : IPlatformTextEditMenu
         Add(items, PlatformEditActions.Copy, "Copy");
         Add(items, PlatformEditActions.Paste, "Paste");
         Add(items, PlatformEditActions.SelectAll, "Select All");
+        if (_items.Count > 0)
+        {
+            items.Add(UIMenu.Create(string.Empty, null, UIMenuIdentifier.None, UIMenuOptions.DisplayInline, IosContextMenu.CreateMenu(_items).Children));
+        }
+
         return UIMenu.Create(items.ToArray());
     }
 

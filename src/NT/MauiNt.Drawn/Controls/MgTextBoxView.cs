@@ -610,12 +610,51 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 
 	protected override void OnPointerReleased(MgPointerEventArgs e)
 	{
-		// The text box's own menu, unless the app gave the view one (FlyoutBase.ContextFlyout takes the click first).
-		if (e.Buttons.HasFlag(MgPointerButtons.Secondary) && !HasContextMenu && Root is { } root)
+		if (e.Buttons.HasFlag(MgPointerButtons.Secondary) && Root is not null)
 		{
 			e.Handled = true;
-			MgMenu.Show(root, ContextMenuEntries(), e.WindowPosition);
+			ShowContextMenu(e.WindowPosition);
 		}
+	}
+
+	/// <summary>
+	/// The menu of a secondary click (or Shift+F10): the text's actions with the items of the context flyouts that apply
+	/// (Apple: after them, Android: before them), or the text box's own flyout instead (Windows), as .NET MAUI's text
+	/// inputs show them (<see cref="MgContextFlyouts.ForText"/>).
+	/// </summary>
+	void ShowContextMenu(Point position)
+	{
+		if (Root is not { } root)
+			return;
+		var (mode, flyouts) = MgContextFlyouts.ForText(this);
+		switch (mode)
+		{
+			case MgTextMenuFlyouts.Replace:
+				MgContextFlyouts.Show(root, MgContextFlyouts.Entries(flyouts), position);
+				break;
+			case MgTextMenuFlyouts.Merge:
+				var items = MgContextFlyouts.Entries(flyouts);
+				var entries = FlyoutItemsFirst
+					? items.Append(MgMenuEntry.Separator).Concat(ContextMenuEntries()).ToList()
+					: ContextMenuEntries().Append(MgMenuEntry.Separator).Concat(items).ToList();
+				MgContextFlyouts.Show(root, MgContextFlyouts.Tidy(entries), position);
+				break;
+			default:
+				MgContextFlyouts.Show(root, ContextMenuEntries(), position);
+				break;
+		}
+	}
+
+	static bool FlyoutItemsFirst => MgContextFlyouts.Style == MgContextFlyoutStyle.Android;
+
+	/// <summary>Shift+F10 or the menu key: the menu opens under the caret.</summary>
+	internal bool ShowContextMenuFromKeyboard()
+	{
+		if (Root is null)
+			return false;
+		var caret = ((IMgSemanticText)this).GetSemanticRangeBounds(SelectionEnd, 0);
+		ShowContextMenu(caret is { } c ? new Point(c.X, c.Bottom) : ToRoot(new Point(Width / 2, Height / 2)));
+		return true;
 	}
 
 	/// <summary>

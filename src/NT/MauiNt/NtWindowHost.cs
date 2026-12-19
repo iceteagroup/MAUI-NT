@@ -19,7 +19,7 @@ namespace MauiNt;
 /// retained bitmap (only the damage is repainted) and presented to the platform window's surface; the platform's
 /// pointer, wheel, key, text and composition events go to the scene in device-independent units.
 /// </summary>
-internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IPlatformWindowClient
+internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IMgContextMenu, IPlatformWindowClient
 {
 	readonly NtMauiApplication _application;
 	readonly IPlatformWindow _window;
@@ -111,7 +111,55 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			action => loop.Post(() => chosen((MgEditActions)action)));
 	}
 
+	public bool ShowEditMenu(MauiRect selection, MgEditActions actions, IReadOnlyList<MgMenuEntry> items, Action<MgEditActions> chosen)
+	{
+		if (SystemEditMenu is not { } menu || NtUiLoop.Current is not { } loop)
+			return false;
+		return menu.Show(_window, selection.X, selection.Y, selection.Width, selection.Height, (PlatformEditActions)actions,
+			ToPlatform(items, loop), action => loop.Post(() => chosen((MgEditActions)action)));
+	}
+
 	public void HideEditMenu() => SystemEditMenu?.Hide();
+
+	// ── IMgContextMenu ──────────────────────────────────────────────────────
+
+	// The system's context menu of a phone or tablet app (Android's, UIKit's), unless NativeUI.ContextMenu is Nt.
+	public bool ShowContextMenu(MauiPoint position, IReadOnlyList<MgMenuEntry> entries)
+	{
+		if (NativeUI.ContextMenu != NativeUIMode.Native || _platform.ContextMenu is not { } menu || NtUiLoop.Current is not { } loop)
+			return false;
+		return menu.Show(_window, position.X, position.Y, ToPlatform(entries, loop));
+	}
+
+	/// <summary>Drawn menu entries as the system's menu items: their actions run on the UI loop, pictures as PNGs.</summary>
+	static IReadOnlyList<PlatformMenuItem> ToPlatform(IReadOnlyList<MgMenuEntry> entries, NtUiLoop loop)
+		=> entries.Select(entry => entry.IsSeparator ? PlatformMenuItem.Separator : new PlatformMenuItem
+		{
+			Text = entry.Text,
+			IsEnabled = entry.IsEnabled,
+			IconPng = IconPng(entry.Icon, out var scale),
+			IconScale = scale,
+			Children = entry.Children is { } children ? ToPlatform(children, loop) : null,
+			Invoked = entry.Invoked is { } invoked ? () => loop.Post(invoked) : null,
+		}).ToList();
+
+	static byte[]? IconPng(RenderImage? image, out double scale)
+	{
+		// Pictures are drawn at twice their size (font glyphs) or their own (files); menus show them at 16 units.
+		scale = image is null ? 1 : Math.Max(1, Math.Max(image.Width, image.Height) / 16.0);
+		if (image is null)
+			return null;
+		try
+		{
+			var bitmap = image.Bitmap ?? (image.Picture is { } picture ? MgGraphics.Rasterizer?.Invoke(picture, image.Width, image.Height) : null);
+			return bitmap?.EncodePng();
+		}
+		catch (Exception ex)
+		{
+			Console.Error.WriteLine($"[maui-nt] Menu picture failed: {ex.Message}");
+			return null;
+		}
+	}
 
 	// ── IMgWindowHost ───────────────────────────────────────────────────────
 

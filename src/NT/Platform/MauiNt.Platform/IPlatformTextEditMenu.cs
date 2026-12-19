@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 using System;
+using System.Collections.Generic;
 using MauiNt.Platform.Windowing;
 
 namespace MauiNt.Platform;
@@ -35,6 +36,13 @@ public interface IPlatformTextEditMenu
     /// Returns false when the menu cannot show now (the toolkit draws its own). Called on the UI thread.
     /// </summary>
     bool Show(IPlatformWindow window, double x, double y, double width, double height, PlatformEditActions actions, Action<PlatformEditActions> chosen);
+
+    /// <summary>
+    /// Shows the menu with <paramref name="items"/> (an app's own, such as the items of a context flyout) after the
+    /// actions. Returns false when the menu cannot show them (the toolkit draws its own).
+    /// </summary>
+    bool Show(IPlatformWindow window, double x, double y, double width, double height, PlatformEditActions actions, IReadOnlyList<PlatformMenuItem> items, Action<PlatformEditActions> chosen)
+        => items.Count == 0 && Show(window, x, y, width, height, actions, chosen);
 
     /// <summary>Hides the menu.</summary>
     void Hide();

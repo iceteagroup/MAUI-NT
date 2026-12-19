@@ -63,6 +63,12 @@ public interface IPlatform
     IPlatformTextEditMenu? TextEditMenu => null;
 
     /// <summary>
+    /// Gets the system's context menu (Android's, UIKit's on iOS 17.4 and later), or null where the toolkit draws its own.
+    /// <see cref="NativeUI.ContextMenu"/> set to <see cref="NativeUIMode.Nt"/> keeps MAUI NT's.
+    /// </summary>
+    IPlatformContextMenu? ContextMenu => null;
+
+    /// <summary>
     /// Gets the system's message box and file dialogs, or null for the default: the XDG desktop portal's file chooser
     /// on Linux and the BSDs (<see cref="global::MauiNt.Platform.Dialogs.PortalDialogs"/>), and MAUI NT's own dialogs drawn by the toolkit for what the
     /// platform cannot show (see <see cref="global::MauiNt.Platform.Dialogs.IPlatformDialogs"/>).

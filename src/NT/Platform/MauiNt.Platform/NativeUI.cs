@@ -40,6 +40,7 @@ public static class NativeUI
     private static NativeUIMode? s_dialogs;
     private static NativeUIMode? s_dateTimePicker;
     private static NativeUIMode? s_textSelection;
+    private static NativeUIMode? s_contextMenu;
     private static string? s_webView;
     private static NativeUIRemoteFiles? s_remoteFiles;
     private static bool? s_mcpNativeDialogs;
@@ -79,6 +80,18 @@ public static class NativeUI
     {
         get => s_textSelection ??= ReadMode("TextSelection");
         set => s_textSelection = value;
+    }
+
+    /// <summary>
+    /// The context menus of <c>FlyoutBase.ContextFlyout</c> (MAUI NT only): the system's context menu on Android and iOS
+    /// (17.4 and later; <see cref="IPlatform.ContextMenu"/>), as .NET MAUI shows them there, or MAUI NT's drawn menu.
+    /// Other platforms always draw it. <c>MauiNt.ContextMenu</c>, <c>MAUINT_CONTEXTMENU</c>; <see cref="NativeUIMode.Native"/>
+    /// by default.
+    /// </summary>
+    public static NativeUIMode ContextMenu
+    {
+        get => s_contextMenu ??= ReadMode("ContextMenu");
+        set => s_contextMenu = value;
     }
 
     /// <summary>

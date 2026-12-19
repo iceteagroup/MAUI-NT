@@ -993,6 +993,9 @@ public sealed partial class MgRoot : MgView
 		if (button == MgPointerButtons.Primary || device != MgPointerDevice.Mouse)
 			Focus(focusTarget);
 
+		// A touch or pen press may become a long press that opens a context flyout.
+		MgContextFlyouts.OnPointerPressed(this, id, target, e);
+
 		// Ancestors see the press first (a scroll view notes where a drag may start).
 		var ancestors = new List<MgView>();
 		for (var v = target?.Parent; v is not null && v != this; v = v.Parent)
@@ -1007,6 +1010,12 @@ public sealed partial class MgRoot : MgView
 		var state = new PointerState { Target = target };
 		_pointers[id] = state;
 		var handler = Bubble(target, e, static (v, args) => v.RaisePointerPressed(args));
+		// A secondary click no view took opens the context flyout of the element (or an ancestor) on its release.
+		if (handler is null && MgContextFlyouts.TakeSecondaryPress(this, id, target, e))
+		{
+			_pointers.Remove(id);
+			return true;
+		}
 		state.Capture = handler ?? target;
 		if (state.Capture is { } captured && captured.IsEffectivelyEnabled)
 		{
@@ -1020,6 +1029,7 @@ public sealed partial class MgRoot : MgView
 	public bool OnPointerMoved(long id, Point position, MgPointerDevice device, MgPointerButtons buttons, MgKeyModifiers modifiers)
 	{
 		var e = new MgPointerEventArgs(id, position, device, buttons, modifiers);
+		MgContextFlyouts.OnPointerMoved(this, id, position);
 		if (_pointers.TryGetValue(id, out var state) && state.Capture is { } capture)
 		{
 			if (!state.Intercepted)
@@ -1094,6 +1104,8 @@ public sealed partial class MgRoot : MgView
 	public bool OnPointerReleased(long id, Point position, MgPointerDevice device, MgPointerButtons button, MgKeyModifiers modifiers)
 	{
 		var e = new MgPointerEventArgs(id, position, device, button, modifiers) { };
+		if (MgContextFlyouts.OnPointerReleased(this, id, position))
+			return true;
 		var handled = false;
 		if (_pointers.Remove(id, out var state) && state.Capture is { } capture)
 		{
@@ -1122,6 +1134,7 @@ public sealed partial class MgRoot : MgView
 
 	public void OnPointerCanceled(long id)
 	{
+		MgContextFlyouts.OnPointerCanceled(this, id);
 		if (_pointers.Remove(id, out var state) && state.Capture is { } capture)
 		{
 			var e = new MgPointerEventArgs(id, Point.Zero, MgPointerDevice.Mouse, MgPointerButtons.None, MgKeyModifiers.None);
@@ -1229,6 +1242,9 @@ public sealed partial class MgRoot : MgView
 		PreviewKeyDown?.Invoke(this, e);
 		if (e.Handled)
 			return true;
+		// Shift+F10 and the menu key (Windows), a held confirm key (Android): context flyouts.
+		if (MgContextFlyouts.OnKeyDown(this, e))
+			return true;
 		for (var v = FocusedView ?? ActiveLayer; v is not null && v != this && !e.Handled; v = v.Parent)
 			v.RaiseKeyDown(e);
 		if (e.Handled)
@@ -1262,6 +1278,8 @@ public sealed partial class MgRoot : MgView
 	{
 		var e = new MgKeyEventArgs(key, modifiers) { Code = code };
 		PreviewKeyUp?.Invoke(this, e);
+		if (MgContextFlyouts.OnKeyUp(this, e))
+			return true;
 		for (var v = FocusedView; v is not null && v != this && !e.Handled; v = v.Parent)
 			v.RaiseKeyUp(e);
 		return e.Handled;

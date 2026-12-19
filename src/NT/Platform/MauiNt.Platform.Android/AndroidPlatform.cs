@@ -121,6 +121,11 @@ public sealed partial class AndroidPlatform : IPlatform, IWindowingPlatform
 
     private AndroidTextEditMenu? _textEditMenu;
 
+    /// <summary>Gets the system's context menu: the host view's (<see cref="AndroidContextMenu"/>), where it was pressed on Android 7 and later.</summary>
+    public IPlatformContextMenu ContextMenu => _contextMenu ??= new AndroidContextMenu(this);
+
+    private AndroidContextMenu? _contextMenu;
+
     private AndroidMedia? _media;
 
     /// <inheritdoc/>

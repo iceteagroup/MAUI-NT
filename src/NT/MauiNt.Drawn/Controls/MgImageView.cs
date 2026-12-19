@@ -129,6 +129,26 @@ public static class MgImages
 		}
 	}
 
+	/// <summary>
+	/// The picture of a menu item, now: a font glyph, or a file image already loaded (one that isn't starts loading, so
+	/// the next time the menu opens shows it). Other sources show no picture, as in UIKit's context menus.
+	/// </summary>
+	public static RenderImage? MenuIcon(IImageSource? source)
+	{
+		switch (source)
+		{
+			case IFontImageSource font:
+				return RenderGlyph(font);
+			case IFileImageSource { File: { Length: > 0 } file } fileSource:
+				if (FileCache.TryGetValue(file, out var cached))
+					return cached.Image;
+				_ = LoadAsync(fileSource);
+				return null;
+			default:
+				return null;
+		}
+	}
+
 	static async Task<(RenderImage? Image, double Scale)> LoadFileAsync(string file)
 	{
 		if (string.IsNullOrEmpty(file))

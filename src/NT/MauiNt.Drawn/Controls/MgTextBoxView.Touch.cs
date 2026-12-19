@@ -26,6 +26,13 @@ public interface IMgTextEditMenu
 	/// </summary>
 	bool ShowEditMenu(Rect selection, MgEditActions actions, Action<MgEditActions> chosen);
 
+	/// <summary>
+	/// Shows the system's edit menu with <paramref name="items"/> (the items of context flyouts) after the actions; their
+	/// <see cref="MgMenuEntry.Invoked"/> run on the UI thread. False when the system can't show them (the drawn menu does).
+	/// </summary>
+	bool ShowEditMenu(Rect selection, MgEditActions actions, IReadOnlyList<MgMenuEntry> items, Action<MgEditActions> chosen)
+		=> items.Count == 0 && ShowEditMenu(selection, actions, chosen);
+
 	/// <summary>Hides the system's edit menu.</summary>
 	void HideEditMenu();
 }
@@ -106,7 +113,10 @@ public partial class MgTextBoxView
 		// The handles hang under the selection: the menu leaves them uncovered.
 		if (_handles is not null)
 			bounds = new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height + MgSelectionHandles.Size);
-		if (root.Host is IMgTextEditMenu menu && menu.ShowEditMenu(bounds, actions, EditAction))
+		// The items of the context flyouts that apply follow the text's actions (iOS's edit menu, Android's text toolbar).
+		var (mode, flyouts) = MgContextFlyouts.ForText(this);
+		IReadOnlyList<MgMenuEntry> items = mode == MgTextMenuFlyouts.Merge ? MgContextFlyouts.Entries(flyouts) : Array.Empty<MgMenuEntry>();
+		if (root.Host is IMgTextEditMenu menu && menu.ShowEditMenu(bounds, actions, items, EditAction))
 		{
 			_touchMenuShown = true;
 			return;
@@ -116,7 +126,8 @@ public partial class MgTextBoxView
 		_openingTouchMenu = true;
 		try
 		{
-			drawn = MgMenu.ShowBelow(root, ContextMenuEntries(), bounds);
+			drawn = MgMenu.ShowBelow(root, items.Count == 0 ? ContextMenuEntries()
+				: MgContextFlyouts.Tidy(ContextMenuEntries().Append(MgMenuEntry.Separator).Concat(items).ToList()), bounds);
 		}
 		finally
 		{
