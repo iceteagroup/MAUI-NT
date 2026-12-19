@@ -24,6 +24,21 @@
           Condition="('$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(RuntimeIdentifier)' == 'browser-wasm') and Exists('$(MauiNtPackageDirectory)backends/browser/build/MauiNt.Platform.Browser.targets')" />
   <Import Project="$(MSBuildThisFileDirectory)MauiNt.EntryPoint.targets" />
 
+  <!--
+    Microsoft.Web.WebView2 (the Windows web engine's package) adds its WinForms and WPF controls too, which MAUI NT does
+    not use (MauiNtKeepWebView2Controls=true keeps them for an application that does). An application published for
+    another system (a non-Windows RuntimeIdentifier) gets none of it: no Core assembly, no WebView2Loader.dll.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('win'))">
+    <WebView2NeverCopyLoaderDllToOutputDirectory Condition="'$(WebView2NeverCopyLoaderDllToOutputDirectory)' == ''">true</WebView2NeverCopyLoaderDllToOutputDirectory>
+  </PropertyGroup>
+  <Target Name="MauiNtTrimWebView2References" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'$(MauiNtKeepWebView2Controls)' != 'true' and ('%(Filename)' == 'Microsoft.Web.WebView2.WinForms' or '%(Filename)' == 'Microsoft.Web.WebView2.Wpf')" />
+      <Reference Remove="@(Reference)" Condition="'$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('win')) and '%(Filename)' == 'Microsoft.Web.WebView2.Core'" />
+    </ItemGroup>
+  </Target>
+
   <!-- Visual Studio's start button: the Android emulators and devices for one project with desktop and phone targets. -->
   <Import Project="$(MSBuildThisFileDirectory)MauiNt.SingleProject.targets" />
 </Project>
