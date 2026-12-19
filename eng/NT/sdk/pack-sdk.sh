@@ -23,9 +23,9 @@
 #   backends/ios/            MauiNt.Platform.iOS.dll, compiled against the iOS reference assembly (eng/NT/ios)
 #   backends/browser/        MauiNt.Platform.Browser.dll and its page script, native wait and build targets
 #
-# The NuGet dependencies (SDM, HarfBuzzSharp and its native assets, Clipper2, Microsoft.Extensions.*) come from the
-# Release gallery's deps.json of each target framework, as minimum versions: the NT packages float to their newest
-# version.
+# The NuGet dependencies (SDM, HarfBuzzSharp and its native assets, Clipper2, Microsoft.Extensions.*, and the WebView2
+# backend's Microsoft.Web.WebView2) come from the Release gallery's and the WebView2 backend's deps.json of each target
+# framework, as minimum versions: the NT packages float to their newest version.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 dotnet="${DOTNET:-dotnet}"
@@ -119,10 +119,15 @@ fi
 # The dependencies: the packages of the Release gallery (minimum versions), one group per target framework.
 groups=""
 for tfm in $tfms; do
-  groups+="$(python3 - "$bin/MauiNtGallery/Release/$tfm/MauiNtGallery.deps.json" "$tfm" <<'PY'
+  # The gallery's packages, and the WebView2 backend's: it references Microsoft.Web.WebView2 privately (it is loaded by
+  # name, on Windows only), so the gallery's deps.json does not list it, and without it a web view fails on Windows
+  # ("Could not load file or assembly Microsoft.Web.WebView2.Core").
+  groups+="$(python3 - "$tfm" "$bin/MauiNtGallery/Release/$tfm/MauiNtGallery.deps.json" "$bin/MauiNt.Platform.WebView2/Release/$tfm/MauiNt.Platform.WebView2.deps.json" <<'PY'
 import json, sys
-libs = json.load(open(sys.argv[1]))["libraries"]
-print(f'      <group targetFramework="{sys.argv[2]}">')
+libs = {}
+for deps in sys.argv[2:]:
+    libs.update(json.load(open(deps))["libraries"])
+print(f'      <group targetFramework="{sys.argv[1]}">')
 for key, value in sorted(libs.items()):
     if value["type"] == "package":
         name, version = key.split("/")
