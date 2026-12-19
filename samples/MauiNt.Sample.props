@@ -2,6 +2,7 @@
   <!-- What a MAUI NT application references, in this tree (the MAUI-NT package will give the same). -->
   <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
   <Import Project="$(MauiSrcDirectory)Maui.InTree.props" />
+  <Import Project="$(MauiRootDirectory)eng/NT/sdk/buildTransitive/MauiNt.Trimming.props" />
   <ItemGroup>
     <ProjectReference Include="$(MauiSrcDirectory)NT\MauiNt\MauiNt.csproj" />
     <ProjectReference Include="$(MauiSrcDirectory)Controls\src\Core\Controls.Core.csproj" />

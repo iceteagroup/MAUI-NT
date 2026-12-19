@@ -33,4 +33,6 @@
     <Using Include="Microsoft.Maui.Storage" />
     <Using Include="MauiNt" />
   </ItemGroup>
+  <!-- A trimmed or Native AOT application keeps the NT backends of its system (docs/AOT.md). -->
+  <Import Project="$(MSBuildThisFileDirectory)MauiNt.Trimming.props" />
 </Project>
