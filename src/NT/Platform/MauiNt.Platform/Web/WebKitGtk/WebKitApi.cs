@@ -314,9 +314,28 @@ internal static unsafe class WebKitApi
     /// <summary>Gets <see cref="NotInstalled"/> when none of <paramref name="names"/> loads, else null (loads nothing else).</summary>
     internal static string? FindWebKit(string[] names, out nint webkit) => TryOpen(out webkit, names) ? null : NotInstalled;
 
+    /// <summary>
+    /// MAUI NT draws a web view's frames itself (it copies them into the window), so WebKit's GPU compositing and DMA-BUF
+    /// renderer only cost memory: about 140 MB per application in the web process. Off unless the environment sets them
+    /// (<c>WEBKIT_DISABLE_COMPOSITING_MODE=0</c> and <c>WEBKIT_DISABLE_DMABUF_RENDERER=0</c> keep WebKit's own, for WebGL
+    /// or heavy 3D CSS). Set before WebKit loads; its web process inherits them.
+    /// </summary>
+    private static void KeepGpuPathsOff()
+    {
+        try
+        {
+            SetEnv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 0);
+            SetEnv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+        }
+    }
+
     private static string? Load()
     {
         KeepJavaScriptCoreOffSignals();
+        KeepGpuPathsOff();
         if (FindWebKit(WebKitLibraries, out nint webkit) is { } missing)
         {
             return missing;
