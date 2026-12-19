@@ -1,9 +1,19 @@
+#nullable enable
 using System.Threading.Tasks;
 
 namespace Microsoft.Maui.ApplicationModel
 {
 	public static partial class Permissions
 	{
+		/// <summary>
+		/// Represents the platform-specific abstract base class for all permissions on this platform.
+		/// </summary>
+		/// <summary>
+		/// MAUI NT (docs/PATCHES.md): how the platform answers for a permission (the permission's type, and whether to
+		/// ask the user); null: granted, as desktops grant applications everything the user can do.
+		/// </summary>
+		internal static System.Func<System.Type, bool, Task<PermissionStatus>>? NtStatus { get; set; }
+
 		/// <summary>
 		/// Represents the platform-specific abstract base class for all permissions on this platform.
 		/// </summary>
@@ -18,19 +28,19 @@ namespace Microsoft.Maui.ApplicationModel
 
 			/// <inheritdoc/>
 			public override Task<PermissionStatus> CheckStatusAsync() =>
-				throw ExceptionUtils.NotSupportedOrImplementedException;
+				NtStatus?.Invoke(GetType(), false) ?? Task.FromResult(PermissionStatus.Granted);
 
 			/// <inheritdoc/>
 			public override Task<PermissionStatus> RequestAsync() =>
-				throw ExceptionUtils.NotSupportedOrImplementedException;
+				NtStatus?.Invoke(GetType(), true) ?? Task.FromResult(PermissionStatus.Granted);
 
 			/// <inheritdoc/>
-			public override void EnsureDeclared() =>
-				throw ExceptionUtils.NotSupportedOrImplementedException;
+			public override void EnsureDeclared()
+			{
+			}
 
 			/// <inheritdoc/>
-			public override bool ShouldShowRationale() =>
-				throw ExceptionUtils.NotSupportedOrImplementedException;
+			public override bool ShouldShowRationale() => false;
 		}
 
 		public partial class Battery : BasePlatformPermission

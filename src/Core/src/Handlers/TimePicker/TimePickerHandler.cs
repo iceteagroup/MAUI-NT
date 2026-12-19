@@ -1,14 +1,4 @@
-﻿#if IOS && !MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiTimePicker;
-#elif MACCATALYST
-using PlatformView = UIKit.UIDatePicker;
-#elif ANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiTimePicker;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.TimePicker;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {
@@ -16,19 +6,13 @@ namespace Microsoft.Maui.Handlers
 	{
 		public static IPropertyMapper<ITimePicker, ITimePickerHandler> Mapper = new PropertyMapper<ITimePicker, ITimePickerHandler>(ViewHandler.ViewMapper)
 		{
-#if IOS || ANDROID || WINDOWS
-			[nameof(ITimePicker.Background)] = MapBackground,
-#endif
-#if IOS || ANDROID
-			[nameof(ITimePicker.FlowDirection)] = MapFlowDirection,
-#endif
 			[nameof(ITimePicker.CharacterSpacing)] = MapCharacterSpacing,
 			[nameof(ITimePicker.Font)] = MapFont,
 			[nameof(ITimePicker.Format)] = MapFormat,
 			[nameof(ITimePicker.TextColor)] = MapTextColor,
 			[nameof(ITimePicker.Time)] = MapTime,
 			[nameof(ITimePicker.IsOpen)] = MapIsOpen,
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<ITimePicker, ITimePickerHandler> CommandMapper = new(ViewCommandMapper)
 		{

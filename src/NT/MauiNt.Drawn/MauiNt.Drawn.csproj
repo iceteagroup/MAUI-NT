@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <!--
+    MAUI NT's drawn handlers: every MAUI view drawn through Microsoft.Maui.Graphics' ICanvas (the scene tree, text
+    layout with HarfBuzz, input, focus, accessibility, gestures and the handlers for every control). Imported from
+    shinyorg/mauiplatforms' Platform.Maui.Graphics (MIT, docs/DRAWN.md for the commit and the changes), built against
+    this tree's MAUI instead of the Microsoft.Maui.Controls package. Hosts (MauiNt) add the window, input and canvas.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Drawn</AssemblyName>
+    <RootNamespace>Microsoft.Maui.Platform.MauiGraphics</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsTrimmable>true</IsTrimmable>
+    <DefineConstants>$(DefineConstants);MAUIGRAPHICS;DRAWN</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MauiNt" />
+    <InternalsVisibleTo Include="MauiNt.Sdm" />
+    <InternalsVisibleTo Include="MauiNt.Themes" />
+    <InternalsVisibleTo Include="MauiNt.Modern" />
+    <InternalsVisibleTo Include="MauiNt.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MauiSrcDirectory)Controls\src\Core\Controls.Core.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Controls\src\Xaml\Controls.Xaml.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Core\src\Core.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Essentials\src\Essentials.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Graphics\src\Graphics\Graphics.csproj" />
+    <!-- HarfBuzz text shaping, font tables and metrics; the native library comes with the package. -->
+    <PackageReference Include="HarfBuzzSharp" Version="$(HarfBuzzSharpVersion)" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="$(HarfBuzzSharpVersion)" />
+    <!-- Path unions (SVG clip paths). Pure managed. -->
+    <PackageReference Include="Clipper2" Version="$(Clipper2Version)" />
+    <None Include="buildTransitive\Platform.Maui.Graphics.props" Pack="true" PackagePath="build;buildTransitive" />
+  </ItemGroup>
+</Project>

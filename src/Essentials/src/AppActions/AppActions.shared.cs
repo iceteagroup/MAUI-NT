@@ -2,9 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-#if ANDROID
-using Android.Content;
-#endif
 
 namespace Microsoft.Maui.ApplicationModel
 {
@@ -48,35 +45,6 @@ namespace Microsoft.Maui.ApplicationModel
 	/// </summary>
 	public interface IPlatformAppActions
 	{
-#if WINDOWS
-		/// <summary>
-		/// The lifecycle event that is triggered when this app is launched.
-		/// </summary>
-		/// <param name="e">Event arguments containing information about the launch of the application.</param>
-		/// <returns>A <see cref="Task"/> object with the current status of the asynchronous operation.</returns>
-		Task OnLaunched(UI.Xaml.LaunchActivatedEventArgs e);
-#elif IOS || MACCATALYST
-		/// <summary>
-		/// The lifecycle event that is triggered when the user selects an app action.
-		/// </summary>
-		/// <param name="application">The <see cref="UIKit.UIApplication"/> instance this action is performed for.</param>
-		/// <param name="shortcutItem">The shortcut item that was chosen from the app icon.</param>
-		/// <param name="completionHandler">Invoked once to report whether the action was handled.</param>
-		/// <remarks>Handler failures are reported as unsuccessful before their exceptions are propagated.</remarks>
-		void PerformActionForShortcutItem(UIKit.UIApplication application, UIKit.UIApplicationShortcutItem shortcutItem, UIKit.UIOperationHandler completionHandler);
-#elif ANDROID
-		/// <summary>
-		/// The lifecycle event that is triggered when this app is launched.
-		/// </summary>
-		/// <param name="intent">The provided <see cref="Intent"/> to launch this app with.</param>
-		void OnNewIntent(Intent? intent);
-
-		/// <summary>
-		/// The lifecycle event that is triggered when this app is launched.
-		/// </summary>
-		/// <param name="intent">The provided <see cref="Intent"/> to resume this app with.</param>
-		void OnResume(Intent? intent);
-#endif
 	}
 
 	/// <summary>
@@ -130,10 +98,6 @@ namespace Microsoft.Maui.ApplicationModel
 		public static IAppActions Current =>
 			EssentialsImplementation.GetOrCreate(ref currentImplementation, static () => new AppActionsImplementation());
 
-		// App action intents can only be meaningful after app code or the DI bridge created or set
-		// the implementation, so lifecycle forwarding does not create one.
-		internal static IAppActions? CurrentIfCreated => System.Threading.Volatile.Read(ref currentImplementation);
-
 		internal static void SetCurrent(IAppActions? implementation) =>
 			EssentialsImplementation.Set(ref currentImplementation, implementation);
 	}
@@ -151,42 +115,6 @@ namespace Microsoft.Maui.ApplicationModel
 			return platform;
 		}
 
-#if WINDOWS
-		/// <summary>
-		/// The lifecycle event that is triggered when this app is launched.
-		/// </summary>
-		/// <param name="appActions">Instance of the <see cref="IAppActions"/> object this event is invoked on.</param>
-		/// <param name="e">Event arguments containing information about the launch of the application.</param>
-		/// <returns>A <see cref="Task"/> object with the current status of the asynchronous operation.</returns>
-		public static Task OnLaunched(this IAppActions appActions, UI.Xaml.LaunchActivatedEventArgs e) =>
-			appActions.AsPlatform().OnLaunched(e);
-#elif IOS || MACCATALYST
-		/// <summary>
-		/// The lifecycle event that is triggered when the user selects an app action.
-		/// </summary>
-		/// <param name="appActions">Instance of the <see cref="IAppActions"/> object this event is invoked on.</param>
-		/// <param name="application">The <see cref="UIKit.UIApplication"/> instance this action is performed for.</param>
-		/// <param name="shortcutItem">The shortcut item that was chosen from the app icon.</param>
-		/// <param name="completionHandler">Invoked once to report whether the action was handled.</param>
-		public static void PerformActionForShortcutItem(this IAppActions appActions, UIKit.UIApplication application, UIKit.UIApplicationShortcutItem shortcutItem, UIKit.UIOperationHandler completionHandler) =>
-			appActions.AsPlatform().PerformActionForShortcutItem(application, shortcutItem, completionHandler);
-#elif ANDROID
-		/// <summary>
-		/// The lifecycle event that is triggered when this app is launched.
-		/// </summary>
-		/// <param name="appActions">Instance of the <see cref="IAppActions"/> object this event is invoked on.</param>
-		/// <param name="intent">The provided <see cref="Intent"/> to launch this app with.</param>
-		public static void OnNewIntent(this IAppActions appActions, Intent? intent) =>
-			appActions.AsPlatform().OnNewIntent(intent);
-
-		/// <summary>
-		/// The lifecycle event that is triggered when this app is launched.
-		/// </summary>
-		/// <param name="appActions">Instance of the <see cref="IAppActions"/> object this event is invoked on.</param>
-		/// <param name="intent">The provided <see cref="Intent"/> to resume this app with.</param>
-		public static void OnResume(this IAppActions appActions, Intent? intent) =>
-			appActions.AsPlatform().OnResume(intent);
-#endif
 	}
 
 	/// <summary>

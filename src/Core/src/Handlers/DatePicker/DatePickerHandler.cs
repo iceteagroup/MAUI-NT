@@ -1,14 +1,4 @@
-﻿#if IOS && !MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiDatePicker;
-#elif MACCATALYST
-using PlatformView = UIKit.UIDatePicker;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiDatePicker;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.CalendarDatePicker;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {
@@ -20,12 +10,6 @@ namespace Microsoft.Maui.Handlers
 	{
 		public static IPropertyMapper<IDatePicker, IDatePickerHandler> Mapper = new PropertyMapper<IDatePicker, IDatePickerHandler>(ViewHandler.ViewMapper)
 		{
-#if ANDROID || WINDOWS
-			[nameof(IDatePicker.Background)] = MapBackground,
-#elif IOS
-			[nameof(IDatePicker.Background)] = MapBackground,
-			[nameof(IDatePicker.FlowDirection)] = MapFlowDirection,
-#endif
 			[nameof(IDatePicker.CharacterSpacing)] = MapCharacterSpacing,
 			[nameof(IDatePicker.Date)] = MapDate,
 			[nameof(IDatePicker.Font)] = MapFont,
@@ -34,7 +18,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IDatePicker.MinimumDate)] = MapMinimumDate,
 			[nameof(IDatePicker.TextColor)] = MapTextColor,
 			[nameof(IDatePicker.IsOpen)] = MapIsOpen,
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IPicker, IDatePickerHandler> CommandMapper = new(ViewCommandMapper)
 		{
@@ -58,23 +42,7 @@ namespace Microsoft.Maui.Handlers
 
 		PlatformView IDatePickerHandler.PlatformView => PlatformView;
 
-#if ANDROID || WINDOWS
-		/// <summary>
-		/// Maps the abstract <see cref="IView.Background"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="datePicker">The associated <see cref="IDatePicker"/> instance.</param>
-		public static partial void MapBackground(IDatePickerHandler handler, IDatePicker datePicker);
-#endif
 
-#if IOS || MACCATALYST
-		/// <summary>
-		/// Maps the abstract <see cref="IView.FlowDirection"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="datePicker">The associated <see cref="IDatePicker"/> instance.</param>
-		public static partial void MapFlowDirection(IDatePickerHandler handler, IDatePicker datePicker);
-#endif
 
 		/// <summary>
 		/// Maps the abstract <see cref="IDatePicker.Format"/> property to the platform-specific implementations.

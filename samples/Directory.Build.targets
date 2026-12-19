@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
+  <Import Project="$(MauiSrcDirectory)Maui.InTree.targets" />
+  <PropertyGroup>
+    <RunAnalyzers>false</RunAnalyzers>
+  </PropertyGroup>
+  <Import Project="$(MauiRootDirectory)eng/NT/sdk/buildTransitive/MauiNt.EntryPoint.targets" Condition="'$(SampleProject)' == 'true'" />
+</Project>

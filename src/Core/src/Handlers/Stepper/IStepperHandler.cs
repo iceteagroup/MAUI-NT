@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIStepper;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiStepper;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.MauiStepper;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

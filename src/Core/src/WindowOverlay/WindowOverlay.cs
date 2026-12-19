@@ -3,15 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Maui.Graphics;
 
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIView;
-#elif __ANDROID__
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-#elif !PLATFORM
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui
 {

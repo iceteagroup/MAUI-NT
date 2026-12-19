@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>MauiNtGallery</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+</Project>

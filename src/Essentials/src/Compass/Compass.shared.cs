@@ -48,12 +48,6 @@ namespace Microsoft.Maui.Devices.Sensors
 	/// </summary>
 	public interface IPlatformCompass
 	{
-#if IOS || MACCATALYST
-		/// <summary>
-		/// Gets or sets if heading calibration should be shown.
-		/// </summary>
-		bool ShouldDisplayHeadingCalibration { get; set; }
-#endif
 	}
 
 	/// <summary>
@@ -111,26 +105,6 @@ namespace Microsoft.Maui.Devices.Sensors
 		public static void Stop()
 			=> Current.Stop();
 
-#if IOS || MACCATALYST
-		/// <summary>
-		/// Gets or sets a value specifying whether the calibration screen should be displayed.
-		/// </summary>
-		/// <remarks>Only available on iOS.</remarks>
-		public static bool ShouldDisplayHeadingCalibration
-		{
-			get
-			{
-				if (Current is IPlatformCompass c)
-					return c.ShouldDisplayHeadingCalibration;
-				return false;
-			}
-			set
-			{
-				if (Current is IPlatformCompass c)
-					c.ShouldDisplayHeadingCalibration = value;
-			}
-		}
-#endif
 
 		static ICompass Current => Devices.Sensors.Compass.Default;
 
@@ -151,19 +125,6 @@ namespace Microsoft.Maui.Devices.Sensors
 	/// </summary>
 	public static class CompassExtensions
 	{
-#if IOS || MACCATALYST
-		/// <summary>
-		/// Gets or sets a value specifying whether the calibration screen should be displayed.
-		/// </summary>
-		/// <remarks>Only available on iOS.</remarks>
-		public static void SetShouldDisplayHeadingCalibration(this ICompass compass, bool shouldDisplay)
-		{
-			if (compass is IPlatformCompass platform)
-			{
-				platform.ShouldDisplayHeadingCalibration = shouldDisplay;
-			}
-		}
-#endif
 	}
 
 	/// <summary>

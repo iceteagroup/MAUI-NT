@@ -74,19 +74,5 @@ namespace Microsoft.Maui
 			}
 		}
 
-#if WINDOWS
-		public static async void RunAndReport<T>(this TaskCompletionSource<T> request, global::Windows.Foundation.IAsyncOperation<T> task)
-		{
-			try
-			{
-				var result = await task;
-				request.SetResult(result);
-			}
-			catch (Exception ex)
-			{
-				request.SetException(ex);
-			}
-		}
-#endif
 	}
 }

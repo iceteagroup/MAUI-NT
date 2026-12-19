@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The NT platform backend for web browsers on the other side of a network (docs/REMOTE.md): the
+    application runs on a server, and a browser shows it over a WebSocket (client/: the page and its scripts, served by
+    the application itself or by maui-nt serve). Selected by MAUINT_PLATFORM=remote (or MAUINT_PLATFORM=remote; maui-nt
+    serve sets both); never chosen by default. MAUI NT's port is toolkit-neutral: what it asks of the elements (the soft
+    keyboard, the end of the application) goes through IRemoteToolkit, which MAUI NT's host implements; touch is the
+    mouse plus pans as wheel steps.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Platform.Remote</AssemblyName>
+    <RootNamespace>MauiNt.Platform.Remote</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CLSCompliant>false</CLSCompliant>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CA1416;CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Platform\MauiNt.Platform.csproj" />
+  </ItemGroup>
+  <!-- The page and the scripts it serves to the browser; maui-nt serve (MauiNt.Runner) embeds the same files. -->
+  <ItemGroup>
+    <EmbeddedResource Include="client/index.html" LogicalName="MauiNt.Remote.index.html" />
+    <EmbeddedResource Include="client/*.js" LogicalName="MauiNt.Remote.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

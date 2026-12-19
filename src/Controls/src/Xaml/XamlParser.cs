@@ -392,7 +392,10 @@ namespace Microsoft.Maui.Controls.Xaml
 			//we know thos assemblies, they are fine in maui or x xmlns
 			if (assemblyName.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase)
 				|| assemblyName.StartsWith("System", StringComparison.OrdinalIgnoreCase)
-				|| assemblyName.StartsWith("mscorlib", StringComparison.OrdinalIgnoreCase))
+				|| assemblyName.StartsWith("mscorlib", StringComparison.OrdinalIgnoreCase)
+				// MAUI NT's own assemblies map their controls into MAUI's namespace (MauiNt.Modern, docs/MODERN.md): those
+				// names exactly, not any assembly named MauiNt.*.
+				|| IsMauiNtAssembly(assemblyName))
 				return true;
 
 			return false;
@@ -541,5 +544,15 @@ namespace Microsoft.Maui.Controls.Xaml
 			from.GetCustomAttributes<InternalsVisibleToAttribute>().Any(ca =>
 				ca.AssemblyName.StartsWith(to.GetName().Name, StringComparison.InvariantCulture));
 #endif
+
+		// MAUI NT's assemblies (src/NT), which may map types into MAUI's protected XML namespaces. The name may be an
+		// assembly's display name ("MauiNt.Modern, Version=..."): its simple name is compared. The same list is in
+		// src/Controls/src/Build.Tasks/XmlTypeExtensions.cs (the XAML compiler's check): a new assembly that maps types goes in both.
+		static bool IsMauiNtAssembly(string assemblyName)
+		{
+			int comma = assemblyName.IndexOf(",", StringComparison.Ordinal);
+			return (comma < 0 ? assemblyName : assemblyName.Substring(0, comma)).Trim()
+				is "MauiNt" or "MauiNt.Drawn" or "MauiNt.Modern" or "MauiNt.Themes" or "MauiNt.Sdm" or "MauiNt.Automation";
+		}
 	}
 }

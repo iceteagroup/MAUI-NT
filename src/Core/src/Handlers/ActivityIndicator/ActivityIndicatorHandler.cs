@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiActivityIndicator;
-#elif MONOANDROID
-using PlatformView = Android.Widget.ProgressBar;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.ProgressRing;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {
@@ -20,15 +12,6 @@ namespace Microsoft.Maui.Handlers
 		{
 			[nameof(IActivityIndicator.Color)] = MapColor,
 			[nameof(IActivityIndicator.IsRunning)] = MapIsRunning,
-#if __ANDROID__ || __IOS__ || MACCATALYST
-			// Android/iOS do not respect both properties independently, so we handle Visibility explicitly
-			[nameof(IActivityIndicator.Visibility)] = MapIsRunning,
-#endif
-#if WINDOWS
-			[nameof(IActivityIndicator.Width)] = MapWidth,
-			[nameof(IActivityIndicator.Height)] = MapHeight,
-			[nameof(IActivityIndicator.Background)] = MapBackground,
-#endif
 		};
 
 		public static CommandMapper<IActivityIndicator, IActivityIndicatorHandler> CommandMapper = new(ViewCommandMapper);
@@ -66,27 +49,5 @@ namespace Microsoft.Maui.Handlers
 		/// <param name="activityIndicator">The associated <see cref="IActivityIndicator"/> instance.</param>
 		public static partial void MapColor(IActivityIndicatorHandler handler, IActivityIndicator activityIndicator);
 
-#if WINDOWS
-		/// <summary>
-		/// Maps the abstract <see cref="IView.Width"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="activityIndicator">The associated <see cref="IActivityIndicator"/> instance.</param>
-		public static partial void MapWidth(IActivityIndicatorHandler handler, IActivityIndicator activityIndicator);
-
-		/// <summary>
-		/// Maps the abstract <see cref="IView.Height"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="activityIndicator">The associated <see cref="IActivityIndicator"/> instance.</param>
-		public static partial void MapHeight(IActivityIndicatorHandler handler, IActivityIndicator activityIndicator);
-
-		/// <summary>
-		/// Maps the abstract <see cref="IView.Background"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="activityIndicator">The associated <see cref="IActivityIndicator"/> instance.</param>
-		public static partial void MapBackground(IActivityIndicatorHandler handler, IActivityIndicator activityIndicator);
-#endif
 	}
 }

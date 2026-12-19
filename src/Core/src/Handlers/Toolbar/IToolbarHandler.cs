@@ -1,12 +1,4 @@
-﻿#if IOS || MACCATALYST
-using PlatformView = UIKit.UINavigationBar;
-#elif MONOANDROID
-using PlatformView = Google.Android.Material.AppBar.MaterialToolbar;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.MauiToolbar;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

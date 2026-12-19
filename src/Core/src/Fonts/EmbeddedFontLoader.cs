@@ -1,8 +1,5 @@
 #nullable enable
 using System;
-#if __ANDROID__
-using System.IO;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -11,6 +8,10 @@ namespace Microsoft.Maui
 	{
 		readonly IServiceProvider? _serviceProvider;
 
+#if !NET6_0_OR_GREATER
+		// The .NET 6+ linker won't need this
+		// Make sure to test with full linking on before removing
+#endif
 		/// <summary>
 		/// Creates a new <see cref="EmbeddedFontLoader"/> instance.
 		/// </summary>
@@ -25,9 +26,6 @@ namespace Microsoft.Maui
 		/// <param name="serviceProvider">The applications <see cref="IServiceProvider"/>.
 		/// Typically this is provided through dependency injection.</param>
 		public EmbeddedFontLoader(IServiceProvider? serviceProvider = null)
-#if __ANDROID__
-			: base(Path.GetTempPath, serviceProvider)
-#endif
 		{
 			_serviceProvider = serviceProvider;
 		}

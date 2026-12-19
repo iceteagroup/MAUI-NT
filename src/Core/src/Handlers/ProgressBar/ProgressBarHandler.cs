@@ -1,13 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIProgressView;
-#elif MONOANDROID
-using PlatformView = Android.Widget.ProgressBar;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.ProgressBar;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -17,9 +9,6 @@ namespace Microsoft.Maui.Handlers
 		{
 			[nameof(IProgress.Progress)] = MapProgress,
 			[nameof(IProgress.ProgressColor)] = MapProgressColor,
-#if __IOS__ || MACCATALYST
-			[nameof(IView.FlowDirection)] = MapFlowDirection,
-#endif
 		};
 
 		public static CommandMapper<IProgress, IProgressBarHandler> CommandMapper = new(ViewCommandMapper)

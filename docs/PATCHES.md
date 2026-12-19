@@ -1,0 +1,99 @@
+# Changes to upstream dotnet/maui files
+
+MAUI NT keeps the dotnet/maui sources (imported at tag `11.0.20`, commit `85a476d`, 24 November 2026) and changes
+them as little as possible, so upstream releases can be merged. Every edit of an upstream file is listed here. New
+MAUI NT files are not listed: `eng/NT/`, `src/NT/`, `samples/`, `docs/` and `build.sh`.
+
+## Import
+
+The first commit of the tree is the upstream tag, unchanged, except for the native UI test suites, which were never
+imported: `src/Controls/tests/TestCases.*` (the UI test host app and its Android, iOS, Mac and WinUI suites),
+`src/Controls/tests/ManualTests` and `src/Controls/tests/DeviceTests` (830 MB, mostly screenshots of the native
+renderers).
+
+## Native platform code (removed)
+
+MAUI NT draws every control itself, so the native handlers, renderers and platform projects are deleted. The removal
+is mechanical; to repeat it on a newer upstream tag:
+
+1. Delete these directories: `src/Compatibility` (the Xamarin.Forms renderers), `src/BlazorWebView`,
+   `src/Templates`, `src/Workload` (except `src/Workload/Microsoft.Maui.Sdk/Sdk`, the MSBuild SDK that in-tree
+   projects import), `src/SingleProject` (Resizetizer: per-platform image, icon and splash generation),
+   `src/ProfiledAot`, `src/Provisioning`, `src/DotNet` (the local workload install), `src/Core/AndroidNative`,
+   `src/Core/AppleNative`, `src/Controls/Foldable`, `src/Graphics/src/Graphics.Win2D`,
+   `src/Graphics/src/Graphics.Skia`, `src/Graphics/src/Graphics.Skia.WPF`, the native samples
+   (`src/Controls/samples`, `src/Essentials/samples`, `src/Graphics/samples`, `src/TestUtils/samples`), the device
+   and UI test infrastructure (`src/Core/tests/DeviceTests`, `src/Core/tests/DeviceTests.Shared`,
+   `src/Core/tests/Benchmarks.Droid`, `src/Essentials/test/DeviceTests`, `src/Graphics/tests/DeviceTests`,
+   `src/TestUtils/src/DeviceTests*`, `src/TestUtils/src/UITest.*`, `src/TestUtils/src/VisualTestUtils*`,
+   `src/TestUtils/src/Microsoft.Maui.IntegrationTests`, `src/TestUtils/tests/*`) and the Windows designer assemblies
+   (`src/Controls/src/Core.Design`, `src/Controls/src/Xaml.Design`, `src/Controls/tests/Core.Design.UnitTests`).
+2. Delete every directory named `Android`, `iOS`, `Windows`, `Tizen`, `MacCatalyst`, `Mac`, `MaciOS` or `Platforms`
+   under `src` (not `src/Graphics/tests/Graphics.Tests/TestImages`), and every file whose name has a platform part:
+   `*.Android.cs`, `*.iOS.cs`, `*.MacCatalyst.cs`, `*.Windows.cs`, `*.Tizen.cs`, `*.Mac.cs`, `*.MaciOS.cs`, `*.uwp.cs`,
+   `*.macos.cs`, `*.tvos.cs`, `*.watchos.cs`, `*.Windows.xaml(.cs)` and their combinations (`Foo.ios.tvos.cs`),
+   except Essentials' `*.netstandard.*.cs`, which are the implementations without a platform.
+3. Remove the platform branches of `#if` in every C# file with `eng/NT/tools/ppstrip.py`, with these symbols
+   undefined: `ANDROID`, `__ANDROID__`, `MONOANDROID`, `IOS`, `__IOS__`, `MACCATALYST`, `__MACCATALYST__`, `WINDOWS`,
+   `WINDOWS_UWP`, `TIZEN`, `__TIZEN__`, `MACOS`, `__MACOS__`, `TVOS`, `__TVOS__`, `WATCHOS`, `__WATCHOS__`,
+   `PLATFORM`, `__MOBILE__`, `UAP`, `NETFX_CORE`, `__UNIFIED__`. Conditions it cannot decide (other symbols) are
+   kept. At 11.0.20 this changed 237 files and removed 8,400 lines.
+4. Delete the upstream repository infrastructure that only builds, tests or ships the native platforms or runs on
+   Microsoft's systems: `.azuredevops`, `.github` (replaced by MAUI NT's), `.vscode`, `AGENTS.md`, `grounding`,
+   `es-metadata.yml`, `helix.*`, the Cake build (`build.cake`, `build.ps1`, `build.cmd`, `build.sh`, `eng/cake`),
+   `loc`, `docs` (replaced by MAUI NT's), `coverage.runsettings`, the solutions and solution filters (replaced by
+   `MAUI-NT.slnx`), and in `eng`: `pipelines`, `automation`, `devices`, `provisioning`, `Localize`, `helix*`,
+   `*.slnf`, `AndroidX.targets`, `init.gradle`, `ingest-maven-deps.sh`, `release-rollover.json`,
+   `test-configuration.json`, `optimizationData.targets` (Android MIBC profiles).
+
+## Edited upstream files
+
+| File | Change | Reason |
+|---|---|---|
+| `README.md`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.TXT` | replaced | MAUI NT project files; dotnet/maui's license and notices are kept in `THIRD-PARTY-NOTICES.TXT` |
+| `Directory.Build.props` | `Include{Windows,MacOS,Android,MacCatalyst,Ios}TargetFrameworks` are false | no platform target frameworks |
+| `Directory.Build.props` | `_MauiDotNetVersionMajor` 10, `_MauiDotNetTfms`: `$(_MauiDotNetTfm)` (`net10.0`) | the libraries, NT projects and desktop samples build for .NET 10 only, like WPF-NT and WinForms-NT |
+| `global.json`, `eng/common`, `eng/Versions.props`, `eng/Version.Details.xml` | the .NET 10 SDK (10.0.112) and Arcade 10 (10.0.0-beta.26506.126, `eng/common` from WPF-NT); `Microsoft.Extensions.*`, ASP.NET Core and EF Core packages at 10.0.16; `MajorVersion`/`AssemblyVersion` stay 11 (the dotnet/maui source version) | the repository builds with the .NET 10 SDK, in Visual Studio 2022 17.14 or later |
+| `Directory.Build.targets` | no `eng/AndroidX.targets` | Android removed |
+| `src/{Graphics/src/Graphics,Essentials/src,Core/src,Core/maps/src,Controls/src/Core,Controls/src/Xaml,Controls/src/NuGet,Controls/Maps/src}/*.csproj`, `src/Core/tests/ExternalBackend/Core.ExternalBackend.csproj` | target frameworks `netstandard2.0;$(_MauiDotNetTfms)`, that is `netstandard2.0;net10.0` (no `netstandard2.1`, no platform frameworks); the platform item and property groups removed; no `Workload/Shared/LibraryPacks.targets` | no native platforms; `netstandard2.0` stays for the XAML compiler (`Controls.Build.Tasks`), which runs in every MSBuild |
+| `src/Core/src/Core.csproj` | no `AppleBindings.targets` | Apple native bindings removed |
+| `src/Controls/tests/Core.UnitTests/Controls.Core.UnitTests.csproj`, `src/Controls/tests/ExternalGestureBackend/Controls.Tests.ExternalGestureBackend.csproj`, `src/Core/tests/UnitTests/Core.UnitTests.csproj`, `src/Controls/tests/CustomAttributes/Controls.CustomAttributes.csproj` | target frameworks `$(_MauiDotNetTfms)` (`CustomAttributes`: `netstandard2.0;$(_MauiDotNetTfms)`) | the unit tests run on .NET 10 |
+| `src/Controls/src/Core/AppThemeBinding.cs` | public from `NET10_0_OR_GREATER` (upstream: `NET11_0_OR_GREATER`) | the API is public on .NET 10; MAUI NT's drawn handlers use it |
+| `src/Core/src/Primitives/GridLength.cs` | the `string` implicit operator from `NET10_0_OR_GREATER` (upstream: `NET11_0_OR_GREATER`) | the API is public on .NET 10 |
+| `src/Controls/src/Build.Tasks/Controls.Build.Tasks.csproj`, `src/Graphics/src/Text.Markdig/Graphics.Text.Markdig.csproj` | no `LibraryPacks.targets`, no MIBC optimization data | workload packs and Android profiles removed |
+| `src/Core/src/Core.csproj`, `src/Core/src/HybridWebViewSourceGen/Core.HybridWebViewSourceGen.csproj`, `src/Controls/src/BindingSourceGen/Controls.BindingSourceGen.csproj`, `src/Controls/src/SourceGen/Controls.SourceGen.csproj`, `src/Controls/src/Build.Tasks/Controls.Build.Tasks.csproj` | the copy to `.buildtasks` skips unchanged files; `Microsoft.Maui.Core.BundledVersions.targets` (generated per target framework) is copied only when its text differs | every build of an in-tree project rewrote the build-task targets all in-tree projects import, so a build running beside another build or a design-time evaluation (the designer's) made it fail with an import "not found" |
+| `src/MultiTargeting.targets` | the platform-only property and item groups removed | no native platforms |
+| `src/Maui.InTree.props`, `src/Maui.InTree.targets` | no Resizetizer; no platform-specific build task paths; the error names `build.sh`'s first step | Resizetizer removed |
+| `src/Controls/src/Xaml/XamlLoader.Design.cs` (new), `src/Controls/src/Xaml/PublicAPI/{net,netstandard}/PublicAPI.Unshipped.txt` | `Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoader`: loads XAML into a root with the design-time properties, collects every problem instead of stopping, and returns the object created for each element with its line and position; sets `DesignMode.IsDesignModeEnabled` | the MAUI-NT Designer (iceteagroup/MAUI-NT-Designer) needs the object of each XAML element; `XamlLoader` is internal |
+| `src/Controls/src/Xaml/{CreateValuesVisitor,ApplyPropertiesVisitor,XamlServiceProvider}.cs` | an element's type is resolved against `XamlLoader.AssemblyFor(rootElement)` instead of `rootElement.GetType().Assembly`: the designer's root assembly for a root `DesignXamlLoader` loaded (kept with the root in a `ConditionalWeakTable`, so a DataTemplate or ControlTemplate inflated later, when its items are realized, resolves the same way), else the root's own assembly as upstream; an application pays one volatile read. With an exception handler (the designer's), a template whose root element could not be created makes null instead of throwing `KeyNotFoundException` from `LoadTemplate` (without a handler the load throws first, as upstream) | the designer loads a page into its MAUI base type, while its unqualified `clr-namespace:` names refer to the project's assembly; a template that fails when its items are realized must not make the document's every layout throw |
+| `src/Core/src/Layouts/GridLayoutManager.cs`, `src/Controls/src/Core/Layout/Layout.cs` (`LayoutManager` internal) | the last arrange keeps its `GridStructure` and origin (two field writes); internal `ArrangedColumnEdges` and `ArrangedRowEdges` compute the column and row edges from them when asked; `DesignXamlLoader.TryGetGridEdges` reads them | the designer draws a Grid's rails where the last arrange put its tracks; an application allocates nothing for it |
+| `src/Core/tests/UnitTests/Core.UnitTests.csproj` | no embedded iOS compatibility string resources and external-backend project files | their tests are removed |
+| `src/Core/tests/UnitTests/{LocalizationTests.cs,Handlers/ExternalBackendTargetFrameworkTests.cs}` | deleted | they test the iOS renderers' localized strings and the native target frameworks |
+| `src/Controls/tests/SourceGen.UnitTests/{SourceGen.UnitTests.csproj,SourceGeneratorDriver.cs}` | no BlazorWebView reference | BlazorWebView removed |
+| `src/Controls/tests/SourceGen.UnitTests/InitializeComponent/UnresolvedType.cs` (`UnresolvedWithClrNamespace`), `XamlHotReloadCrossProjectIsolationTests.cs` (`BlazorPatchDoesNotLeakIntoPlainProjectWithSameAssemblyName`) | test removed | they compile BlazorWebView pages |
+| `src/Controls/tests/Xaml.Benchmarks` | deleted | does not build without the upstream SDK's preview features |
+| `src/Graphics/tests/Graphics.Tests/{Graphics.Tests.csproj,SkiaCanvasTests.cs,SkiaSharpScenarioTests.cs,ImageAssert.cs,TestImages}` | no SkiaSharp; the Skia canvas tests deleted | Graphics.Skia removed (MAUI NT draws with System.Drawing.Managed) |
+| `src/Essentials/src/AssemblyInfo/AssemblyInfo.shared.cs` | `InternalsVisibleTo("MauiNt")` | MAUI NT's host sets the Essentials implementations (`SetDefault`, `SetCurrent`, docs/DEVICE.md) |
+| `src/Essentials/src/FileSystem/FileSystem.netstandard.cs` | managed folders (XDG data and cache, the user's local application data), packaged files next to the application, content types from the extension, `FileBase` read from its path | the implementation without a native platform is MAUI NT's; `FileResult.OpenReadAsync` threw |
+| `src/Essentials/src/Permissions/Permissions.netstandard.cs` | `Permissions.NtStatus` hook; granted without one, `EnsureDeclared` does nothing, no rationale | the platform's permissions (Android, iOS, the browser), a desktop's otherwise |
+| `src/Essentials/src/FilePicker/FilePicker.netstandard.watchos.tvos.cs` | the standard file types are extensions | the static file types threw when the type loaded |
+| `src/Essentials/src/FilePicker/FilePicker.shared.cs` | `GetPlatformFileType` falls back to the WinUI, Mac, Linux and Browser entries, then any | one drawn platform for every operating system: an application's types for other platforms still apply |
+| `src/Controls/tests/Xaml.UnitTests/{MockSourceGenerator.cs,AssemblyInfoTests.cs}`, `src/Core/tests/UnitTests/Core.UnitTests.csproj` | the repository root is found by `MAUI-NT.slnx` instead of `Microsoft.Maui.sln` | solution replaced |
+| `src/Controls/src/Xaml/XamlParser.cs`, `src/Controls/src/Build.Tasks/XmlTypeExtensions.cs` (`ValidateProtectedXmlns`) | MAUI NT's assemblies, by exact simple name (of the assembly's display name; `MauiNt`, `MauiNt.Drawn`, `MauiNt.Modern`, `MauiNt.Themes`, `MauiNt.Sdm`, `MauiNt.Automation`; not any `MauiNt.*`), may map types into MAUI's protected XML namespace | MauiNt.Modern's controls are in MAUI's default namespace (docs/MODERN.md); the source generator accepted them, the runtime XAML parser (the designer's loader) and XamlC refused them |
+| `src/Core/src/Hosting/MauiAppBuilder.cs` (and `PublicAPI.Unshipped.txt`), `src/Controls/src/Core/Hosting/AppHostBuilderExtensions.cs` | a static `AppConfigured` event, raised once per builder by `UseMauiApp` after Controls remaps its handler mappers (or by `Build()` if `UseMauiApp` wasn't called) | the NT backend registers itself in an app configured with `UseMauiApp<App>()` alone, as native MAUI's platform heads do |
+| `src/Controls/src/Core/Application/Application.cs` (and `PublicAPI.Unshipped.txt`) | `Application.ThemeMode`, a bindable string, and an internal static hook raised when it changes | the theme is chosen on the application, in App.xaml or at run time, as WPF NT's `Application.ThemeMode` and WinForms NT's `Application.SetTheme`; the NT host applies it |
+
+## Designer hooks in MAUI NT's own files
+
+MAUI NT's own files (`src/NT/`) are not upstream files, but the hooks the MAUI-NT Designer needs are listed here so
+they are kept when those files change.
+
+| File | Change | Reason |
+|---|---|---|
+| `src/NT/MauiNt.Drawn/Platform/IMgTextBaseline.cs` (new), `src/NT/MauiNt.Drawn/Controls/{MgLabelView,MgTextBoxView,MgButtonView,MgPickers}.cs` | `IMgTextBaseline.FirstBaseline`: the baseline of the first line of text a Label, Entry, Editor, Button or picker field draws, in its own coordinates, from the same text layout it draws | the designer's baseline snaplines align text the way MAUI NT draws it |
+| `src/NT/MauiNt/Essentials/NtDeviceState.cs` (`NtDeviceInfo.Idiom`) | `MAUINT_DEVICE_IDIOM` overrides the idiom, as `MAUINT_DEVICE_PLATFORM` overrides the platform | the designer previews a page as a phone, a tablet or a desktop (OnIdiom, `DeviceInfo.Idiom`) |
+| `src/NT/MauiNt.Drawn/Controls/{MgTabBar,MgMenuBar,MgNavigationBar}.cs`, `src/NT/MauiNt.Drawn/Handlers/ShellHandler.cs` (`MgShellFlyoutList`) | `MgTabBar.TabBounds(index)`, `MgMenuBarView.TitleBounds(index)`, `MgNavigationBar.ToolbarItemView(item)` and `TitleView`, `MgShellFlyoutList.RowBounds(element)`: where a tab, a menu title, a toolbar item's button and a flyout row are drawn, in the view's own coordinates (read-only) | the designer lays out Shell's items, sections and contents, a TabbedPage's pages, toolbar and menu bar items at the chrome MAUI NT draws for them, so they are selected there (page roots) |
+| `src/NT/MauiNt.Drawn/Handlers/NavigationPageHandler.cs` (`MgTransitions`) | `SlideIn` and `FadeIn` put the page where it ends at once under `MgAccessibilitySettings.ReduceMotion`, as the settings' documentation says the drawn transitions do | the designer sets ReduceMotion and draws no animation frames: a Shell or TabbedPage tab it switches to stayed at opacity 0 |
+| `src/NT/MauiNt.Drawn/Platform/MgRoot.cs` | `MgRoot.PaintsBackground` (true by default): when false, `RecordFrame` and `RecordViewport` leave the window transparent instead of drawing the theme's background | the designer draws extension adorners (a design assembly's `AdornerProvider`) in a window of their own and sends them as a transparent layer above the document |
+| `src/NT/MauiNt.Sdm/{SdmShadow,SdmCanvas,SdmPlatform}.cs` | a drop shadow's blur is clamped (sigma 100) and its working buffers are pooled; a shadow larger than 16M pixels with its margins is blurred at 1/2, 1/3... of the resolution and drawn scaled up (bilinear) instead of not at all; only a caster over 64M pixels has no shadow. Shadows of normal size take the same path as before | the designer renders a whole page at once (a large artboard, a high zoom): a wide blur over it allocated without bound, and a cap that skipped the shadow made it vanish |
+| `src/NT/MauiNt/MauiNt.csproj` | `InternalsVisibleTo("MauiNT.Designer.SurfaceHost")` | the designer's surface host runs MAUI NT itself: a `NtMauiApplication` of its own on the headless platform, a `NtWindowHost` per document (its `MgRoot` is what the designer renders and hit-tests), posts to `NtUiLoop`. Apps don't see the host classes; only the designer's host does (by simple name: the assemblies are not strong-named) |

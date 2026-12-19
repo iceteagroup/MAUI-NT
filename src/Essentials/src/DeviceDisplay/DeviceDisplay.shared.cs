@@ -70,11 +70,6 @@ namespace Microsoft.Maui.Devices
 			remove => Current.MainDisplayInfoChanged -= value;
 		}
 
-#if WINDOWS
-		internal const float BaseLogicalDpi = 96.0f;
-#elif ANDROID
-		internal const float BaseLogicalDpi = 160.0f;
-#endif
 
 		static IDeviceDisplay? currentImplementation;
 

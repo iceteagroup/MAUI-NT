@@ -1,12 +1,4 @@
-#if IOS || MACCATALYST
-using PlatformView = UIKit.UIView;
-#elif ANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-#elif !PLATFORM
 using PlatformView = System.Object;
-#endif
 using System;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Handlers;
@@ -85,18 +77,6 @@ namespace Microsoft.Maui
 
 		internal static bool CanInvokeMappers(this IElementHandler viewHandler)
 		{
-#if ANDROID
-			var platformView = viewHandler?.PlatformView;
-
-			if (platformView is PlatformView androidView && androidView.IsDisposed())
-				return false;
-#endif
-#if WINDOWS
-			if (viewHandler?.MauiContext is MauiContext mc && mc.IsWindowScopeDisposed)
-			{
-				return false;
-			}
-#endif
 
 			return true;
 		}

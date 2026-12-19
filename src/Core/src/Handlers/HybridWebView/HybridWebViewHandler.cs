@@ -1,22 +1,6 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = WebKit.WKWebView;
-using HeaderPairType = Foundation.NSObject;
-#elif MONOANDROID
-using PlatformView = Android.Webkit.WebView;
+﻿using PlatformView = System.Object;
 using HeaderPairType = System.String;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.WebView2;
-using HeaderPairType = System.String;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-using HeaderPairType = System.String;
-#endif
 
-#if __ANDROID__
-using Android.Webkit;
-#elif __IOS__
-using WebKit;
-#endif
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Maui.Storage;
@@ -46,11 +30,7 @@ namespace Microsoft.Maui.Handlers
 		private static readonly string AppHostAddress = "0.0.0.1";
 
 		private static readonly string AppHostScheme =
-#if IOS || MACCATALYST
-			"app";
-#else
 			"https";
-#endif
 
 		/// <summary>
 		/// Gets the application's base URI. Defaults to <c>https://0.0.0.1/</c> on Windows and Android,
@@ -71,9 +51,6 @@ namespace Microsoft.Maui.Handlers
 
 		public static IPropertyMapper<IHybridWebView, IHybridWebViewHandler> Mapper = new PropertyMapper<IHybridWebView, IHybridWebViewHandler>(ViewHandler.ViewMapper)
 		{
-#if WINDOWS || IOS || MACCATALYST
-			[nameof(IView.FlowDirection)] = MapFlowDirection,
-#endif
 		};
 
 		public static CommandMapper<IHybridWebView, IHybridWebViewHandler> CommandMapper = new(ViewCommandMapper)
@@ -109,7 +86,11 @@ namespace Microsoft.Maui.Handlers
 			{
 				throw new ArgumentException("The raw message cannot be null or empty.", nameof(rawMessage));
 			}
+#if !NETSTANDARD2_0
 			var indexOfPipe = rawMessage.IndexOf('|', StringComparison.Ordinal);
+#else
+			var indexOfPipe = rawMessage.IndexOf("|", StringComparison.Ordinal);
+#endif
 			if (indexOfPipe == -1)
 			{
 				throw new ArgumentException($"The raw message must contain a pipe character ('|').", nameof(rawMessage));
@@ -123,7 +104,11 @@ namespace Microsoft.Maui.Handlers
 				case "__InvokeJavaScriptFailed":
 				case "__InvokeJavaScriptCompleted":
 					{
+#if !NETSTANDARD2_0
 						var indexOfPipeInContent = messageContent.IndexOf('|', StringComparison.Ordinal);
+#else
+						var indexOfPipeInContent = messageContent.IndexOf("|", StringComparison.Ordinal);
+#endif
 						if (indexOfPipeInContent == -1)
 						{
 							throw new ArgumentException($"The '{messageType}' message content must contain a pipe character ('|').", nameof(rawMessage));
@@ -263,86 +248,10 @@ namespace Microsoft.Maui.Handlers
 
 
 
-#if PLATFORM
-		public static async void MapEvaluateJavaScriptAsync(IHybridWebViewHandler handler, IHybridWebView hybridWebView, object? arg)
-		{
-			if (arg is not EvaluateJavaScriptAsyncRequest request)
-			{
-				return;
-			}
-
-			try
-			{
-				if (((IElementHandler)handler).PlatformView is not MauiHybridWebView)
-				{
-					request.TrySetCanceled();
-					return;
-				}
-
-				var script = request.Script;
-				// Make all the platforms mimic Android's implementation, which is by far the most complete.
-				if (!OperatingSystem.IsAndroid())
-				{
-					script = WebViewHelper.EscapeJsString(script);
-
-					if (!OperatingSystem.IsWindows())
-					{
-						script = $"try{{JSON.stringify(eval('{script}'))}}catch(e){{'null'}};";
-					}
-					else
-					{
-						script = $"try{{eval('{script}')}}catch(e){{'null'}};";
-					}
-				}
-
-				var innerRequest = new EvaluateJavaScriptAsyncRequest(script);
-				EvaluateJavaScript(handler, hybridWebView, innerRequest);
-
-				var result = await innerRequest.Task;
-
-				if (result == "null")
-				{
-					result = null;
-				}
-				else if (result != null)
-				{
-					result = result.Trim('"');
-				}
-
-				request.TrySetResult(result!);
-			}
-			catch (OperationCanceledException)
-			{
-				request.TrySetCanceled();
-			}
-			catch (Exception ex)
-			{
-				request.TrySetException(ex);
-			}
-		}
-#endif
 
 		public static async void MapInvokeJavaScriptAsync(IHybridWebViewHandler handler, IHybridWebView hybridWebView, object? arg)
 		{
-#if PLATFORM
-			if (arg is not HybridWebViewInvokeJavaScriptRequest invokeJavaScriptRequest)
-			{
-				return;
-			}
-
-			try
-			{
-				var result = await MapInvokeJavaScriptAsyncImpl(handler, hybridWebView, invokeJavaScriptRequest);
-
-				invokeJavaScriptRequest.SetResult(result);
-			}
-			catch (Exception ex)
-			{
-				invokeJavaScriptRequest.SetException(ex);
-			}
-#else
 			await Task.CompletedTask;
-#endif
 		}
 
 		static async Task<object?> MapInvokeJavaScriptAsyncImpl(IHybridWebViewHandler handler, IHybridWebView hybridWebView, HybridWebViewInvokeJavaScriptRequest invokeJavaScriptRequest)
@@ -437,13 +346,8 @@ namespace Microsoft.Maui.Handlers
 
 			foreach (var header in headers)
 			{
-#if IOS || MACCATALYST
-				var name = header.Key?.ToString();
-				var value = header.Value?.ToString();
-#else
 				var name = header.Key;
 				var value = header.Value;
-#endif
 
 				// Is this from the script
 				hasExpectedToken = hasExpectedToken || IsExpectedHeader((name, value), (InvokeDotNetTokenHeaderName, InvokeDotNetTokenHeaderValue));
@@ -460,6 +364,8 @@ namespace Microsoft.Maui.Handlers
 			return false;
 		}
 
+#if !NETSTANDARD
 		internal static readonly FileExtensionContentTypeProvider ContentTypeProvider = new();
+#endif
 	}
 }

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>MauiNtThemeBuilder</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+  <ItemGroup>
+    <Compile Include="../MauiNtGallery/Pages/*.cs" Link="Gallery/%(Filename)%(Extension)" />
+    <MauiXaml Include="../MauiNtGallery/Pages/*.xaml" Link="Gallery/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

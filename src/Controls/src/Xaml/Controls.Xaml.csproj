@@ -1,21 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<MemorySafetyRulesVersion>2</MemorySafetyRulesVersion>
-		<TargetFrameworks>$(_MauiDotNetTfm);$(MauiPlatforms)</TargetFrameworks>
-		<TargetFrameworks Condition="'$(IncludePreviousTfms)' == 'true'">$(TargetFrameworks);$(_MauiPreviousDotNetTfm);$(MauiPreviousPlatforms)</TargetFrameworks>
+		<TargetFrameworks>netstandard2.0;$(_MauiDotNetTfms)</TargetFrameworks>
 		<AssemblyName>Microsoft.Maui.Controls.Xaml</AssemblyName>
 		<RootNamespace>Microsoft.Maui.Controls.Xaml</RootNamespace>
-		<IsTrimmable>true</IsTrimmable>
+		<IsTrimmable Condition="!$(TargetFramework.StartsWith('netstandard'))">true</IsTrimmable>
 		<_MauiDesignDllBuild Condition=" '$(OS)' != 'Unix' ">True</_MauiDesignDllBuild>
 		<NoWarn>$(NoWarn);CA2200;RS0041</NoWarn>
 		<WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 	</PropertyGroup>
 
-	<PropertyGroup Condition="$(TargetFramework.Contains('-windows')) == true ">
-		<NoWarn>$(NoWarn);CA1416</NoWarn>
-	</PropertyGroup>
 
 	<PropertyGroup>
 		<!-- NuGet package information -->
@@ -24,7 +19,7 @@
 		<Description>.NET Multi-platform App UI (.NET MAUI) is a cross-platform framework for creating native mobile and desktop apps with C# and XAML. This package only contains the XAML tooling. Please install the Microsoft.Maui.Controls package to start using .NET MAUI.</Description>
 	</PropertyGroup>
 
-	<PropertyGroup>
+	<PropertyGroup Condition="!$(TargetFramework.StartsWith('netstandard'))">
 		<IsAotCompatible>true</IsAotCompatible>
 		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
 		<EnableAotAnalyzer>true</EnableAotAnalyzer>
@@ -62,7 +57,6 @@
 		</ItemGroup>
 	</Target>
 
-	<Import Project="$(MauiSrcDirectory)Workload\Shared\LibraryPacks.targets" />
 
 	<Import Project="$(MauiSrcDirectory)PublicAPI.targets" />
 

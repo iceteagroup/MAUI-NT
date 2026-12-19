@@ -1,13 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = MapKit.IMKAnnotation;
-#elif MONOANDROID
-using Android.Gms.Maps;
-using PlatformView = Android.Gms.Maps.Model.MarkerOptions;
-#elif WINDOWS
-using PlatformView = System.Object;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Maps.Handlers
 {

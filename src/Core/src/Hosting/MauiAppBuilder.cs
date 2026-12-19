@@ -29,10 +29,9 @@ namespace Microsoft.Maui.Hosting
 		{
 			// Lazy-load these classes, so they aren't created if they are never used.
 			// Don't capture the 'this' variable in AddSingleton, so MauiAppBuilder can be GC'd.
-			var services = Services;
 			var configuration = new Lazy<ConfigurationManager>(() => new ConfigurationManager());
 			var hostEnvironment = new Lazy<MauiHostEnvironment>(() => new MauiHostEnvironment());
-			var metricsBuilder = new Lazy<MauiMetricsBuilder>(() => new MauiMetricsBuilder(services));
+			var metricsBuilder = new Lazy<MauiMetricsBuilder>(() => new MauiMetricsBuilder(Services));
 			Services.AddSingleton<IConfiguration>(sp => configuration.Value);
 			Services.AddSingleton<IHostEnvironment>(sp => hostEnvironment.Value);
 			Services.AddSingleton<IMetricsBuilder>(sp => metricsBuilder.Value);
@@ -60,9 +59,6 @@ namespace Microsoft.Maui.Hosting
 
 				this.UseEssentials();
 
-#if WINDOWS
-				this.Services.TryAddEnumerable(ServiceDescriptor.Transient<IMauiInitializeService, MauiCoreInitializer>());
-#endif
 			}
 		}
 
@@ -70,27 +66,6 @@ namespace Microsoft.Maui.Hosting
 		{
 			public void Initialize(IServiceProvider services)
 			{
-#if WINDOWS
-				// WORKAROUND: use the MAUI dispatcher instead of the OS dispatcher to
-				// avoid crashing: https://github.com/microsoft/WindowsAppSDK/issues/2451
-				var dispatcher = services.GetRequiredApplicationDispatcher();
-				if (dispatcher.IsDispatchRequired)
-					dispatcher.Dispatch(() => SetupResources());
-				else
-					SetupResources();
-
-				static void SetupResources()
-				{
-					if (UI.Xaml.Application.Current?.Resources is not UI.Xaml.ResourceDictionary resources)
-						return;
-
-					// WinUI
-					resources.AddLibraryResources<UI.Xaml.Controls.XamlControlsResources>();
-
-					// Microsoft.Maui
-					resources.AddLibraryResources("MicrosoftMauiCoreIncluded", "ms-appx:///Microsoft.Maui/Platform/Windows/Styles/Resources.xbf");
-				}
-#endif
 			}
 		}
 
@@ -180,11 +155,29 @@ namespace Microsoft.Maui.Hosting
 		}
 
 		/// <summary>
+		/// MAUI NT: raised once per builder when the app is configured: by <c>UseMauiApp</c> after Controls has set up its
+		/// handler mappings, or else by <see cref="Build"/> before the services are built. The platform backend adds what it
+		/// needs (its handlers and services) to an app configured with <c>UseMauiApp</c> alone.
+		/// </summary>
+		public static event Action<MauiAppBuilder>? AppConfigured;
+
+		bool _appConfiguredRaised;
+
+		internal void RaiseAppConfigured()
+		{
+			if (_appConfiguredRaised)
+				return;
+			_appConfiguredRaised = true;
+			AppConfigured?.Invoke(this);
+		}
+
+		/// <summary>
 		/// Builds the <see cref="MauiApp"/>.
 		/// </summary>
 		/// <returns>A configured <see cref="MauiApp"/>.</returns>
 		public MauiApp Build()
 		{
+			RaiseAppConfigured();
 			ConfigureDefaultLogging();
 
 			IServiceProvider serviceProvider = _createServiceProvider != null

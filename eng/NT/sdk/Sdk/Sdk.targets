@@ -1,0 +1,6 @@
+<Project>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <ItemGroup>
+    <PackageReference Include="IceTeaGroup.MAUI-NT" Version="$(MauiNtVersion)" IsImplicitlyDefined="true" />
+  </ItemGroup>
+</Project>

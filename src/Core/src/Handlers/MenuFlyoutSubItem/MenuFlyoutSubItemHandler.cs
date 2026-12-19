@@ -1,15 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-#if IOS || MACCATALYST
-using PlatformView = UIKit.UIMenu;
-#elif MONOANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -17,14 +9,6 @@ namespace Microsoft.Maui.Handlers
 	{
 		public static IPropertyMapper<IMenuFlyoutSubItem, IMenuFlyoutSubItemHandler> Mapper = new PropertyMapper<IMenuFlyoutSubItem, IMenuFlyoutSubItemHandler>(ElementMapper)
 		{
-#if WINDOWS
-			[nameof(IMenuFlyoutSubItem.Text)] = MapText,
-			[nameof(IMenuFlyoutSubItem.KeyboardAccelerators)] = MapKeyboardAccelerators,
-			[nameof(IMenuFlyoutSubItem.Source)] = MapSource,
-#endif
-#if MACCATALYST || IOS || WINDOWS
-			[nameof(IMenuFlyoutSubItem.IsEnabled)] = MapIsEnabled,
-#endif
 		};
 
 		public static CommandMapper<IMenuFlyoutSubItem, IMenuFlyoutSubItemHandler> CommandMapper = new(ElementCommandMapper)
@@ -35,17 +19,11 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IMenuFlyoutSubItemHandler.Insert)] = MapInsert,
 		};
 
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		public MenuFlyoutSubItemHandler() : this(Mapper, CommandMapper)
 		{
 
 		}
 
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		public MenuFlyoutSubItemHandler(IPropertyMapper mapper, CommandMapper? commandMapper = null) : base(mapper, commandMapper)
 		{
 
@@ -79,17 +57,8 @@ namespace Microsoft.Maui.Handlers
 		{
 			handler.Clear();
 		}
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		IMenuFlyoutSubItem IMenuFlyoutSubItemHandler.VirtualView => VirtualView;
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		PlatformView IMenuFlyoutSubItemHandler.PlatformView => PlatformView;
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		private protected override void OnDisconnectHandler(object platformView)
 		{
 			base.OnDisconnectHandler(platformView);

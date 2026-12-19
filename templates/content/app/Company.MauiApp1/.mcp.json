@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "maui-nt": {
+      "type": "stdio",
+      "command": "maui-nt",
+      "args": [ "mcp" ]
+    }
+  }
+}

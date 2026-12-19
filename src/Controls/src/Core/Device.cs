@@ -11,9 +11,11 @@ using Microsoft.Maui.Dispatching;
 
 namespace Microsoft.Maui.Controls
 {
-	/// <summary>A utility class to interact with the current Device/Platform.</summary>
-	[Obsolete]
-	public static class Device
+	/// <summary>
+	/// A utility class to interact with the current Device/Platform. On MAUI NT it also has the native device features
+	/// (<c>Device.Geolocation</c>, <c>Device.Accelerometer</c>... in NT/Devices); Xamarin.Forms' helpers here are obsolete.
+	/// </summary>
+	public static partial class Device
 	{
 		// this is just for those cases where the runtime needs to pre-load renderers
 		[Obsolete]

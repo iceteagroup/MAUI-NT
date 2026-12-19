@@ -1,0 +1,569 @@
+// Copyright (c) Ice Tea Group LLC.
+// Licensed under the MIT license.
+
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Maui.Platform.MauiGraphics;
+using Microsoft.Maui.Platform.MauiGraphics.Controls;
+using MauiNt.Platform.Web;
+using MauiNt.Platform.Windowing;
+using MauiPoint = Microsoft.Maui.Graphics.Point;
+using MauiRect = Microsoft.Maui.Graphics.Rect;
+
+namespace MauiNt;
+
+/// <summary>
+/// WebView and HybridWebView on MAUI NT: a view of the platform's web engine (<see cref="PlatformWeb.Current"/>,
+/// chosen with <see cref="MauiNt.Platform.NativeUI.WebView"/>). Engines with their own view (WKWebView, Android's
+/// WebView, the browser's iframe) place it over the canvas; engines that render off screen (WebKitGTK) hand frames
+/// that the node draws, and get the node's input.
+/// </summary>
+internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
+{
+	static IPlatformWebContext? s_context;
+	static IPlatformWebContext? s_hybridContext;
+
+	readonly NtUiLoop _loop;
+	readonly IPlatformWindow _window;
+	RenderImage? _frame;
+	MauiRect _placed;
+	bool? _shown;
+	bool _disposed;
+
+	protected NtWebView(IPlatformWindow window, bool hybrid)
+	{
+		_loop = NtUiLoop.Current ?? throw new InvalidOperationException("MAUI NT: web views are created on the UI thread.");
+		_window = window;
+		View = Context(hybrid).CreateView(this);
+		if (View.Presentation == PlatformWebPresentation.NativeView)
+			View.SetHost(window);
+	}
+
+	/// <summary>Creates the view's web view, or null (with the reason on the error output) when the engine can't run here.</summary>
+	internal static T? TryCreate<T>(Func<T> create) where T : NtWebView
+	{
+		var engine = PlatformWeb.Current;
+		if (!engine.IsAvailable(out var reason))
+		{
+			Console.Error.WriteLine($"MAUI NT: no web view ({engine.Name}): {reason}");
+			return null;
+		}
+		try
+		{
+			return create();
+		}
+		catch (Exception ex) when (ex is PlatformNotSupportedException or DllNotFoundException or EntryPointNotFoundException)
+		{
+			Console.Error.WriteLine($"MAUI NT: no web view ({engine.Name}): {ex.Message}");
+			return null;
+		}
+	}
+
+	static IPlatformWebContext Context(bool hybrid)
+	{
+		if (!hybrid)
+			return s_context ??= PlatformWeb.Current.CreateContext(new PlatformWebContextOptions());
+		if (s_hybridContext is null)
+		{
+			var options = new PlatformWebContextOptions();
+			var scheme = new PlatformWebScheme(NtHybridWebView.Scheme) { TreatAsSecure = true, HasAuthorityComponent = true };
+			scheme.AllowedOrigins.Add("*");
+			options.Schemes.Add(scheme);
+			s_hybridContext = PlatformWeb.Current.CreateContext(options);
+		}
+		return s_hybridContext;
+	}
+
+	protected IPlatformWebView View { get; }
+
+	protected bool IsDisposed => _disposed;
+
+	/// <summary>Runs <paramref name="action"/> on the UI thread (engines notify on their own thread).</summary>
+	protected void OnUi(Action action) => _loop.Post(() =>
+	{
+		if (!_disposed)
+			action();
+	});
+
+	// ── IMgNativeView ────────────────────────────────────────────────────────
+
+	public void Place(MauiRect bounds, MauiRect clip, bool visible)
+	{
+		if (_disposed)
+			return;
+		var scale = _window.Scale > 0 ? _window.Scale : 1;
+		if (bounds != _placed)
+		{
+			_placed = bounds;
+			View.SetBounds(bounds.X, bounds.Y, bounds.Width, bounds.Height, scale);
+		}
+		// A platform view can't be clipped by the canvas: it shows only while all of it is visible.
+		var shown = visible && (View.Presentation == PlatformWebPresentation.Frames || clip.Contains(bounds));
+		if (shown != _shown)
+		{
+			_shown = shown;
+			View.SetVisible(shown);
+		}
+	}
+
+	public virtual void Dispose()
+	{
+		if (_disposed)
+			return;
+		_disposed = true;
+		Host = null;
+		View.SetHost(null);
+		View.Dispose();
+		_frame?.Dispose();
+	}
+
+	// ── IMgFramedNativeView (frame-presenting engines) ───────────────────────
+
+	public MgNativeViewHost? Host { get; set; }
+
+	public RenderImage? Frame => _frame;
+
+	public MgCursor Cursor { get; private set; }
+
+	public event EventHandler? Changed;
+
+	public void OnPointer(MgNativePointerKind kind, MgPointerEventArgs e, MauiPoint position)
+	{
+		var held = kind == MgNativePointerKind.Up ? MgPointerButtons.None : e.Buttons;
+		var modifiers = Modifiers(e.Modifiers) | (held.HasFlag(MgPointerButtons.Primary) ? PlatformWebModifiers.LeftButton : 0)
+			| (held.HasFlag(MgPointerButtons.Secondary) ? PlatformWebModifiers.RightButton : 0)
+			| (held.HasFlag(MgPointerButtons.Middle) ? PlatformWebModifiers.MiddleButton : 0);
+		var button = kind is MgNativePointerKind.Down or MgNativePointerKind.Up
+			? e.Buttons.HasFlag(MgPointerButtons.Secondary) ? 3 : e.Buttons.HasFlag(MgPointerButtons.Middle) ? 2 : 1
+			: 0;
+		// The scene scrolls 48 units a wheel notch, positive down; engines take notches, positive up.
+		View.SendPointer(new PlatformWebPointerEvent((PlatformWebPointerKind)kind, position.X, position.Y, button, e.ClickCount,
+			e.WheelDelta.X / 48, -e.WheelDelta.Y / 48, modifiers));
+	}
+
+	public void OnKey(MgKeyEventArgs e, bool down) => View.SendKey(new PlatformWebKeyEvent(e.Key, down, e.IsRepeat, Modifiers(e.Modifiers)));
+
+	public void OnText(string text) => View.SendText(text);
+
+	public void OnFocusChanged(bool focused) => View.SetFocus(focused);
+
+	static PlatformWebModifiers Modifiers(MgKeyModifiers modifiers)
+		=> (modifiers.HasFlag(MgKeyModifiers.Shift) ? PlatformWebModifiers.Shift : 0)
+			| (modifiers.HasFlag(MgKeyModifiers.Control) ? PlatformWebModifiers.Control : 0)
+			| (modifiers.HasFlag(MgKeyModifiers.Alt) ? PlatformWebModifiers.Alt : 0)
+			| (modifiers.HasFlag(MgKeyModifiers.Meta) ? PlatformWebModifiers.Meta : 0);
+
+	void ReadFrame()
+	{
+		var replaced = false;
+		View.ReadFrame((pixels, width, height, stride, dirty) =>
+		{
+			if (_frame?.Bitmap is not { } bitmap || bitmap.Width != width || bitmap.Height != height)
+			{
+				_frame?.Dispose();
+				_frame = RenderImage.FromBitmap(new RenderBitmap(width, height));
+				dirty = new MauiNt.Platform.PixelRect(0, 0, width, height);
+				replaced = true;
+			}
+			var target = _frame.Bitmap!.Pixels;
+			// The engine's BGRA rows to the scene's RGBA.
+			var row = new byte[dirty.Width * 4];
+			for (var y = dirty.Y; y < dirty.Y + dirty.Height; y++)
+			{
+				Marshal.Copy(pixels + y * stride + dirty.X * 4, row, 0, row.Length);
+				var offset = (y * width + dirty.X) * 4;
+				for (var i = 0; i < row.Length; i += 4)
+				{
+					target[offset + i] = row[i + 2];
+					target[offset + i + 1] = row[i + 1];
+					target[offset + i + 2] = row[i];
+					target[offset + i + 3] = row[i + 3];
+				}
+			}
+		});
+		if (!replaced)
+			_frame?.PixelsChanged();
+		Changed?.Invoke(this, EventArgs.Empty);
+	}
+
+	// ── IPlatformWebViewClient ───────────────────────────────────────────────
+
+	public virtual void OnNavigationStarting(PlatformWebNavigation navigation, Action<bool> decide) => decide(true);
+
+	public void OnContentLoading(ulong navigationId)
+	{
+	}
+
+	public void OnSourceChanged(string uri, bool isNewDocument) => OnUi(() => SourceChanged(uri));
+
+	protected virtual void SourceChanged(string uri)
+	{
+	}
+
+	public void OnHistoryChanged(bool canGoBack, bool canGoForward)
+	{
+	}
+
+	public void OnDomContentLoaded(ulong navigationId)
+	{
+	}
+
+	public void OnNavigationCompleted(ulong navigationId, bool success, int httpStatusCode, PlatformWebError error)
+		=> OnUi(() => NavigationCompleted(success));
+
+	protected abstract void NavigationCompleted(bool success);
+
+	public void OnTitleChanged(string title)
+	{
+	}
+
+	public void OnWebMessage(string json, string sourceUri) => OnUi(() => WebMessage(json));
+
+	protected virtual void WebMessage(string json)
+	{
+	}
+
+	public virtual void OnResourceRequested(PlatformWebRequest request, Action<PlatformWebResponse?> respond) => respond(null);
+
+	public void OnNewWindowRequested(string uri, bool isUserInitiated, Action<bool> handled)
+	{
+		// The link opens in the view itself (a MAUI WebView has one page).
+		handled(true);
+		OnUi(() => View.Navigate(uri));
+	}
+
+	public void OnPermissionRequested(PlatformWebPermission permission, string uri, bool isUserInitiated, Action<bool?> decide) => decide(null);
+
+	public void OnAuthenticationRequested(string uri, string realm, Action<(string UserName, string Password)?> respond) => respond(null);
+
+	public void OnCloseRequested()
+	{
+	}
+
+	public void OnProcessFailed(PlatformWebProcessFailure failure)
+		=> Console.Error.WriteLine($"MAUI NT: the web view's content process failed ({failure}).");
+
+	public void OnFrameReady() => OnUi(ReadFrame);
+
+	public void OnCursorChanged(PlatformWebCursor cursor) => OnUi(() =>
+	{
+		Cursor = cursor switch
+		{
+			PlatformWebCursor.Hand => MgCursor.Hand,
+			PlatformWebCursor.IBeam => MgCursor.IBeam,
+			_ => MgCursor.Default,
+		};
+		Changed?.Invoke(this, EventArgs.Empty);
+	});
+
+	public void OnStatusTextChanged(string text)
+	{
+	}
+
+	public void OnShowOptionMenu(IReadOnlyList<PlatformWebMenuItem> items, PlatformWebRect bounds, Action<int> choose) => OnUi(() =>
+	{
+		// A <select>'s list, drawn by MAUI NT under the element.
+		if (Host is not { Root: { } root } host)
+		{
+			choose(-1);
+			return;
+		}
+		var chosen = false;
+		var entries = new List<MgMenuEntry>(items.Count);
+		for (var i = 0; i < items.Count; i++)
+		{
+			var index = i;
+			var item = items[i];
+			entries.Add(new MgMenuEntry
+			{
+				Text = item.Label,
+				IsEnabled = item.IsEnabled && !item.IsGroupLabel,
+				IsChecked = item.IsSelected,
+				Invoked = () =>
+				{
+					chosen = true;
+					choose(index);
+				},
+			});
+		}
+		var origin = host.BoundsInRoot();
+		var menu = MgMenu.ShowBelow(root, entries, new MauiRect(origin.X + bounds.X, origin.Y + bounds.Y, bounds.Width, bounds.Height));
+		menu.Closed += (_, _) =>
+		{
+			if (!chosen)
+			{
+				chosen = true;
+				choose(-1);
+			}
+		};
+	});
+}
+
+/// <summary>A MAUI WebView's page.</summary>
+internal sealed class NtPlainWebView : NtWebView, IMgWebView
+{
+	string? _source;
+
+	internal NtPlainWebView(IPlatformWindow window) : base(window, false)
+	{
+	}
+
+	public event EventHandler<string?>? Navigated;
+
+	public void LoadUrl(string url) => View.Navigate(url);
+
+	public void LoadHtml(string html, string? baseUrl) => View.LoadHtml(html);
+
+	public void GoBack() => View.GoBack();
+
+	public void GoForward() => View.GoForward();
+
+	public void Reload() => View.Reload();
+
+	// The script's value as the native platforms give it (a string's text, other values as JSON): WebView wraps the
+	// caller's script in JSON.stringify and takes the quotes off.
+	public async Task<string?> EvaluateJavaScriptAsync(string script)
+	{
+		var json = await View.ExecuteScriptAsync(script);
+		if (json is null or "null" or "undefined")
+			return null;
+		try
+		{
+			using var document = JsonDocument.Parse(json);
+			return document.RootElement.ValueKind == JsonValueKind.String ? document.RootElement.GetString() : json;
+		}
+		catch (JsonException)
+		{
+			return json;
+		}
+	}
+
+	protected override void SourceChanged(string uri) => _source = uri;
+
+	protected override void NavigationCompleted(bool success)
+	{
+		if (success)
+			Navigated?.Invoke(this, _source);
+	}
+}
+
+/// <summary>
+/// A MAUI HybridWebView's page: the app's files (Resources/Raw) at <c>app://0.0.0.1/</c>, .NET MAUI's
+/// <c>_framework/hybridwebview.js</c>, and its messages over the engine's <c>chrome.webview</c> channel (the script
+/// takes the WebView2 path) and its <c>__hwvInvokeDotNet</c> requests.
+/// </summary>
+internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
+{
+	internal const string Scheme = "app";
+	const string Origin = "app://0.0.0.1/";
+
+	readonly ConcurrentDictionary<string, Action<PlatformWebResponse?>> _invocations = new();
+	readonly Dictionary<string, TaskCompletionSource<string?>> _scripts = new();
+	TaskCompletionSource? _loading;
+	int _nextId;
+
+	internal NtHybridWebView(IPlatformWindow window) : base(window, true)
+	{
+	}
+
+	public event EventHandler<string>? RawMessageReceived;
+
+	public event EventHandler<(string Id, string Body)>? InvokeDotNetRequested;
+
+	public Task LoadAsync(string pageUrl)
+	{
+		_loading?.TrySetCanceled();
+		var loading = _loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		View.Navigate(Origin + pageUrl.TrimStart('/'));
+		return loading.Task;
+	}
+
+	protected override void NavigationCompleted(bool success)
+	{
+		// As on .NET MAUI's platforms, a page that fails (a missing file) still ends the load: the view shows the error.
+		if (!success && _loading is not null)
+			Console.Error.WriteLine("MAUI NT: the HybridWebView page did not load (is it in Resources/Raw?).");
+		_loading?.TrySetResult();
+		_loading = null;
+	}
+
+	public void InvokeResult(string id, string json)
+	{
+		if (!_invocations.TryRemove(id, out var respond))
+			return;
+		var response = new PlatformWebResponse { Body = System.Text.Encoding.UTF8.GetBytes(json) };
+		response.Headers.Add(new("Content-Type", "application/json"));
+		respond(response);
+	}
+
+	// hybridwebview.js decodes what it gets (encodeURIComponent on the way out keeps NULs in WebView2).
+	public void SendRawMessage(string message) => View.PostWebMessage(JsonSerializer.Serialize(Uri.EscapeDataString(message)));
+
+	public async Task<string?> EvaluateAsync(string script)
+	{
+		try
+		{
+			var json = await View.ExecuteScriptAsync(script);
+			return json is null or "null" or "undefined" ? null : json;
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	public async Task<string?> InvokeAsync(string methodName, string argumentsJson)
+	{
+		var id = Interlocked.Increment(ref _nextId).ToString(System.Globalization.CultureInfo.InvariantCulture);
+		var result = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+		_scripts[id] = result;
+		try
+		{
+			await View.ExecuteScriptAsync($"window.HybridWebView.__InvokeJavaScript({id}, {methodName}, {argumentsJson})");
+			return await result.Task;
+		}
+		finally
+		{
+			_scripts.Remove(id);
+		}
+	}
+
+	protected override void WebMessage(string json)
+	{
+		string? message;
+		try
+		{
+			message = JsonSerializer.Deserialize<string>(json);
+		}
+		catch (JsonException)
+		{
+			return;
+		}
+		if (message is not null)
+			Message(Uri.UnescapeDataString(message));
+	}
+
+	// hybridwebview.js's "<type>|<payload>" messages.
+	void Message(string message)
+	{
+		var bar = message.IndexOf('|');
+		if (bar < 0)
+			return;
+		var payload = message[(bar + 1)..];
+		switch (message[..bar])
+		{
+			case "__RawMessage":
+				RawMessageReceived?.Invoke(this, Uri.UnescapeDataString(payload));
+				break;
+			case "__InvokeJavaScriptCompleted" or "__InvokeJavaScriptFailed":
+				var split = payload.IndexOf('|');
+				if (split > 0 && _scripts.TryGetValue(payload[..split], out var script))
+				{
+					var json = payload[(split + 1)..];
+					if (message.StartsWith("__InvokeJavaScriptCompleted", StringComparison.Ordinal))
+						script.TrySetResult(json is "null" or "undefined" or "" ? null : json);
+					else
+						script.TrySetException(new InvalidOperationException("The JavaScript method failed: " + json));
+				}
+				break;
+		}
+	}
+
+	public override void OnResourceRequested(PlatformWebRequest request, Action<PlatformWebResponse?> respond)
+	{
+		if (!request.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase))
+		{
+			respond(null);
+			return;
+		}
+		var path = Uri.UnescapeDataString(request.Uri[Origin.Length..].Split('?', '#')[0]);
+		if (path.EndsWith("_framework/hybridwebview.js", StringComparison.Ordinal))
+		{
+			respond(Script());
+			return;
+		}
+		switch (path)
+		{
+			case "__hwvInvokeDotNet":
+			{
+				var id = Guid.NewGuid().ToString("N");
+				_invocations[id] = respond;
+				var body = Body(request);
+				OnUi(() => InvokeDotNetRequested?.Invoke(this, (id, body)));
+				return;
+			}
+			case "__hwvSendMessage":
+			{
+				var body = Body(request);
+				OnUi(() => Message(body));
+				respond(new PlatformWebResponse());
+				return;
+			}
+		}
+		_ = ServeFileAsync(path, respond);
+	}
+
+	static string Body(PlatformWebRequest request)
+	{
+		foreach (var header in request.Headers)
+		{
+			if (string.Equals(header.Key, "X-Maui-Request-Body", StringComparison.OrdinalIgnoreCase))
+				return header.Value;
+		}
+		return request.Body is { } body ? System.Text.Encoding.UTF8.GetString(body) : "";
+	}
+
+	static PlatformWebResponse? Script()
+	{
+		using var stream = typeof(Microsoft.Maui.IHybridWebView).Assembly.GetManifestResourceStream("_framework/hybridwebview.js");
+		if (stream is null)
+			return null;
+		using var memory = new MemoryStream();
+		stream.CopyTo(memory);
+		var response = new PlatformWebResponse { Body = memory.ToArray() };
+		response.Headers.Add(new("Content-Type", "text/javascript"));
+		return response;
+	}
+
+	static async Task ServeFileAsync(string path, Action<PlatformWebResponse?> respond)
+	{
+		try
+		{
+			// The page is "<HybridRoot>/<DefaultFile>": its relative requests carry the root.
+			var file = path;
+			using var stream = await Microsoft.Maui.Storage.FileSystem.Current.OpenAppPackageFileAsync(file);
+			using var memory = new MemoryStream();
+			await stream.CopyToAsync(memory);
+			var response = new PlatformWebResponse { Body = memory.ToArray() };
+			response.Headers.Add(new("Content-Type", ContentType(file)));
+			respond(response);
+		}
+		catch (Exception)
+		{
+			// Not an app file: 404.
+			respond(null);
+		}
+	}
+
+	static string ContentType(string file) => Path.GetExtension(file).ToLowerInvariant() switch
+	{
+		".html" or ".htm" => "text/html",
+		".js" or ".mjs" => "text/javascript",
+		".css" => "text/css",
+		".json" => "application/json",
+		".svg" => "image/svg+xml",
+		".png" => "image/png",
+		".jpg" or ".jpeg" => "image/jpeg",
+		".gif" => "image/gif",
+		".webp" => "image/webp",
+		".ico" => "image/x-icon",
+		".wasm" => "application/wasm",
+		".woff" => "font/woff",
+		".woff2" => "font/woff2",
+		".ttf" => "font/ttf",
+		".txt" => "text/plain",
+		".xml" => "application/xml",
+		_ => "application/octet-stream",
+	};
+}

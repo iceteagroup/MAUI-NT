@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    MAUI NT's automation API, the same as the other NT frameworks': what an
+    application or a control publishes for MCP agents, scripts and UI tests ([AutomationAction], [AutomationData],
+    IAutomationActions, IAutomationData). No dependency: the modern controls and any application library can use it.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Automation</AssemblyName>
+    <RootNamespace>MauiNt.Automation</RootNamespace>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>

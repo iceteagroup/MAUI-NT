@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/iceteagroup/MAUI-NT/main/src/NT/MauiNt.Themes/Themes/theme.schema.json",
+  "name": "Theme1",
+  "description": "Theme1: Bootstrap with its own brand color. Apply with ThemeMode=\"Themes/Theme1.theme.json\" (or ThemeMode=\"Theme1.Dark\" once loaded).",
+  "extends": "Bootstrap",
+  "palette": {
+    "Brand": { "light": "#6B2FBA", "dark": "#B48BFF" },
+    "BrandHover": { "light": "#5A27A0", "dark": "#C4A3FF" }
+  },
+  "tokens": {
+    "Accent": "Brand",
+    "DefaultBackground": "Brand",
+    "DefaultHoverBackground": "BrandHover",
+    "FocusRing": "Brand@0.25"
+  },
+  "metrics": { "CornerRadius": 8 }
+}

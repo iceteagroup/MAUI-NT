@@ -4,6 +4,7 @@ using Microsoft.Maui.Layouts;
 namespace Microsoft.Maui.Controls
 {
 	[ContentProperty(nameof(Children))]
+	[System.ComponentModel.ToolboxItem(true)]
 	public class HorizontalStackLayout : StackBase
 	{
 		protected override ILayoutManager CreateLayoutManager() => new HorizontalStackLayoutManager(this);

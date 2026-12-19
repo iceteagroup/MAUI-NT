@@ -2,13 +2,6 @@ using System;
 using System.Runtime.Versioning;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.IUIApplicationDelegate;
-#elif MONOANDROID
-using PlatformView = Android.App.Application;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Application;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -22,17 +15,16 @@ namespace Microsoft.Maui.Handlers
 
 		public static IPropertyMapper<IApplication, ApplicationHandler> Mapper = new PropertyMapper<IApplication, ApplicationHandler>(ElementMapper)
 		{
-#if ANDROID || IOS
-			[nameof(IApplication.UserAppTheme)] = MapAppTheme,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IApplication, ApplicationHandler> CommandMapper = new(ElementCommandMapper)
 		{
 			[TerminateCommandKey] = MapTerminate,
+#pragma warning disable CA1416 // TODO: should we propagate SupportedOSPlatform("ios13.0") here
 			[nameof(IApplication.OpenWindow)] = MapOpenWindow,
 			[nameof(IApplication.CloseWindow)] = MapCloseWindow,
 			[nameof(IApplication.ActivateWindow)] = MapActivateWindow,
+#pragma warning restore CA1416
 		};
 
 		ILogger<ApplicationHandler>? _logger;
@@ -55,10 +47,6 @@ namespace Microsoft.Maui.Handlers
 		ILogger? Logger =>
 			_logger ??= MauiContext?.Services.CreateLogger<ApplicationHandler>();
 
-#if PLATFORM
-		protected override PlatformView CreatePlatformElement() =>
-			MauiContext?.Services.GetService<PlatformView>() ?? throw new InvalidOperationException($"MauiContext did not have a valid application.");
-#endif
 
 		/// <summary>
 		/// Maps the abstract "Terminate" command to the platform-specific implementations.
@@ -92,8 +80,5 @@ namespace Microsoft.Maui.Handlers
 		/// <param name="args">The associated command arguments.</param>
 		public static partial void MapActivateWindow(ApplicationHandler handler, IApplication application, object? args);
 
-#if ANDROID || IOS
-		internal static partial void MapAppTheme(ApplicationHandler handler, IApplication application);
-#endif
 	}
 }

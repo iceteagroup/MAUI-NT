@@ -74,31 +74,15 @@
   </PropertyGroup>
 
   <!-- Android -->
-  <PropertyGroup Condition=" '$(_MauiTargetPlatformIsAndroid)' == 'True' ">
-    <DefineConstants>$(DefineConstants);MONOANDROID</DefineConstants>
-  </PropertyGroup>
   <PropertyGroup Condition="'$(_MauiNoTargetPlatform)' != 'True'">
     <DefineConstants>$(DefineConstants);PLATFORM</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition=" '$(_MauiTargetPlatformIsAndroid)' == 'True' ">
-    <AndroidResource Include="$(MonoAndroidResourcePrefix)\*\*.xml" />
-    <AndroidResource Include="$(MonoAndroidResourcePrefix)\*\*.axml" />
-  </ItemGroup>
 
   <!-- iOS -->
-  <PropertyGroup Condition=" '$(_MauiTargetPlatformIsiOS)' == 'True' ">
-    <DefineConstants>$(DefineConstants);IOS</DefineConstants>
-  </PropertyGroup>
 
   <!-- Mac Catalyst -->
-  <PropertyGroup Condition=" '$(_MauiTargetPlatformIsMacCatalyst)' == 'True' ">
-    <DefineConstants>$(DefineConstants);MACCATALYST;IOS</DefineConstants>
-  </PropertyGroup>
 
   <!-- Windows -->
-  <PropertyGroup Condition=" '$(_MauiTargetPlatformIsWindows)' == 'True' ">
-    <DefineConstants>WINDOWS;$(DefineConstants)</DefineConstants>
-  </PropertyGroup>
   <PropertyGroup Condition=" $(TargetFramework.StartsWith('uap10.0')) ">
     <DefineConstants>WINDOWS_UWP;$(DefineConstants)</DefineConstants>
   </PropertyGroup>

@@ -3,10 +3,6 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Maui.ApplicationModel;
-#if ANDROID
-using Android.App;
-using Android.Views;
-#endif
 
 namespace Microsoft.Maui.Media
 {
@@ -32,57 +28,6 @@ namespace Microsoft.Maui.Media
 	/// </summary>
 	public interface IPlatformScreenshot : IScreenshot
 	{
-#if ANDROID
-		/// <summary>
-		/// Captures a screenshot of the specified activity.
-		/// </summary>
-		/// <param name="activity">The activity to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		Task<IScreenshotResult> CaptureAsync(Activity activity);
-
-		/// <summary>
-		/// Captures a screenshot of the specified view.
-		/// </summary>
-		/// <param name="view">The view to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		Task<IScreenshotResult?> CaptureAsync(View view);
-#elif IOS || MACCATALYST
-		/// <summary>
-		/// Captures a screenshot of the specified window.
-		/// </summary>
-		/// <param name="window">The window to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		Task<IScreenshotResult> CaptureAsync(UIKit.UIWindow window);
-
-		/// <summary>
-		/// Captures a screenshot of the specified view.
-		/// </summary>
-		/// <param name="view">The view to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		Task<IScreenshotResult?> CaptureAsync(UIKit.UIView view);
-
-		/// <summary>
-		/// Captures a screenshot of the specified layer.
-		/// </summary>
-		/// <param name="layer">The layer to capture.</param>
-		/// <param name="skipChildren">Specifies whether to include the child layers or not.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		Task<IScreenshotResult?> CaptureAsync(CoreAnimation.CALayer layer, bool skipChildren);
-#elif WINDOWS
-		/// <summary>
-		/// Captures a screenshot of the specified window.
-		/// </summary>
-		/// <param name="window">The window to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		Task<IScreenshotResult> CaptureAsync(UI.Xaml.Window window);
-
-		/// <summary>
-		/// Captures a screenshot of the specified user-interface element.
-		/// </summary>
-		/// <param name="element">The user-interface element to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		Task<IScreenshotResult?> CaptureAsync(UI.Xaml.UIElement element);
-#endif
 	}
 
 	/// <summary>
@@ -183,74 +128,6 @@ namespace Microsoft.Maui.Media
 			return platform;
 		}
 
-#if ANDROID
-		/// <summary>
-		/// Captures a screenshot of the specified activity.
-		/// </summary>
-		/// <param name="screenshot">The object this method is invoked on.</param>
-		/// <param name="activity">The activity to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		public static Task<IScreenshotResult> CaptureAsync(this IScreenshot screenshot, Activity activity) =>
-			screenshot.AsPlatform().CaptureAsync(activity);
-
-		/// <summary>
-		/// Captures a screenshot of the specified view.
-		/// </summary>
-		/// <param name="screenshot">The object this method is invoked on.</param>
-		/// <param name="view">The view to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		public static Task<IScreenshotResult?> CaptureAsync(this IScreenshot screenshot, View view) =>
-			screenshot.AsPlatform().CaptureAsync(view);
-
-#elif IOS || MACCATALYST
-		/// <summary>
-		/// Captures a screenshot of the specified window.
-		/// </summary>
-		/// <param name="screenshot">The object this method is invoked on.</param>
-		/// <param name="window">The window to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		public static Task<IScreenshotResult> CaptureAsync(this IScreenshot screenshot, UIKit.UIWindow window) =>
-			screenshot.AsPlatform().CaptureAsync(window);
-
-		/// <summary>
-		/// Captures a screenshot of the specified view.
-		/// </summary>
-		/// <param name="screenshot">The object this method is invoked on.</param>
-		/// <param name="view">The view to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		public static Task<IScreenshotResult?> CaptureAsync(this IScreenshot screenshot, UIKit.UIView view) =>
-			screenshot.AsPlatform().CaptureAsync(view);
-
-		/// <summary>
-		/// Captures a screenshot of the specified layer.
-		/// </summary>
-		/// <param name="screenshot">The object this method is invoked on.</param>
-		/// <param name="layer">The layer to capture.</param>
-		/// <param name="skipChildren">Specifies whether to include the child layers or not.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		public static Task<IScreenshotResult?> CaptureAsync(this IScreenshot screenshot, CoreAnimation.CALayer layer, bool skipChildren) =>
-			screenshot.AsPlatform().CaptureAsync(layer, skipChildren);
-
-#elif WINDOWS
-		/// <summary>
-		/// Captures a screenshot of the specified window.
-		/// </summary>
-		/// <param name="screenshot">The object this method is invoked on.</param>
-		/// <param name="window">The window to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		public static Task<IScreenshotResult> CaptureAsync(this IScreenshot screenshot, UI.Xaml.Window window) =>
-			screenshot.AsPlatform().CaptureAsync(window);
-
-		/// <summary>
-		/// Captures a screenshot of the specified user-interface element.
-		/// </summary>
-		/// <param name="screenshot">The object this method is invoked on.</param>
-		/// <param name="element">The user-interface element to capture.</param>
-		/// <returns>An instance of <see cref="IScreenshotResult"/> with information about the captured screenshot.</returns>
-		public static Task<IScreenshotResult?> CaptureAsync(this IScreenshot screenshot, UI.Xaml.UIElement element) =>
-			screenshot.AsPlatform().CaptureAsync(element);
-
-#endif
 	}
 
 	/// <summary>

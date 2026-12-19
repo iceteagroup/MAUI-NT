@@ -1,0 +1,5 @@
+#nullable enable
+~static Microsoft.Maui.Controls.ResourceDictionary.CreateMergedDictionary<T>(Microsoft.Maui.Controls.ResourceDictionary mergeTarget) -> T
+Microsoft.Maui.Controls.Application.ThemeMode.get -> string?
+Microsoft.Maui.Controls.Application.ThemeMode.set -> void
+static readonly Microsoft.Maui.Controls.Application.ThemeModeProperty -> Microsoft.Maui.Controls.BindableProperty!

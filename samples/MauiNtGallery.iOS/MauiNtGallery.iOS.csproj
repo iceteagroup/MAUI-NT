@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The MAUI NT gallery on iOS and iPadOS (docs/IOS.md): the gallery's pages drawn by MAUI NT into one UIView through
+    the iOS backend (src/NT/Platform/MauiNt.Platform.iOS). No MAUI handlers, no UIKit views per control. Builds on macOS
+    with the iOS workload:
+
+      dotnet build samples/MauiNtGallery.iOS -c Release -r iossimulator-arm64
+
+    On Linux, eng/NT/ios/compile-check.sh type-checks the backend and this project's own code.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>$(_MauiDotNetTfm)-ios</TargetFramework>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <RootNamespace>MauiNtGallery</RootNamespace>
+    <AssemblyName>MauiNtGallery</AssemblyName>
+    <ApplicationId>com.icetea.mauint.gallery</ApplicationId>
+    <ApplicationTitle>MAUI NT Gallery</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <HarfBuzzSharpVersion Condition="'$(HarfBuzzSharpVersion)' == ''">15.0.0.100</HarfBuzzSharpVersion>
+    <!-- MAUI binds by reflection in places: the interpreter covers what ahead-of-time compilation does not see. -->
+    <UseInterpreter>true</UseInterpreter>
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1416;CA1422;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <Import Project="../MauiNt.Sample.props" />
+
+  <ItemGroup>
+    <!-- The gallery's pages, as the desktop gallery has them (MauiProgram included; the MAUI NT SDK generates the entry point). -->
+    <Compile Include="../MauiNtGallery/**/*.cs" Exclude="../MauiNtGallery/obj/**;../MauiNtGallery/bin/**" LinkBase="Gallery" />
+    <MauiXaml Include="../MauiNtGallery/**/*.xaml" Exclude="../MauiNtGallery/obj/**;../MauiNtGallery/bin/**" LinkBase="Gallery" />
+    <ProjectReference Include="$(MauiSrcDirectory)NT\Platform\MauiNt.Platform.iOS\MauiNt.Platform.iOS.csproj" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(HarfBuzzSharpVersion)" />
+  </ItemGroup>
+</Project>

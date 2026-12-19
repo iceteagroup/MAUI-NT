@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The MAUI NT gallery on Android (docs/ANDROID.md): the gallery's pages drawn by MAUI NT into the activity's surface
+    through the Android backend (src/NT/Platform/MauiNt.Platform.Android). No MAUI handlers, no Android views per control:
+    one SurfaceView, the NT input, IME and device layers.
+
+      dotnet build samples/MauiNtGallery.Android -c Debug
+      adb install -r artifacts/bin/MauiNtGallery.Android/Debug/net10.0-android/com.icetea.mauint.gallery-Signed.apk
+  -->
+  <PropertyGroup>
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>$(_MauiDotNetTfm)-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <RootNamespace>MauiNtGallery</RootNamespace>
+    <AssemblyName>MauiNtGallery.Android</AssemblyName>
+    <ApplicationId>com.icetea.mauint.gallery</ApplicationId>
+    <ApplicationTitle>MAUI NT Gallery</ApplicationTitle>
+    <MauiNtAndroidTheme>@style/MauiNtTheme</MauiNtAndroidTheme>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <HarfBuzzSharpVersion Condition="'$(HarfBuzzSharpVersion)' == ''">15.0.0.100</HarfBuzzSharpVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- A self-contained APK in every configuration (installable with adb install, no fast deployment). -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1416;XA1006;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <Import Project="../MauiNt.Sample.props" />
+
+  <ItemGroup>
+    <!-- The gallery's pages, as the desktop gallery has them (MauiProgram included; the MAUI NT SDK generates the entry point). -->
+    <Compile Include="../MauiNtGallery/**/*.cs" Exclude="../MauiNtGallery/obj/**;../MauiNtGallery/bin/**" LinkBase="Gallery" />
+    <MauiXaml Include="../MauiNtGallery/**/*.xaml" Exclude="../MauiNtGallery/obj/**;../MauiNtGallery/bin/**" LinkBase="Gallery" />
+    <ProjectReference Include="$(MauiSrcDirectory)NT\Platform\MauiNt.Platform.Android\MauiNt.Platform.Android.csproj" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="$(HarfBuzzSharpVersion)" />
+  </ItemGroup>
+</Project>

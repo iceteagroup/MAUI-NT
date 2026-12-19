@@ -1,0 +1,57 @@
+<Project>
+  <!--
+    The MAUI NT gallery in a web page (docs/WASM.md): the gallery's pages on .NET's browser-wasm runtime, drawn by
+    MAUI NT into canvases of the page through the browser backend (src/NT/Platform/MauiNt.Platform.Browser).
+
+      dotnet publish samples/MauiNtGallery.Browser -c Release
+      node eng/NT/wasm/serve.js artifacts/bin/MauiNtGallery.Browser/Release/net10.0/browser-wasm/publish/wwwroot 8080
+
+    HarfBuzz (text shaping) is native code: the wasm-tools workload links it into dotnet.native.wasm.
+  -->
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.WebAssembly" />
+
+  <PropertyGroup>
+    <RootNamespace>MauiNtGallery</RootNamespace>
+    <AssemblyName>MauiNtGallery.Browser</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmBuildNative>true</WasmBuildNative>
+    <HarfBuzzSharpVersion Condition="'$(HarfBuzzSharpVersion)' == ''">15.0.0.100</HarfBuzzSharpVersion>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">false</PublishTrimmed>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <CompressionIncludePatterns>$(CompressionIncludePatterns);**/*.ttf</CompressionIncludePatterns>
+    <NoWarn>$(NoWarn);CA1416;IL2026;IL2104;IL3000;NU1701;WASM0001</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    A Release publish compiles the hot assemblies ahead of time (MauiNt.Platform.Browser.targets, MauiNtAotAssemblies):
+    scrolling and typing take about half the time of the interpreter's, for the same download with brotli (about
+    14 MB, TrimMode partial). -p:GalleryAot=false publishes for the interpreter.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(GalleryAot)' != 'false'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>$(_MauiDotNetTfm)</TargetFramework>
+  </PropertyGroup>
+
+  <Import Project="../MauiNt.Sample.props" />
+
+  <ItemGroup>
+    <!-- The gallery's pages, as the desktop gallery has them (MauiProgram included; the MAUI NT SDK generates the entry point). -->
+    <Compile Include="../MauiNtGallery/**/*.cs" Exclude="../MauiNtGallery/obj/**;../MauiNtGallery/bin/**" LinkBase="Gallery" />
+    <MauiXaml Include="../MauiNtGallery/**/*.xaml" Exclude="../MauiNtGallery/obj/**;../MauiNtGallery/bin/**" LinkBase="Gallery" />
+    <ProjectReference Include="$(MauiSrcDirectory)NT\Platform\MauiNt.Platform.Browser\MauiNt.Platform.Browser.csproj" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="$(HarfBuzzSharpVersion)" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk.WebAssembly" />
+  <Import Project="$(MauiSrcDirectory)NT/Platform/MauiNt.Platform.Browser/build/MauiNt.Platform.Browser.targets" />
+</Project>

@@ -1,0 +1,5 @@
+{
+  "msbuild-sdks": {
+    "IceTeaGroup.MAUI-NT": "NT_SDK_VERSION"
+  }
+}

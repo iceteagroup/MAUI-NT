@@ -1,11 +1,5 @@
-﻿#if IOS || MACCATALYST
-using PlatformView = UIKit.UIMenu;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.MenuFlyoutSeparator;
-#elif !PLATFORM || !IOS
-using System;
+﻿using System;
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -19,36 +13,22 @@ namespace Microsoft.Maui.Handlers
 		{
 		};
 
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		public MenuFlyoutSeparatorHandler() : this(Mapper, CommandMapper)
 		{
 
 		}
 
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		public MenuFlyoutSeparatorHandler(IPropertyMapper mapper, CommandMapper? commandMapper = null) : base(mapper, commandMapper)
 		{
 
 		}
 
-#if !WINDOWS && !IOS
 		protected override PlatformView CreatePlatformElement()
 		{
 			throw new NotImplementedException();
 		}
-#endif
 
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		IMenuFlyoutSeparator IMenuFlyoutSeparatorHandler.VirtualView => VirtualView;
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		PlatformView IMenuFlyoutSeparatorHandler.PlatformView => PlatformView;
 	}
 }

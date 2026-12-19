@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiSwipeView;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiSwipeView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.SwipeControl;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

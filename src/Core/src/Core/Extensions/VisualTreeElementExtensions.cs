@@ -4,29 +4,10 @@ using System.Linq;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform;
 
-#if WINDOWS
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
-using WinPoint = Windows.Foundation.Point;
-using WinRect = Windows.Foundation.Rect;
-#endif
 
-#if !PLATFORM || (!IOS && !ANDROID)
 using IPlatformViewHandler = Microsoft.Maui.IViewHandler;
-#endif
-#if IOS || MACCATALYST
-using PlatformView = UIKit.UIView;
-using ParentView = UIKit.UIView;
-#elif ANDROID
-using PlatformView = Android.Views.View;
-using ParentView = Android.Views.IViewParent;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-using ParentView = Microsoft.UI.Xaml.DependencyObject;
-#else
 using PlatformView = System.Object;
 using ParentView = System.Object;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -90,14 +71,9 @@ namespace Microsoft.Maui
 		/// <returns>List of Children Elements.</returns>
 		public static IReadOnlyList<IVisualTreeElement> GetVisualTreeElements(this IVisualTreeElement visualElement, Rect rectangle)
 		{
-#if WINDOWS
-			return GetVisualTreeElementsWindowsInternal(visualElement,
-				uiElement => VisualTreeHelper.FindElementsInHostCoordinates(new WinRect(rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height), uiElement));
-#else
 			return GetVisualTreeElementsInternal(
 				visualElement,
 				bounds => bounds.IntersectsWith(rectangle));
-#endif
 		}
 
 		/// <summary>
@@ -118,59 +94,9 @@ namespace Microsoft.Maui
 		/// <returns>List of Children Elements.</returns>
 		public static IReadOnlyList<IVisualTreeElement> GetVisualTreeElements(this IVisualTreeElement visualElement, Point point)
 		{
-#if WINDOWS
-			return GetVisualTreeElementsWindowsInternal(visualElement,
-				uiElement => VisualTreeHelper.FindElementsInHostCoordinates(new WinPoint(point.X, point.Y), uiElement));
-#else
 			return GetVisualTreeElementsInternal(visualElement, bounds => bounds.Contains(point));
-#endif
 		}
 
-#if WINDOWS
-		static List<IVisualTreeElement> GetVisualTreeElementsWindowsInternal(IVisualTreeElement visualElement, Func<UIElement, IEnumerable<UIElement>> findChildren)
-		{
-			UIElement? uiElement = null;
-			var visualElements = new List<IVisualTreeElement>();
-			if (visualElement is IWindow window)
-			{
-				// Get the UI.Xaml.Window so we catch everything in the app window rather than the frame which doesn't include modal content
-				var platformView = window.Handler?.PlatformView;
-				if (platformView is UI.Xaml.Window winUiWindow)
-				{
-					uiElement = winUiWindow.Content;
-				}
-			}
-			else if (visualElement is IView view)
-			{
-				uiElement = view.ToPlatform();
-			}
-
-			if (uiElement != null)
-			{
-				var uniqueElements = findChildren(uiElement).ToHashSet();
-
-				var descendants = visualElement.GetVisualTreeDescendants();
-
-				// Add in reverse order
-				for (int i = descendants.Count - 1; i >= 0; i--)
-				{
-					var descendant = descendants[i];
-
-					if (descendant is not IView view || view.Handler is null)
-					{
-						continue;
-					}
-					
-					if (uniqueElements.Contains(view.ToPlatform()))
-					{
-						visualElements.Add(descendant);
-					}
-				}
-			}
-
-			return visualElements;
-		}
-#endif
 
 		/// <summary>
 		/// Locates the <see cref="IVisualTreeElement"/> that's a best fit for the given platform view.		 
@@ -270,11 +196,12 @@ namespace Microsoft.Maui
 						return childVTE;
 					}
 
+					// We only want to check children with platform components that have been realized
 					if (childVTE is IElement element &&
-						element.Handler is IElementHandler handler &&
-						handler.PlatformView is PlatformView childPlatformView)
+						element.Handler is IPlatformViewHandler pvh &&
+						pvh.PlatformView is not null)
 					{
-						var indexOfPlatformView = platformParentPath.IndexOf(childPlatformView);
+						var indexOfPlatformView = platformParentPath.IndexOf(pvh.PlatformView);
 
 						if (indexOfPlatformView < 0)
 							continue;
@@ -283,11 +210,6 @@ namespace Microsoft.Maui
 						platformParentPath.RemoveRange(0, indexOfPlatformView + 1);
 						break;
 					}
-
-					// Structural visual-tree nodes (for example TableRoot and TableSection) have no platform view.
-					var descendantMatch = FindNextChild(childVTE, platformView, platformParentPath);
-					if (!ReferenceEquals(descendantMatch, childVTE))
-						return descendantMatch;
 				}
 
 				// If I've ran out of children then we just return the parent 

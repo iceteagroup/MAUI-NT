@@ -1,13 +1,5 @@
 #nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.LayoutView;
-#elif __ANDROID__
-using PlatformView = Microsoft.Maui.Platform.LayoutViewGroup;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.LayoutPanel;
-#elif !PLATFORM
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -21,9 +13,6 @@ namespace Microsoft.Maui.Handlers
 		{
 			[nameof(ILayout.Background)] = MapBackground,
 			[nameof(ILayout.ClipsToBounds)] = MapClipsToBounds,
-#if ANDROID || WINDOWS
-			[nameof(IView.InputTransparent)] = MapInputTransparent,
-#endif
 		};
 
 		public static CommandMapper<ILayout, ILayoutHandler> CommandMapper = new(ViewCommandMapper)
@@ -57,14 +46,6 @@ namespace Microsoft.Maui.Handlers
 		/// <param name="layout">The associated <see cref="ILayout"/> instance.</param>
 		public static partial void MapBackground(ILayoutHandler handler, ILayout layout);
 
-#if ANDROID || WINDOWS
-		/// <summary>
-		/// Maps the abstract <see cref="IView.InputTransparent"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="layout">The associated <see cref="ILayout"/> instance.</param>
-		public static partial void MapInputTransparent(ILayoutHandler handler, ILayout layout);
-#endif
 
 		/// <summary>
 		/// Maps the abstract <see cref="ILayout.ClipsToBounds"/> property to the platform-specific implementations.
@@ -128,13 +109,7 @@ namespace Microsoft.Maui.Handlers
 		/// <returns>The FlowDirection to assume for cross-platform layout</returns>
 		internal static FlowDirection GetLayoutFlowDirection(FlowDirection flowDirection)
 		{
-#if WINDOWS
-			// The native LayoutPanel in Windows will automagically flip our layout coordinates if it's in RTL mode.
-			// So for cross-platform layout purposes, we just always treat things as being LTR and let the Panel sort out the rest.
-			return FlowDirection.LeftToRight;
-#else
 			return flowDirection;
-#endif
 		}
 	}
 }

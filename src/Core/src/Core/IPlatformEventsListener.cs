@@ -2,9 +2,6 @@
 using System.Collections.Generic;
 using System.Text;
 
-#if ANDROID
-using Android.Views;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -16,8 +13,5 @@ namespace Microsoft.Maui
 	internal interface IPlatformEventsListener
 
 	{
-#if ANDROID
-		bool DispatchTouchEvent(MotionEvent? e);
-#endif
 	}
 }

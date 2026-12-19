@@ -1,0 +1,29 @@
+<Project>
+  <!-- MAUI's XAML build tasks (XAML source generation, bindings) from the package. -->
+  <Import Project="$(_MauiBuildTasksLocation)Microsoft.Maui.Core.targets" />
+  <Import Project="$(_MauiBuildTasksLocation)Microsoft.Maui.Controls.Build.Tasks.targets" />
+
+  <!--
+    The NT backends: the desktop ones and the remote one are in lib/ (every desktop app has them; MAUINT_PLATFORM picks
+    one); the mobile and web ones are referenced by target. A browser app (Microsoft.NET.Sdk.WebAssembly) also gets the
+    page's script and template (docs/WASM.md).
+  -->
+  <PropertyGroup>
+    <_MauiNtTargetPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_MauiNtTargetPlatform>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_MauiNtTargetPlatform)' == 'android'">
+    <Reference Include="$(MauiNtPackageDirectory)backends/android/MauiNt.Platform.Android.dll" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_MauiNtTargetPlatform)' == 'ios'">
+    <Reference Include="$(MauiNtPackageDirectory)backends/ios/MauiNt.Platform.iOS.dll" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(RuntimeIdentifier)' == 'browser-wasm'">
+    <Reference Include="$(MauiNtPackageDirectory)backends/browser/MauiNt.Platform.Browser.dll" />
+  </ItemGroup>
+  <Import Project="$(MauiNtPackageDirectory)backends/browser/build/MauiNt.Platform.Browser.targets"
+          Condition="('$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(RuntimeIdentifier)' == 'browser-wasm') and Exists('$(MauiNtPackageDirectory)backends/browser/build/MauiNt.Platform.Browser.targets')" />
+  <Import Project="$(MSBuildThisFileDirectory)MauiNt.EntryPoint.targets" />
+
+  <!-- Visual Studio's start button: the Android emulators and devices for one project with desktop and phone targets. -->
+  <Import Project="$(MSBuildThisFileDirectory)MauiNt.SingleProject.targets" />
+</Project>

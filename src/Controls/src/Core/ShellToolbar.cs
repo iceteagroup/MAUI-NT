@@ -14,9 +14,6 @@ namespace Microsoft.Maui.Controls
 		Page? _currentPage;
 		BackButtonBehavior? _backButtonBehavior;
 		ToolbarTracker _toolbarTracker = new ToolbarTracker();
-#if WINDOWS
-		MenuBarTracker _menuBarTracker = new MenuBarTracker();
-#endif
 		bool _drawerToggleVisible;
 
 		public override bool DrawerToggleVisible { get => _drawerToggleVisible; set => SetProperty(ref _drawerToggleVisible, value); }
@@ -46,9 +43,6 @@ namespace Microsoft.Maui.Controls
 
 			ApplyChanges();
 			_toolbarTracker.CollectionChanged += (_, __) => ToolbarItems = _toolbarTracker.ToolbarItems;
-#if WINDOWS
-			_menuBarTracker.CollectionChanged += (_, __) => ApplyChanges();
-#endif
 		}
 
 		internal void ApplyChanges()
@@ -74,9 +68,6 @@ namespace Microsoft.Maui.Controls
 				return;
 
 			_toolbarTracker.Target = _shell;
-#if WINDOWS
-			_menuBarTracker.Target = _shell;
-#endif
 
 			Page? previousPage = null;
 			if (stack.Count > 1)
@@ -91,11 +82,7 @@ namespace Microsoft.Maui.Controls
 			}
 
 			var flyoutBehavior = (_shell as IFlyoutView).FlyoutBehavior;
-#if WINDOWS
-			var drawerToggleVisible = flyoutBehavior is FlyoutBehavior.Flyout;
-#else
 			var drawerToggleVisible = flyoutBehavior is FlyoutBehavior.Flyout && (stack.Count <= 1 || !backButtonVisible);
-#endif
 			var drawerToggleVisibleChanged = _drawerToggleVisible != drawerToggleVisible;
 			_drawerToggleVisible = drawerToggleVisible;
 
@@ -115,21 +102,13 @@ namespace Microsoft.Maui.Controls
 			{
 				// Shell.GetEffectiveValue doesn't check the Shell itself, so check it here
 				if (_shell.IsSet(Shell.NavBarIsVisibleProperty))
-					return _shell.GetValue((BindableProperty<bool>)Shell.NavBarIsVisibleProperty);
+					return (bool)_shell.GetValue(Shell.NavBarIsVisibleProperty);
 
-#if WINDOWS
-				return (!String.IsNullOrEmpty(Title) ||
-					TitleView != null ||
-					_toolbarTracker.ToolbarItems.Count > 0 ||
-					_menuBarTracker.ToolbarItems.Count > 0 ||
-					flyoutBehavior == FlyoutBehavior.Flyout);
-#else
 				return (BackButtonVisible ||
 					!String.IsNullOrEmpty(Title) ||
 					TitleView != null ||
 					_toolbarTracker.ToolbarItems.Count > 0 ||
 					flyoutBehavior == FlyoutBehavior.Flyout);
-#endif
 			};
 
 			IsVisible = _shell.GetEffectiveValue(Shell.NavBarIsVisibleProperty, getDefaultNavBarIsVisible, observer: null);

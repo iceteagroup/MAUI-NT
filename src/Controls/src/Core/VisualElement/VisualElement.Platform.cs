@@ -1,13 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-#if IOS || MACCATALYST
-using PlatformView = UIKit.UIView;
-#elif MONOANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-#endif
 
 namespace Microsoft.Maui.Controls
 {

@@ -1,0 +1,21 @@
+<Project>
+  <!--
+    MAUI NT's version on every assembly of this tree (imported by Directory.Build.targets): eng/NT/sdk/VERSION, the
+    version of the IceTeaGroup.MAUI-NT package. The MauiNt.* assemblies take it as their assembly version too. The
+    Microsoft.Maui.* assemblies keep upstream's assembly version (eng/Versions.props), the identity the libraries built
+    for MAUI reference, and carry MAUI NT's version as their file and product version.
+    MauiNtBuildVersion sets the product version (for example 1.0.0-preview.1); by default it is VERSION.
+  -->
+  <PropertyGroup>
+    <MauiNtBaseVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)sdk/VERSION').Trim())</MauiNtBaseVersion>
+  </PropertyGroup>
+
+  <Target Name="MauiNtVersions" AfterTargets="SetVersions" BeforeTargets="GetAssemblyAttributes;GetAssemblyVersion;AddSourceRevisionToInformationalVersion">
+    <PropertyGroup>
+      <MauiNtBuildVersion Condition="'$(MauiNtBuildVersion)' == ''">$(MauiNtBaseVersion)</MauiNtBuildVersion>
+      <FileVersion>$(MauiNtBaseVersion).0</FileVersion>
+      <InformationalVersion>$(MauiNtBuildVersion)</InformationalVersion>
+      <AssemblyVersion Condition="$(AssemblyName.StartsWith('MauiNt'))">$(MauiNtBaseVersion).0</AssemblyVersion>
+    </PropertyGroup>
+  </Target>
+</Project>

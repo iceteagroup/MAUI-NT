@@ -1,13 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiSearchBar;
-#elif MONOANDROID
-using PlatformView = AndroidX.AppCompat.Widget.SearchView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.AutoSuggestBox;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -15,9 +7,6 @@ namespace Microsoft.Maui.Handlers
 	{
 		public static IPropertyMapper<ISearchBar, ISearchBarHandler> Mapper = new PropertyMapper<ISearchBar, ISearchBarHandler>(ViewHandler.ViewMapper)
 		{
-#if __IOS__ || ANDROID
-			[nameof(ISearchBar.IsEnabled)] = MapIsEnabled,
-#endif
 			[nameof(ISearchBar.Background)] = MapBackground,
 			[nameof(ISearchBar.CharacterSpacing)] = MapCharacterSpacing,
 			[nameof(ISearchBar.Font)] = MapFont,
@@ -37,17 +26,11 @@ namespace Microsoft.Maui.Handlers
 			[nameof(ISearchBar.SearchIconColor)] = MapSearchIconColor,
 			[nameof(ISearchBar.Keyboard)] = MapKeyboard,
 			[nameof(ISearchBar.ReturnType)] = MapReturnType,
-#if ANDROID
-			[nameof(ISearchBar.FlowDirection)] = MapFlowDirection,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
-		public static CommandMapper<ISearchBar, ISearchBarHandler> CommandMapper = new CommandMapper<ISearchBar, ISearchBarHandler>(ViewCommandMapper)
+		public static CommandMapper<ISearchBar, ISearchBarHandler> CommandMapper = new(ViewCommandMapper)
 		{
-#if ANDROID
-			[nameof(ISearchBar.Focus)] = MapFocus
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public SearchBarHandler() : this(Mapper)
 		{

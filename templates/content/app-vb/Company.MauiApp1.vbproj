@@ -1,0 +1,41 @@
+<!--#if (sdk) -->
+<Project Sdk="IceTeaGroup.MAUI-NT">
+<!--#else -->
+<Project Sdk="Microsoft.NET.Sdk">
+<!--#endif -->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<RootNamespace>Company.MauiApp1</RootNamespace>
+		<OptionStrict>On</OptionStrict>
+		<OptionInfer>On</OptionInfer>
+	</PropertyGroup>
+<!--#if (!sdk) -->
+
+	<ItemGroup>
+		<PackageReference Include="IceTeaGroup.MAUI-NT" Version="NT_PACKAGE_VERSION" />
+	</ItemGroup>
+<!--#endif -->
+
+	<ItemGroup>
+		<Import Include="Microsoft.Maui" />
+		<Import Include="Microsoft.Maui.Controls" />
+		<Import Include="Microsoft.Maui.Controls.Hosting" />
+		<Import Include="Microsoft.Maui.Controls.Xaml" />
+		<Import Include="Microsoft.Maui.Graphics" />
+		<Import Include="Microsoft.Maui.Hosting" />
+<!--#if (markup) -->
+		<Import Include="MauiNt.Markup" />
+		<Import Include="MauiNt.Markup.GridSize" />
+<!--#endif -->
+		<!-- MAUI compiles XAML to C# only: Visual Basic pages load their XAML at run time (LoadFromXaml), from these resources. -->
+		<EmbeddedResource Include="**/*.xaml" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Theme files (ThemeMode="Themes/<name>.theme.json"): next to the application. -->
+		<None Update="Themes/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+</Project>

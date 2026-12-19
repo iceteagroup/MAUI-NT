@@ -4,7 +4,6 @@ namespace Microsoft.Maui.Controls
 {
 	partial class HideSoftInputOnTappedChangedManager
 	{
-#if !(ANDROID || IOS)
 		internal void UpdateFocusForView(InputView iv)
 		{
 
@@ -13,6 +12,5 @@ namespace Microsoft.Maui.Controls
 		internal void UpdatePage(ContentPage contentPage)
 		{
 		}
-#endif
 	}
 }

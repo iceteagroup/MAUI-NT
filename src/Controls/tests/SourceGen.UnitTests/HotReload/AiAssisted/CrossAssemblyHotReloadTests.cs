@@ -117,7 +117,7 @@ public class CrossAssemblyHotReloadTests
 			"MainPage.xaml",
 			$"/CrossAssembly/{scenarioName}/MainPage.xaml",
 			null,
-			"net11.0",
+			"net10.0",
 			null,
 			EnableIncrementalHotReload: true);
 

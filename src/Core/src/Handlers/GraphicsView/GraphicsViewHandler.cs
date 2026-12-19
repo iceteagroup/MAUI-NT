@@ -1,10 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST || MONOANDROID || WINDOWS
-#define PLATFORM
-using PlatformView = Microsoft.Maui.Platform.PlatformTouchGraphicsView;
-#else
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -42,16 +37,10 @@ namespace Microsoft.Maui.Handlers
 
 		protected override void ConnectHandler(PlatformView platformView)
 		{
-#if PLATFORM
-			platformView.Connect(VirtualView);
-#endif
 			base.ConnectHandler(platformView);
 		}
 		protected override void DisconnectHandler(PlatformView platformView)
 		{
-#if PLATFORM
-			platformView.Disconnect();
-#endif
 			base.DisconnectHandler(platformView);
 		}
 	}

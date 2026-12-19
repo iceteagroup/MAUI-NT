@@ -1,14 +1,4 @@
-﻿#if IOS
-using PlatformView = UIKit.UIView;
-#elif MACOS
-using PlatformView = AppKit.NSView;
-#elif ANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-#elif !PLATFORM
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 using System;
 

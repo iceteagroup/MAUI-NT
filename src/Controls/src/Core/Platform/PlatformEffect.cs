@@ -1,14 +1,6 @@
 #nullable disable
 using System;
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIView;
-#elif MONOANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-#elif !PLATFORM
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Controls.Platform
 {

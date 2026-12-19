@@ -1,45 +1,130 @@
-# .NET Multi-platform App UI (.NET MAUI)
+# MAUI-NT
 
-[.NET Multi-platform App UI (.NET MAUI)](https://dotnet.microsoft.com/en-us/apps/maui) is a cross-platform framework for creating mobile and desktop apps with C# and XAML. Using .NET MAUI, you can develop apps that can run on Android, iOS, iPadOS, macOS, and Windows from a single shared codebase.
+**Website, samples and docs: [maui-nt.org](https://maui-nt.org)**
 
-## Getting Started ##
+.NET MAUI "New Technology": the .NET Multi-platform App UI drawing every control itself, on Linux, macOS, Windows,
+iOS, Android and in web browsers. It is built from the MIT sources of [dotnet/maui](https://github.com/dotnet/maui)
+with the native handlers and renderers removed (WinUI, UIKit, Android views, Tizen and the Xamarin.Forms
+compatibility renderers). MAUI NT draws with [System.Drawing.Managed](https://github.com/iceteagrouplab/System.Drawing.Managed) (SDM) and runs
+on the NT platform backends, like its siblings [WinForms-NT](https://winforms-nt.org) and [WPF-NT](https://wpf-nt.org),
+with which it shares the fluent markup methods and the device modules behind MAUI's `Device` class.
 
-* [Install .NET MAUI](https://dot.net/maui)
-* [.NET MAUI Documentation](https://docs.microsoft.com/dotnet/maui)
-* [.NET MAUI Samples](https://github.com/dotnet/maui-samples)
-* [Development Guide](./.github/DEVELOPMENT.md)
+Status: in development, not yet released. The plan and progress: [docs/PLAN.md](docs/PLAN.md).
 
-Create a new app with `dotnet new maui -n NewApp` or a [sample app](https://github.com/dotnet/maui-samples/tree/main/10.0/Apps/DeveloperBalance#developer-balance) with `dotnet new maui -n NewApp -sc` that includes the [open-source Syncfusion Toolkit for .NET MAUI](https://www.syncfusion.com/net-maui-toolkit?utm_source=msftdotnet&utm_medium=banner&utm_campaign=mauipremium_sep25) with over 30 additional controls, the [.NET MAUI Community Toolkit](https://github.com/CommunityToolkit/Maui) with tons of helpers and views, and [MVVM Toolkit](https://github.com/CommunityToolkit/dotnet). 
+![The gallery's business controls](docs/images/modern/business.png)
 
-**Note:** If the `maui` template is not available, first install the .NET MAUI workload with `dotnet workload install maui`.
+## Documentation
 
-## Overview
+| Topic | Page |
+|---|---|
+| How the drawn MAUI is put together | [DRAWN.md](docs/DRAWN.md) |
+| Themes and the theme builder | [THEMES.md](docs/THEMES.md) |
+| Modern controls | [MODERN.md](docs/MODERN.md) |
+| Fluent markup: pages written as C# expressions, without XAML | [MARKUP.md](docs/MARKUP.md) |
+| Device integration (Essentials on NT, no native interop) | [DEVICE.md](docs/DEVICE.md) |
+| MCP: driving applications from an AI agent | [MCP.md](docs/MCP.md) |
+| `maui-nt`, the runner | [RUNNER.md](docs/RUNNER.md) |
+| Remote backend (an application on a server, shown in a browser) | [REMOTE.md](docs/REMOTE.md) |
+| WebAssembly | [WASM.md](docs/WASM.md) |
+| Android | [ANDROID.md](docs/ANDROID.md) |
+| iOS and iPadOS | [IOS.md](docs/IOS.md) |
+| The IceTeaGroup.MAUI-NT package and SDK | [PACKAGING.md](docs/PACKAGING.md) |
+| Project and item templates (`dotnet new install IceTeaGroup.MAUI-NT.Templates`) | [templates/README.md](templates/README.md) |
+| Changes to upstream files | [PATCHES.md](docs/PATCHES.md) |
 
-.NET Multi-platform App UI (.NET MAUI) is the evolution of Xamarin.Forms that expand capabilities beyond mobile Android and iOS into desktop apps for Windows and macOS. With .NET MAUI, you can build apps that perform great on any device that runs Windows, macOS, Android, & iOS from a single codebase. Coupled with Visual Studio productivity tools and emulators, .NET and Visual Studio significantly speed up the development process for building apps that target the widest possible set of devices. Use a single development stack that supports the best-of-breed solutions for all modern workloads with a unified SDK, base class libraries, and a toolchain.
+![Hello, MAUI NT on X11](docs/images/hello-x11.png)
 
-* [What is .NET MAUI](https://docs.microsoft.com/dotnet/maui/what-is-maui)
-* [.NET MAUI Customer Showcase](https://dotnet.microsoft.com/platform/customers?filters=technology%3Adotnet-maui)
+samples/HelloMauiNt on Linux (X11): a XAML page with MAUI's own controls, drawn by MAUI NT.
 
-## Current News
-* 2026 - [What's new in .NET MAUI for .NET 11](https://learn.microsoft.com/dotnet/maui/whats-new/dotnet-11)
-* 2025 - [What's new in .NET MAUI for .NET 10](https://learn.microsoft.com/dotnet/maui/whats-new/dotnet-10)
-* November 13, 2024 - [What's new in .NET MAUI for .NET 9](https://learn.microsoft.com/dotnet/maui/whats-new/dotnet-9)
-* November 12, 2024 - [Announcing .NET 9](https://devblogs.microsoft.com/dotnet/announcing-dotnet-9/#.net-maui-–-enhancing-multi-platform-app-development)
-* October 22, 2024 - [.NET MAUI Welcomes Syncfusion Open-source Contributions](https://devblogs.microsoft.com/dotnet/dotnet-maui-welcomes-syncfusion-open-source-contributions/)
+## What is in the tree
 
-Follow the [.NET MAUI Blog](https://devblogs.microsoft.com/dotnet/category/net-maui/) and visit the [News](https://github.com/dotnet/maui/wiki/News) wiki page for more news and updates.
+| Path | What it is |
+|---|---|
+| `src/Core`, `src/Controls`, `src/Essentials`, `src/Graphics` | dotnet/maui 11.0.20 without its native platform code, built for `net10.0` (and `netstandard2.0` for the XAML compiler). Every change to an upstream file is listed in [docs/PATCHES.md](docs/PATCHES.md). |
+| `src/NT/MauiNt.Drawn` | The drawn handlers: every MAUI control drawn through Microsoft.Maui.Graphics (from shinyorg/mauiplatforms, MIT). |
+| `src/NT/MauiNt.Sdm` | The renderer: Microsoft.Maui.Graphics on System.Drawing.Managed. |
+| `src/NT/MauiNt` | The host: MAUI windows, input, the UI loop and fonts on the NT platform layer; device integration (Essentials) and the MCP agent. |
+| `src/NT/MauiNt.Themes` | The theme system: Fluent, Material, Bootstrap, Breeze, Aero2, iOS and Android themes, light and dark, and the theme builder's model. |
+| `src/NT/MauiNt.Modern` | The modern controls: charts, gauges, KPIs, Kanban, Gantt, scheduler, org chart, map, query builder, command palette...; and the fluent markup layer (`Markup/`, namespace `MauiNt.Markup`, [docs/MARKUP.md](docs/MARKUP.md)) |
+| `src/NT/MauiNt.Automation` | The automation API the controls publish (actions and data) for MCP, scripts and UI tests. |
+| `src/NT/MauiNt.Runner` | `maui-nt`: runs, scripts, tests and screenshots applications, serves the remote backend and the MCP server. |
+| `src/NT/Platform` | The NT platform layer: X11, Wayland, Windows, macOS, SDL, headless, remote (browser), WebAssembly, Android and iOS backends. |
+| `samples` | MAUI NT applications: the gallery (every control under every theme) on desktop, browser, Android and iOS; the theme builder; HelloMauiNt; FluentMarkup (a page written in fluent markup, no XAML). |
+| `eng/NT` | MAUI NT build files and tools. |
+| `docs` | MAUI NT documentation. |
 
-## FAQs
+## Designer
 
-Do you have questions? Do not worry; we have prepared a complete [FAQ](https://github.com/dotnet/maui/wiki/FAQs) answering the most common questions.
+MAUI-NT has its own visual XAML designer, built from the WPF-NT designer, for **Visual Studio**, **VS Code** and
+**Rider**. It is in development (it renders and selects; editing comes next); the source is at
+[iceteagroup/MAUI-NT-Designer](https://github.com/iceteagroup/MAUI-NT-Designer) (MIT license).
 
-## How to Engage, Contribute, and Give Feedback
+## Building
 
-Some of the best ways to [contribute](./.github/CONTRIBUTING.md) are to try things out, file issues, join in design conversations,
-and make pull-requests. Proposals for changes specific to MAUI can be found [here for discussion](https://github.com/dotnet/maui/issues).
+Needs the .NET SDK, like WPF-NT and WinForms-NT. The libraries, the NT projects, the runner and the desktop samples
+build for the .NET target framework set by `_MauiDotNetTfms` in Directory.Build.props.
 
-**PR base:** `main` for new features and .NET 12 work; `net11` for .NET 11 servicing
-review. Read the [branch-targeting guide](./.github/CONTRIBUTING.md#choose-your-pr-base-before-starting)
-before starting a change.
+```sh
+./build.sh                                   # the MSBuild tasks (XamlC, source generators), then MAUI-NT.slnx
+dotnet test src/Controls/tests/Core.UnitTests --no-build
+dotnet artifacts/bin/HelloMauiNt/Debug/net10.0/HelloMauiNt.dll
+```
 
-See [CONTRIBUTING](./.github/CONTRIBUTING.md), [CODE-OF-CONDUCT](./.github/CODE_OF_CONDUCT.md) and the [Development Guide](./.github/DEVELOPMENT.md).
+global.json names the SDK the build was tested with (`tools.dotnet`), together with the Arcade SDK that matches it, and
+rolls forward to newer ones (`rollForward: latestFeature`). `eng/common/dotnet.sh` (Linux, macOS) and `eng\common\dotnet.cmd`
+(Windows) download that SDK into `.dotnet/`, which global.json's `sdk.paths` makes the first place `dotnet` looks.
+
+### Visual Studio (Windows)
+
+Needs Visual Studio 2022 version 17.14 or later, or Visual Studio 2026 (the minimum MSBuild version of the .NET SDK). From the repository root,
+in a Command Prompt or PowerShell:
+
+```bat
+.\start-vs.cmd     :: downloads the pinned SDK into .dotnet\, builds the MSBuild tasks once, opens MAUI-NT.slnx
+.\build.cmd        :: the same build as build.sh, from the command line, with that SDK
+```
+
+Open the solution with `start-vs.cmd` rather than by double-clicking MAUI-NT.slnx: it starts Visual Studio with the
+pinned SDK on `PATH` and as its MSBuild SDK resolver directory, and it first builds the MSBuild tasks (XamlC, source
+generators) into `.buildtasks\`, which every project in the solution loads. Visual Studio locks those tasks once loaded,
+so close it before running `start-vs.cmd` again, for example after a pull or a branch switch. Opening MAUI-NT.slnx
+directly on a fresh clone fails with "the required MSBuild tasks are not yet built", followed by missing `ref\*.dll`
+errors in the projects that depend on the failed ones.
+
+An application is plain MAUI: a `MauiProgram.CreateMauiApp()` with `UseMauiApp<App>()`, App.xaml and the pages.
+The IceTeaGroup.MAUI-NT package generates the entry point of each target (desktop, browser, Android, iOS); the NT host classes are internal. See
+[docs/DRAWN.md](docs/DRAWN.md) and samples/HelloMauiNt. With the package, a project is `Microsoft.NET.Sdk` with
+`<PackageReference Include="IceTeaGroup.MAUI-NT" Version="*-*" />` (or `<Project Sdk="IceTeaGroup.MAUI-NT/<version>">`;
+[docs/PACKAGING.md](docs/PACKAGING.md)).
+
+```sh
+dotnet artifacts/bin/MauiNt.Runner/Debug/net10.0/maui-nt.dll run artifacts/bin/MauiNtGallery/Debug/net10.0/MauiNtGallery.dll
+```
+
+## The NT family
+
+| Project | What it is | Website | Source |
+|---|---|---|---|
+| SystemDrawing-NT | System.Drawing, fully managed: the drawing engine under the other three | [system-drawing.org](https://system-drawing.org) | [iceteagrouplab/System.Drawing.Managed](https://github.com/iceteagrouplab/System.Drawing.Managed) |
+| WinForms-NT | Windows Forms on every platform | [winforms-nt.org](https://winforms-nt.org) | [iceteagroup/WinForms-NT](https://github.com/iceteagroup/WinForms-NT) |
+| WPF-NT | WPF on every platform | [wpf-nt.org](https://wpf-nt.org) | [iceteagroup/WPF-NT](https://github.com/iceteagroup/WPF-NT) |
+| **MAUI-NT** (this repository) | .NET MAUI on every platform, every control drawn | [maui-nt.org](https://maui-nt.org) | [iceteagroup/MAUI-NT](https://github.com/iceteagroup/MAUI-NT) |
+
+Tools for each framework:
+
+| | WinForms-NT | WPF-NT | MAUI-NT |
+|---|---|---|---|
+| Visual designer | [WinForms-NT-Designer](https://github.com/iceteagroup/WinForms-NT-Designer) | [WPF-NT-Designer](https://github.com/iceteagroup/WPF-NT-Designer) | [MAUI-NT-Designer](https://github.com/iceteagroup/MAUI-NT-Designer) |
+| PDF viewer | [WinForms-NT.PdfViewer](https://github.com/iceteagroup/WinForms-NT.PdfViewer) | [WPF-NT.PdfViewer](https://github.com/iceteagroup/WPF-NT.PdfViewer) | [MAUI-NT.PdfViewer](https://github.com/iceteagroup/MAUI-NT.PdfViewer) |
+
+Benchmarks of the drawing engine: [SDM-Benchmarks](https://github.com/iceteagroup/SDM-Benchmarks).
+
+## Authors
+
+Created by **Gianluca Pivato** ([Ice Tea Group](https://iceteagroup.com)), developed together with **Claude**
+(Anthropic's AI model). See [AUTHORS.md](AUTHORS.md).
+
+## License
+
+MIT, Copyright (c) Ice Tea Group LLC: see [LICENSE.txt](LICENSE.txt). MAUI-NT contains dotnet/maui's MIT sources; their
+license and notices are in [THIRD-PARTY-NOTICES.TXT](THIRD-PARTY-NOTICES.TXT).

@@ -1,0 +1,36 @@
+<Project>
+  <!--
+    The MAUI-NT package (docs/PACKAGING.md): MAUI's XAML build tasks and source generators from the package
+    (buildTasks/), MAUI's implicit usings, and the NT backends by target (IceTeaGroup.MAUI-NT.targets).
+  -->
+  <PropertyGroup>
+    <MauiNtPackageDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</MauiNtPackageDirectory>
+    <_MauiBuildTasksLocation>$(MauiNtPackageDirectory)buildTasks/</_MauiBuildTasksLocation>
+    <UseMauiNt>true</UseMauiNt>
+  </PropertyGroup>
+
+  <Import Project="$(_MauiBuildTasksLocation)Microsoft.Maui.Core.props" />
+  <Import Project="$(_MauiBuildTasksLocation)Microsoft.Maui.Controls.Build.Tasks.props" />
+
+  <ItemGroup Condition="'$(ImplicitUsings)' == 'true' or '$(ImplicitUsings)' == 'enable'">
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Maui" />
+    <Using Include="Microsoft.Maui.Controls" />
+    <Using Include="Microsoft.Maui.Controls.Hosting" />
+    <Using Include="Microsoft.Maui.Controls.Xaml" />
+    <Using Include="Microsoft.Maui.Dispatching" />
+    <Using Include="Microsoft.Maui.Hosting" />
+    <Using Include="Microsoft.Maui.Graphics" />
+    <Using Include="Microsoft.Maui.Accessibility" />
+    <Using Include="Microsoft.Maui.ApplicationModel" />
+    <Using Include="Microsoft.Maui.ApplicationModel.Communication" />
+    <Using Include="Microsoft.Maui.ApplicationModel.DataTransfer" />
+    <Using Include="Microsoft.Maui.Authentication" />
+    <Using Include="Microsoft.Maui.Devices" />
+    <Using Include="Microsoft.Maui.Devices.Sensors" />
+    <Using Include="Microsoft.Maui.Media" />
+    <Using Include="Microsoft.Maui.Networking" />
+    <Using Include="Microsoft.Maui.Storage" />
+    <Using Include="MauiNt" />
+  </ItemGroup>
+</Project>

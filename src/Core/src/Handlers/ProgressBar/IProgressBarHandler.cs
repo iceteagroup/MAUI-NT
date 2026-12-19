@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIProgressView;
-#elif MONOANDROID
-using PlatformView = Android.Widget.ProgressBar;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.ProgressBar;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

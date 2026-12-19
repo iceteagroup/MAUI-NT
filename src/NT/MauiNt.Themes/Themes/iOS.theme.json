@@ -1,0 +1,269 @@
+{
+  "$schema": "theme.schema.json",
+  "name": "iOS",
+  "description": "iOS and iPadOS (Human Interface Guidelines): SF Pro at 17 px, the system blue tint, grouped backgrounds, 10 px corners and 44 px touch targets.",
+  "paletteKeyPrefix": "iOS.Color.",
+  "palette": {
+    "Bg": {
+      "light": "#F2F2F7",
+      "dark": "#000000"
+    },
+    "Surface": {
+      "light": "#FFFFFF",
+      "dark": "#1C1C1E"
+    },
+    "Text": {
+      "light": "#000000",
+      "dark": "#FFFFFF"
+    },
+    "Muted": {
+      "light": "#993C3C43",
+      "dark": "#99EBEBF5"
+    },
+    "Faint": {
+      "light": "#4D3C3C43",
+      "dark": "#4DEBEBF5"
+    },
+    "Border": {
+      "light": "#4A3C3C43",
+      "dark": "#99545458"
+    },
+    "Control": {
+      "light": "#1F767680",
+      "dark": "#3D767680"
+    },
+    "ControlHover": {
+      "light": "#29787880",
+      "dark": "#47767680"
+    },
+    "ControlPressed": {
+      "light": "#33787880",
+      "dark": "#5C787880"
+    },
+    "ControlBorder": {
+      "light": "#00000000",
+      "dark": "#00000000"
+    },
+    "Input": {
+      "light": "#FFFFFF",
+      "dark": "#1C1C1E"
+    },
+    "InputBorder": {
+      "light": "#C6C6C8",
+      "dark": "#38383A"
+    },
+    "Disabled": {
+      "light": "#14747480",
+      "dark": "#2E767680"
+    },
+    "Header": {
+      "light": "#F9F9F9",
+      "dark": "#1C1C1E"
+    },
+    "Accent": {
+      "light": "#007AFF",
+      "dark": "#0A84FF"
+    },
+    "AccentHover": {
+      "light": "#0A6EDB",
+      "dark": "#409CFF"
+    },
+    "AccentPressed": {
+      "light": "#0062CC",
+      "dark": "#64B0FF"
+    },
+    "OnAccent": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
+    "AccentSoft": {
+      "light": "#26007AFF",
+      "dark": "#330A84FF"
+    },
+    "OnAccentSoft": {
+      "light": "#007AFF",
+      "dark": "#0A84FF"
+    },
+    "Track": {
+      "light": "#E5E5EA",
+      "dark": "#3A3A3C"
+    },
+    "CheckBorder": {
+      "light": "#C7C7CC",
+      "dark": "#48484A"
+    },
+    "SwitchTrack": {
+      "light": "#E9E9EB",
+      "dark": "#39393D"
+    },
+    "SwitchTrackBorder": {
+      "light": "#00000000",
+      "dark": "#00000000"
+    },
+    "SwitchKnob": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
+    "Danger": {
+      "light": "#FF3B30",
+      "dark": "#FF453A"
+    },
+    "Success": {
+      "light": "#34C759",
+      "dark": "#30D158"
+    },
+    "Warning": {
+      "light": "#FF9500",
+      "dark": "#FF9F0A"
+    },
+    "Info": {
+      "light": "#5856D6",
+      "dark": "#5E5CE6"
+    },
+    "DangerSoft": {
+      "light": "#1FFF3B30",
+      "dark": "#33FF453A"
+    },
+    "SuccessSoft": {
+      "light": "#1F34C759",
+      "dark": "#3330D158"
+    },
+    "WarningSoft": {
+      "light": "#1FFF9500",
+      "dark": "#33FF9F0A"
+    },
+    "InfoSoft": {
+      "light": "#1F5856D6",
+      "dark": "#335E5CE6"
+    },
+    "Tooltip": {
+      "light": "#F2F2F7",
+      "dark": "#2C2C2E"
+    },
+    "OnTooltip": {
+      "light": "#000000",
+      "dark": "#FFFFFF"
+    },
+    "Popup": {
+      "light": "#F9F9F9",
+      "dark": "#2C2C2E"
+    }
+  },
+  "tokens": {
+    "WindowBackground": "Bg",
+    "WindowForeground": "Text",
+    "ViewBackground": "Surface",
+    "ViewForeground": "Text",
+    "ViewAlternate": {
+      "light": "#08000000",
+      "dark": "#08FFFFFF"
+    },
+    "ControlBackground": "Control",
+    "ControlForeground": "Accent",
+    "ControlBorder": "ControlBorder",
+    "ControlHoverBackground": "ControlHover",
+    "ControlHoverForeground": "Accent",
+    "ControlHoverBorder": "ControlBorder",
+    "ControlPressedBackground": "ControlPressed",
+    "ControlPressedForeground": "Accent",
+    "ControlPressedBorder": "ControlBorder",
+    "ControlCheckedBackground": "Accent",
+    "ControlCheckedForeground": "OnAccent",
+    "ControlCheckedBorder": "Accent",
+    "DefaultBackground": "Accent",
+    "DefaultForeground": "OnAccent",
+    "DefaultBorder": "Accent",
+    "DefaultHoverBackground": "AccentHover",
+    "DefaultPressedBackground": "AccentPressed",
+    "InputBackground": "Input",
+    "InputForeground": "Text",
+    "InputBorder": "InputBorder",
+    "InputHoverBorder": "InputBorder",
+    "InputFocusBorder": "Accent",
+    "DisabledBackground": "Disabled",
+    "DisabledForeground": "Faint",
+    "MutedForeground": "Muted",
+    "Border": "Border",
+    "HeaderBackground": "Header",
+    "HeaderForeground": "Text",
+    "Accent": "Accent",
+    "OnAccent": "OnAccent",
+    "AccentSoft": "AccentSoft",
+    "OnAccentSoft": "OnAccentSoft",
+    "SelectionBackground": "Accent",
+    "SelectionForeground": "OnAccent",
+    "HoverBackground": "ControlHover",
+    "HoverForeground": "Text",
+    "FocusRing": "Accent",
+    "Link": "Accent",
+    "Danger": "Danger",
+    "Success": "Success",
+    "Warning": "Warning",
+    "Info": "Info",
+    "DangerSoft": "DangerSoft",
+    "SuccessSoft": "SuccessSoft",
+    "WarningSoft": "WarningSoft",
+    "InfoSoft": "InfoSoft",
+    "DangerFill": "Danger",
+    "OnDangerFill": "#FFFFFF",
+    "TooltipBackground": "Tooltip",
+    "TooltipForeground": "OnTooltip",
+    "TooltipBorder": "#00000000",
+    "PopupBackground": "Popup",
+    "PopupBorder": "Border",
+    "TrackBackground": "Track",
+    "CheckBackground": "Input",
+    "CheckBorder": "CheckBorder",
+    "CheckedBackground": "Accent",
+    "CheckedBorder": "Accent",
+    "CheckMark": "OnAccent",
+    "SwitchTrack": "SwitchTrack",
+    "SwitchTrackBorder": "SwitchTrackBorder",
+    "SwitchKnob": "SwitchKnob",
+    "SwitchCheckedTrack": "Success",
+    "SwitchCheckedKnob": "#FFFFFF",
+    "ScrollThumb": {
+      "light": "#4D000000",
+      "dark": "#4DFFFFFF"
+    },
+    "ScrollThumbHover": {
+      "light": "#80000000",
+      "dark": "#80FFFFFF"
+    },
+    "TabBackground": "#00000000",
+    "TabForeground": "Muted",
+    "TabSelectedBackground": "#00000000",
+    "TabSelectedForeground": "Accent",
+    "TabBorder": "Border"
+  },
+  "metrics": {
+    "FontFamily": "SF Pro Text, -apple-system, Helvetica Neue, Inter, Noto Sans, Segoe UI, Arial",
+    "MonospaceFontFamily": "Cascadia Mono, SF Mono, Menlo, Consolas, DejaVu Sans Mono",
+    "FontSize": 17,
+    "SmallFontSize": 13,
+    "DisplayFontSize": 34,
+    "H1FontSize": 34,
+    "H2FontSize": 28,
+    "H3FontSize": 22,
+    "H4FontSize": 20,
+    "H5FontSize": 17,
+    "H6FontSize": 15,
+    "LeadFontSize": 20,
+    "HeadingFontWeight": "SemiBold",
+    "CornerRadius": "10",
+    "SmallCornerRadius": "8",
+    "LargeCornerRadius": "14",
+    "TopCornerRadius": "10,10,0,0",
+    "FocusRingCornerRadius": "12",
+    "FocusRingThickness": "2",
+    "FocusRingMargin": "-2",
+    "ControlHeight": 44,
+    "ButtonPadding": "16,8",
+    "InputPadding": "12,8",
+    "ItemPadding": "12,8",
+    "MenuItemPadding": "12,4",
+    "CheckSize": 22,
+    "ScrollBarSize": 8,
+    "TabPadding": "12,8"
+  }
+}

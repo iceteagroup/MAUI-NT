@@ -5,19 +5,8 @@ using Microsoft.Maui.Devices;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.ApplicationModel;
 
-#if WINDOWS
-using NativeApplication = Microsoft.UI.Xaml.Application;
-using NativeWindow = Microsoft.UI.Xaml.Window;
-#elif __IOS__ || __MACCATALYST__
-using NativeApplication = UIKit.IUIApplicationDelegate;
-using NativeWindow = UIKit.UIWindow;
-#elif __ANDROID__
-using NativeApplication = Android.App.Application;
-using NativeWindow = Android.App.Activity;
-#else
 using NativeApplication = System.Object;
 using NativeWindow = System.Object;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -46,23 +35,13 @@ namespace Microsoft.Maui
 			// Create the window-level scopes that will only be used for the lifetime of the window
 			scope = mauiContext.Services.CreateScope();
 
-#if ANDROID
-			var scopedContext = new MauiContext(scope.ServiceProvider, platformWindow);
-#else
 			var scopedContext = new MauiContext(scope.ServiceProvider);
-#endif
 
 			// Store the scope in the scoped context so it can be disposed when the window is destroyed
 			scopedContext.SetWindowScope(scope);
 
 			scopedContext.AddWeakSpecific(platformWindow);
 
-#if ANDROID
-			scopedContext.AddSpecific(new NavigationRootManager(scopedContext));
-#endif
-#if WINDOWS
-			scopedContext.AddSpecific(new NavigationRootManager(platformWindow));
-#endif
 
 			// Initialize any window-scoped services, for example the window dispatchers and animation tickers
 			scopedContext.InitializeScopedServices();

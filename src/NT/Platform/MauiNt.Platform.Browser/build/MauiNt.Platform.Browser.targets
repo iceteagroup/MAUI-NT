@@ -1,0 +1,104 @@
+<!-- Copyright (c) Ice Tea Group LLC. Licensed under the MIT license. -->
+<Project>
+  <!--
+    Imported by a MAUI NT application for the browser (Microsoft.NET.Sdk.WebAssembly), docs/WASM.md; the MAUI-NT package
+    carries it as backends/browser/build/ (its project SDK imports it for browser-wasm projects).
+
+    - Adds maui-nt.js (the page side of MauiNt.Platform.Browser) to the application's wwwroot.
+    - Native builds (AOT, or a Release publish with the wasm-tools workload installed, which links dotnet.native.wasm
+      anyway) link MAUI NT's own suspending wait (native/mauint_browser.c and its Emscripten library). Builds without the
+      workload use the runtime as it ships: JavaScript Promise Integration then goes through the import behind
+      Console.Clear(), so the workload is only needed for AOT. MauiNtBrowserNativeWait=false keeps that path in a
+      native build too.
+  -->
+  <PropertyGroup>
+    <MauiNtBrowserDir Condition="'$(MauiNtBrowserDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../'))</MauiNtBrowserDir>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <_MauiNtBrowserNativeBuild Condition="'$(RunAOTCompilation)' == 'true' Or '$(WasmBuildNative)' == 'true'">true</_MauiNtBrowserNativeBuild>
+    <!-- What the WebAssembly SDK does by default: it links in a trimmed Release publish when the workload is there (the link runs in a nested build of the project, WasmBuildingForNestedPublish). -->
+    <_MauiNtBrowserNativeBuild Condition="'$(_MauiNtBrowserNativeBuild)' == '' And '$(WasmBuildNative)' == '' And '$(WasmNativeWorkloadAvailable)' == 'true' And ('$(_IsPublishing)' == 'true' Or '$(WasmBuildingForNestedPublish)' == 'true') And '$(Configuration)' == 'Release' And '$(PublishTrimmed)' == 'true'">true</_MauiNtBrowserNativeBuild>
+    <MauiNtBrowserNativeWait Condition="'$(MauiNtBrowserNativeWait)' == '' And '$(_MauiNtBrowserNativeBuild)' == 'true'">true</MauiNtBrowserNativeWait>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MauiNtBrowserNativeWait)' == 'true'">
+    <EmccExtraLDFlags>$(EmccExtraLDFlags) --js-library &quot;$(MauiNtBrowserDir)native/mauint_browser.lib.js&quot;</EmccExtraLDFlags>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(MauiNtBrowserDir)wwwroot/maui-nt.js" Link="wwwroot/maui-nt.js" />
+    <NativeFileReference Include="$(MauiNtBrowserDir)native/mauint_browser.c" Condition="'$(MauiNtBrowserNativeWait)' == 'true'" />
+  </ItemGroup>
+
+  <!--
+    AOT (RunAOTCompilation=true, the wasm-tools workload; docs/WASM.md, "AOT"). By default only the assemblies of the
+    hot paths are compiled (the renderer, text and layout core, the platform layer, the modern controls) and the
+    interpreter runs the rest: most of the speed for a third of the extra download and half the build time of
+    compiling everything. MauiNtAotAssemblies names the assemblies to compile instead (a list of assembly names; the
+    core library is always compiled, the images call its wrappers); MauiNtAotAssemblies=* compiles every assembly.
+    PresentationUI (the XPS viewer's dialogs) is built on Windows Forms, which a page does not have; the AOT compiler
+    refuses its unresolved references, so the interpreter runs it, as on Android and iOS (MauiNt.Trimming.targets).
+  -->
+  <PropertyGroup Condition="'$(RunAOTCompilation)' == 'true' And '$(MauiNtAotAssemblies)' == ''">
+    <MauiNtAotAssemblies>System.Drawing.Managed;MauiNt.Sdm;MauiNt.Drawn;MauiNt.Modern;MauiNt.Platform;MauiNt.Platform.Browser;MauiNt;Microsoft.Maui;Microsoft.Maui.Graphics;Microsoft.Maui.Controls</MauiNtAotAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <_AOT_InternalForceInterpretAssemblies Include="PresentationUI.dll" />
+  </ItemGroup>
+  <Target Name="_MauiNtBrowserAotSelection" BeforeTargets="_WasmAotCompileApp" Condition="'$(RunAOTCompilation)' == 'true' And '$(MauiNtAotAssemblies)' != '' And '$(MauiNtAotAssemblies)' != '*'">
+    <ItemGroup>
+      <_MauiNtAotOnly Include="$([MSBuild]::Unescape('$(MauiNtAotAssemblies)'))" />
+      <!-- The wrappers every AOT image calls (allocation, exceptions, generic sharing) are compiled into the core library's image. -->
+      <_MauiNtAotOnly Include="System.Private.CoreLib" />
+      <_MauiNtAotSkip Include="@(_WasmAssembliesInternal->'%(Filename)')" Exclude="@(_MauiNtAotOnly)" />
+      <_AOT_InternalForceInterpretAssemblies Include="@(_MauiNtAotSkip->'%(Identity).dll')" />
+    </ItemGroup>
+    <Message Importance="High" Text="MAUI NT: AOT for @(_MauiNtAotOnly, ', ') only; the interpreter runs the other assemblies (MauiNtAotAssemblies)." />
+  </Target>
+
+  <!--
+    Assemblies loaded after startup (docs/WASM.md): what an application rarely needs is not part of the startup
+    download (the runtime's lazy assemblies, BlazorWebAssemblyLazyLoad). The page downloads them in the background
+    once the runtime runs, and the runtime loads one when code first needs it; code that needs one before its download
+    has finished waits for it with JavaScript Promise Integration, and elsewhere awaits
+    BrowserApplication.LoadAssembliesAsync first. A project keeps one in the startup download
+    with <MauiNtBrowserLazyAssembly Remove="..." />, adds its own with Include, and turns the whole thing off with
+    MauiNtBrowserLazyLoad=false (the default with AOT). Names that are not among the application's assemblies are ignored.
+  -->
+  <PropertyGroup>
+    <!--
+      Not with AOT: an AOT image binds the assemblies it references while it is being loaded, and one that is not
+      downloaded yet cannot be waited for there (the page trapped in about half of the starts of the Northwind
+      dashboard). The assemblies in question are 1 MB of an AOT download of 14 MB and more.
+    -->
+    <MauiNtBrowserLazyLoad Condition="'$(MauiNtBrowserLazyLoad)' == '' And '$(RunAOTCompilation)' == 'true'">false</MauiNtBrowserLazyLoad>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MauiNtBrowserLazyLoad)' != 'false'">
+    <!-- The themes ThemeMode and the Windows theme names select (Aero2 is the default theme and stays). -->
+    <MauiNtBrowserLazyAssembly Include="PresentationFramework.Aero;PresentationFramework.AeroLite;PresentationFramework.Classic;PresentationFramework.Luna;PresentationFramework.Royale;PresentationFramework.Fluent;PresentationFramework.Android;PresentationFramework.iOS;PresentationFramework.Bootstrap;PresentationFramework.Breeze" />
+    <!-- Printing and XPS, UI Automation's client, the data-binding helpers for System.Data, System.Core and System.Drawing. -->
+    <MauiNtBrowserLazyAssembly Include="ReachFramework;UIAutomationClient;UIAutomationClientSideProviders;PresentationFramework-SystemData;PresentationFramework-SystemCore;PresentationFramework-SystemDrawing;System.Windows.Presentation" />
+    <!-- Framework assemblies the toolkit references and a page seldom runs. -->
+    <MauiNtBrowserLazyAssembly Include="System.Data.Common;System.Drawing.Common;System.Private.Windows.GdiPlus;System.Security.Cryptography.Xml;System.Security.Cryptography.Pkcs;System.Windows.Primitives;System.Formats.Nrbf;System.Reflection.Metadata" />
+  </ItemGroup>
+  <Target Name="_MauiNtBrowserLazyForBuild" BeforeTargets="_GenerateBuildWasmBootJson" DependsOnTargets="ResolveReferences" Condition="'$(MauiNtBrowserLazyLoad)' != 'false'">
+    <ItemGroup>
+      <_MauiNtLazyPresent Include="@(ReferencePath->'%(Filename)')" />
+      <_MauiNtLazyAbsent Include="@(MauiNtBrowserLazyAssembly)" Exclude="@(_MauiNtLazyPresent)" />
+      <_MauiNtLazy Include="@(MauiNtBrowserLazyAssembly)" Exclude="@(_MauiNtLazyAbsent)" />
+      <BlazorWebAssemblyLazyLoad Include="@(_MauiNtLazy->'%(Identity).wasm')" MauiNt="true" />
+    </ItemGroup>
+  </Target>
+  <!-- Publishing: what trimming left (the list is taken before the WebAssembly SDK turns the assemblies into static web assets). -->
+  <Target Name="_MauiNtBrowserLazyCollectPublished" BeforeTargets="ProcessPublishFilesForWasm" Condition="'$(MauiNtBrowserLazyLoad)' != 'false'">
+    <ItemGroup>
+      <_MauiNtLazyPublished Include="@(ResolvedFileToPublish->'%(Filename)')" Condition="'%(Extension)' == '.dll'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="_MauiNtBrowserLazyForPublish" BeforeTargets="GeneratePublishWasmBootJson" DependsOnTargets="_MauiNtBrowserLazyCollectPublished" Condition="'$(MauiNtBrowserLazyLoad)' != 'false'">
+    <ItemGroup>
+      <BlazorWebAssemblyLazyLoad Remove="@(BlazorWebAssemblyLazyLoad->WithMetadataValue('MauiNt', 'true'))" />
+      <_MauiNtLazyGone Include="@(MauiNtBrowserLazyAssembly)" Exclude="@(_MauiNtLazyPublished)" />
+      <_MauiNtLazyKept Include="@(MauiNtBrowserLazyAssembly)" Exclude="@(_MauiNtLazyGone)" />
+      <BlazorWebAssemblyLazyLoad Include="@(_MauiNtLazyKept->'%(Identity).wasm')" MauiNt="true" />
+    </ItemGroup>
+    <Message Importance="High" Text="MAUI NT: loaded after startup: @(_MauiNtLazyKept, ', ')" />
+  </Target>
+</Project>

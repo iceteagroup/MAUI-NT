@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIScrollView;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiScrollView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.ScrollViewer;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

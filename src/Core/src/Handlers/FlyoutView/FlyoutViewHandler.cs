@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIView;
-#elif MONOANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.RootNavigationView;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 using System;
 
@@ -28,10 +20,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IFlyoutView.FlyoutBehavior)] = MapFlyoutBehavior,
 			[nameof(IFlyoutView.FlyoutWidth)] = MapFlyoutWidth,
 			[nameof(IFlyoutView.IsGestureEnabled)] = MapIsGestureEnabled,
-#if ANDROID || WINDOWS
-			[nameof(IToolbarElement.Toolbar)] = MapToolbar,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IFlyoutView, IFlyoutViewHandler> CommandMapper = new(ViewCommandMapper)
 		{
@@ -55,19 +44,5 @@ namespace Microsoft.Maui.Handlers
 
 		PlatformView IFlyoutViewHandler.PlatformView => PlatformView;
 
-#if IOS || MACCATALYST
-		/// <summary>
-		/// Configuration record filled by Controls layer via RemapForControls().
-		/// Core handler calls these when gestures/layout change — Controls writes back to FlyoutPage.
-		/// </summary>
-		internal sealed record FlyoutViewHandlerControlsConfiguration(
-			Action<IFlyoutView, bool> OnPresentedChangedByGesture,
-			Action<IFlyoutView, Graphics.Rect, Graphics.Rect> OnLayoutBoundsChanged,
-			Action<IFlyoutView> OnLeftBarButtonNeedsUpdate,
-			Action<IFlyoutView> OnHandlerDisconnected
-		);
-
-		internal static FlyoutViewHandlerControlsConfiguration? ControlsConfiguration { get; set; }
-#endif
 	}
 }

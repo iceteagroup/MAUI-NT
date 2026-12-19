@@ -1,13 +1,5 @@
 #nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UISwitch;
-#elif MONOANDROID
-using PlatformView = AndroidX.AppCompat.Widget.SwitchCompat;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.ToggleSwitch;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -18,9 +10,6 @@ namespace Microsoft.Maui.Handlers
 			[nameof(ISwitch.IsOn)] = MapIsOn,
 			[nameof(ISwitch.ThumbColor)] = MapThumbColor,
 			[nameof(ISwitch.TrackColor)] = MapTrackColor,
-#if WINDOWS
-			[nameof(IView.MinimumWidth)] = MapSwitchMinimumWidth,
-#endif
 		};
 
 		public static CommandMapper<ISwitch, ISwitchHandler> CommandMapper = new(ViewCommandMapper)

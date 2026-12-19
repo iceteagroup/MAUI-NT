@@ -12,11 +12,7 @@ namespace Microsoft.Maui.Platform
 		[UnconditionalSuppressMessage("Memory", "MEM0002", Justification = "IBorderStroke is a non-NSObject in MAUI.")]
 		IBorderStroke? _border;
 
-#if WINDOWS
-		public new IShape? Clip
-#else
 		public IShape? Clip
-#endif
 		{
 			get => _clip;
 			set
@@ -26,11 +22,7 @@ namespace Microsoft.Maui.Platform
 			}
 		}
 
-#if WINDOWS
-		public new IShadow? Shadow
-#else
 		public IShadow? Shadow
-#endif
 
 		{
 			get => _shadow;

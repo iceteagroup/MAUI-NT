@@ -4,6 +4,7 @@ using Microsoft.Maui.Layouts;
 namespace Microsoft.Maui.Controls
 {
 	[ContentProperty(nameof(Children))]
+	[System.ComponentModel.ToolboxItem(true)]
 	public class VerticalStackLayout : StackBase
 	{
 		protected override ILayoutManager CreateLayoutManager() => new VerticalStackLayoutManager(this);

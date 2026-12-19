@@ -166,6 +166,17 @@ namespace Microsoft.Maui.Storage
 			if (fileTypes.TryGetValue(platform, out var type))
 				return type;
 
+			// MAUI NT (docs/PATCHES.md): one drawn platform for every operating system. An application's types for
+			// another platform still describe the files: the desktop ones first (extensions), then any.
+			foreach (var other in new[] { DevicePlatform.WinUI, DevicePlatform.MacCatalyst, DevicePlatform.macOS, DevicePlatform.Create("Linux"), DevicePlatform.Create("Browser") })
+			{
+				if (fileTypes.TryGetValue(other, out type))
+					return type;
+			}
+
+			foreach (var entry in fileTypes)
+				return entry.Value;
+
 			throw new PlatformNotSupportedException("This platform does not support this file type.");
 		}
 	}

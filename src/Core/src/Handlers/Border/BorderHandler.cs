@@ -1,13 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.ContentView;
-#elif __ANDROID__
-using PlatformView = Microsoft.Maui.Platform.ContentViewGroup;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.ContentPanel;
-#elif !PLATFORM
 using PlatformView = System.Object;
-#endif
 
 using System.Runtime.CompilerServices;
 using Microsoft.Maui.Graphics;
@@ -22,10 +14,6 @@ namespace Microsoft.Maui.Handlers
 	{
 		public static IPropertyMapper<IBorderView, IBorderHandler> Mapper = new PropertyMapper<IBorderView, IBorderHandler>(ViewMapper)
 		{
-#if __ANDROID__
-			[nameof(IBorderView.Height)] = MapHeight,
-			[nameof(IBorderView.Width)] = MapWidth,
-#endif
 			[nameof(IBorderView.Background)] = MapBackground,
 			[nameof(IBorderView.Content)] = MapContent,
 			[nameof(IBorderView.Shape)] = MapStrokeShape,
@@ -40,14 +28,9 @@ namespace Microsoft.Maui.Handlers
 
 		public static CommandMapper<IBorderView, BorderHandler> CommandMapper = new(ViewCommandMapper)
 		{
-#if WINDOWS
-			[nameof(IView.InvalidateMeasure)] = MapInvalidateMeasure,
-#endif
 		};
 
-#if !WINDOWS
 		private Size _lastSize;
-#endif
 
 		public BorderHandler() : base(Mapper, CommandMapper)
 		{
@@ -77,13 +60,11 @@ namespace Microsoft.Maui.Handlers
 		{
 			base.PlatformArrange(rect);
 
-#if !WINDOWS
 			if (_lastSize != rect.Size)
 			{
 				_lastSize = rect.Size;
 				UpdateValue(nameof(IBorderStroke.Shape));
 			}
-#endif
 		}
 
 		/// <summary>
@@ -99,13 +80,7 @@ namespace Microsoft.Maui.Handlers
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static bool ShouldSkipStrokeMappings(IBorderHandler handler)
 		{
-#if __IOS__ || MACCATALYST || ANDROID
-			// During the initial connection, the `MapBackground` takes care of updating the stroke properties
-			// so we can skip the stroke mappings to avoid repetitive and useless updates.
-			return handler.IsConnectingHandler();
-#else
 			return false;
-#endif
 		}
 
 		/// <summary>
@@ -243,20 +218,5 @@ namespace Microsoft.Maui.Handlers
 
 		static partial void UpdateContent(IBorderHandler handler);
 
-#if __ANDROID__
-		/// <summary>
-		/// Maps the abstract <see cref="IView.Width"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="border">The associated <see cref="IBorderView"/> instance.</param>
-		public static partial void MapWidth(IBorderHandler handler, IBorderView border);
-
-		/// <summary>
-		/// Maps the abstract <see cref="IView.Height"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="border">The associated <see cref="IBorderView"/> instance.</param>
-		public static partial void MapHeight(IBorderHandler handler, IBorderView border);
-#endif
 	}
 }

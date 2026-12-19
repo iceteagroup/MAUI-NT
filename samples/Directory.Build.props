@@ -1,0 +1,16 @@
+<Project>
+  <!-- MAUI NT samples: built in this tree against its projects, XAML compiled by its own build tasks (./build.sh first). -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- .NET 10, as the libraries (Directory.Build.props _MauiDotNetTfms); the mobile and web samples pick one. -->
+    <TargetFrameworks>$(_MauiDotNetTfms)</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <SampleProject>true</SampleProject>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <MauiXamlInflator>SourceGen</MauiXamlInflator>
+    <NoWarn>$(NoWarn);CS1591;XC0022;XC0023;XC0025;MAUIG2045;CA1416</NoWarn>
+  </PropertyGroup>
+</Project>

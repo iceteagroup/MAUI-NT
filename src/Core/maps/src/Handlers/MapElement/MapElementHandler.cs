@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = MapKit.MKOverlayRenderer;
-#elif MONOANDROID
-using PlatformView = Java.Lang.Object;
-#elif WINDOWS
-using PlatformView = System.Object;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 using Microsoft.Maui.Handlers;
 
 namespace Microsoft.Maui.Maps.Handlers
@@ -26,11 +18,6 @@ namespace Microsoft.Maui.Maps.Handlers
 			[nameof(IFilledMapElement.Fill)] = MapFill,
 			[nameof(IMapElement.IsVisible)] = MapIsVisible,
 			[nameof(IMapElement.ZIndex)] = MapZIndex,
-#if MONOANDROID
-			["Geopath"] = MapGeopath,
-			[nameof(ICircleMapElement.Radius)] = MapRadius,
-			[nameof(ICircleMapElement.Center)] = MapCenter,
-#endif
 		};
 
 		/// <summary>

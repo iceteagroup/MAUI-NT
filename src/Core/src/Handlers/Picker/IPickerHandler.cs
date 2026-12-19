@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiPicker;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiPicker;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.ComboBox;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

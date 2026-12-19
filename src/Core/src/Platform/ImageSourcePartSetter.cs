@@ -1,13 +1,5 @@
 ﻿using System;
-#if __IOS__ || MACCATALYST
-using PlatformImage = UIKit.UIImage;
-#elif MONOANDROID
-using PlatformImage = Android.Graphics.Drawables.Drawable;
-#elif WINDOWS
-using PlatformImage = Microsoft.UI.Xaml.Media.ImageSource;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformImage = System.Object;
-#endif
 
 namespace Microsoft.Maui.Platform
 {

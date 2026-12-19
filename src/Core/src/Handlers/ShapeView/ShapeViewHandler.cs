@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiShapeView;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiShapeView;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Graphics.Win2D.W2DGraphicsView;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 
 namespace Microsoft.Maui.Handlers
@@ -27,7 +19,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IShapeView.StrokeLineCap)] = MapStrokeLineCap,
 			[nameof(IShapeView.StrokeLineJoin)] = MapStrokeLineJoin,
 			[nameof(IShapeView.StrokeMiterLimit)] = MapStrokeMiterLimit
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IShapeView, IShapeViewHandler> CommandMapper = new(ViewCommandMapper)
 		{
@@ -51,28 +43,5 @@ namespace Microsoft.Maui.Handlers
 
 		PlatformView IShapeViewHandler.PlatformView => PlatformView;
 
-#if WINDOWS || IOS || MACCATALYST || ANDROID
-		public static void MapBackground(IShapeViewHandler handler, IShapeView shapeView)
-		{
-			// If Fill and Background are not null, will use Fill for the Shape background
-			// and Background for the ShapeView background.
-			if (shapeView.Background is not null && shapeView.Fill is not null)
-			{
-				handler.UpdateValue(nameof(IViewHandler.ContainerView));
-				handler.ToPlatform().UpdateBackground(shapeView);
-			}
-
-			if (shapeView.Background is not null || shapeView.Fill is not null)
-			{
-				handler.PlatformView?.InvalidateShape(shapeView);
-			}
-		}
-
-		public static void MapFlowDirection(IShapeViewHandler handler, IShapeView shapeView)
-  		{
-			handler.PlatformView?.UpdateFlowDirection(shapeView);
-   			handler.PlatformView?.InvalidateShape(shapeView);
-  		}
-#endif
 	}
 }

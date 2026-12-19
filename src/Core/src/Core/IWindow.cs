@@ -17,9 +17,6 @@ namespace Microsoft.Maui
 		/// <summary>
 		/// Gets the current visual diagnostics overlay for the Window.
 		/// </summary>
-		/// <remarks>
-		/// For the default MAUI window, this overlay does not provide diagnostic adorners when MAUI diagnostics are disabled.
-		/// </remarks>
 		IVisualDiagnosticsOverlay VisualDiagnosticsOverlay { get; }
 
 		/// <summary>
@@ -133,23 +130,15 @@ namespace Microsoft.Maui
 
 		float RequestDisplayDensity();
 
+#if !NETSTANDARD
 		/// <summary>
 		/// Gets the preferred theme for the status bar area on mobile platforms.
 		/// Controls whether OS-drawn icons (clock, battery, signal) are light or dark.
 		/// Default follows the current app theme. No-op on desktop platforms.
 		/// </summary>
 		StatusBarTheme StatusBarTheme => StatusBarTheme.Default;
-
-#if WINDOWS || MACCATALYST
-		ITitleBar? TitleBar => null;
-		/// <summary>Gets a value indicating whether the window can be minimized.</summary>
-		bool IsMinimizable => true;
-		/// <summary>Gets a value indicating whether the window can be maximized.</summary>
-		bool IsMaximizable => true;
 #endif
 
-#if WINDOWS
-		Rect[]? TitleBarDragRectangles => null;
-#endif
+
 	}
 }

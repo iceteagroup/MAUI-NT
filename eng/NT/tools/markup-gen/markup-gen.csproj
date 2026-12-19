@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Writes src/NT/MauiNt.Modern/Markup/Generated: the fluent markup setters, collection adders and event helpers of
+    every public MAUI element and of the modern controls (docs/MARKUP.md, "How it works"). Run eng/NT/tools/markup-gen.sh.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(_MauiDotNetTfm)</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>markup-gen</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+  </PropertyGroup>
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <ItemGroup>
+    <ProjectReference Include="$(MauiSrcDirectory)NT\MauiNt.Modern\MauiNt.Modern.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Controls\src\Core\Controls.Core.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Core\src\Core.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Graphics\src\Graphics\Graphics.csproj" />
+  </ItemGroup>
+</Project>

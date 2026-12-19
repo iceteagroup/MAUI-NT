@@ -1,0 +1,29 @@
+{
+  "profiles": {
+    "Company.MauiApp1": {
+      "commandName": "Project"
+    },
+    "Headless (MCP on)": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "MAUINT_PLATFORM": "Headless",
+        "MAUINT_MCP": "1"
+      }
+    },
+    "Remote (browser)": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "MAUINT_PLATFORM": "remote",
+        "MAUINT_REMOTE": "127.0.0.1:8090"
+      },
+      "launchBrowser": true,
+      "launchUrl": "http://127.0.0.1:8090/"
+    },
+    "MCP on": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "MAUINT_MCP": "1"
+      }
+    }
+  }
+}

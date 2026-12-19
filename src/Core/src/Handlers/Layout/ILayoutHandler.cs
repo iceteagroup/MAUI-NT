@@ -1,12 +1,4 @@
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.LayoutView;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.LayoutViewGroup;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.LayoutPanel;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui
 {

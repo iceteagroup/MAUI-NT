@@ -1,0 +1,478 @@
+// Copyright (c) Ice Tea Group LLC.
+// Licensed under the MIT license.
+
+using System.Drawing.Imaging;
+using Microsoft.Maui.Platform.MauiGraphics;
+using Microsoft.Maui.Platform.MauiGraphics.Controls;
+using Microsoft.Maui.Platform.MauiGraphics.Sdm;
+using MauiNt.Platform;
+using MauiNt.Platform.Web;
+using MauiNt.Platform.Windowing;
+using MauiPoint = Microsoft.Maui.Graphics.Point;
+using MauiRect = Microsoft.Maui.Graphics.Rect;
+using MauiSize = Microsoft.Maui.Graphics.Size;
+
+namespace MauiNt;
+
+/// <summary>
+/// One MAUI window in a window of the NT platform layer: the scene (<see cref="MgRoot"/>) is drawn by SDM into a
+/// retained bitmap (only the damage is repainted) and presented to the platform window's surface; the platform's
+/// pointer, wheel, key, text and composition events go to the scene in device-independent units.
+/// </summary>
+internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IPlatformWindowClient
+{
+	readonly NtMauiApplication _application;
+	readonly IPlatformWindow _window;
+	readonly IPlatform _platform;
+	readonly SdmRenderer _renderer = new();
+	readonly IMgClipboard _clipboard;
+	MgRoot? _root;
+	bool _framePending;
+	bool _closed;
+	bool _shown;
+	long _lastFrame;
+	MgPointerButtons _buttons;
+	MauiPoint _pointer;
+
+	internal NtWindowHost(NtMauiApplication application, IWindow window, IPlatform platform)
+	{
+		_application = application;
+		_platform = platform;
+		var windowing = platform.Windowing ?? throw new PlatformNotSupportedException($"MAUI NT: the {platform.Name} platform has no windows.");
+		var width = window.Width is > 0 and < double.PositiveInfinity ? window.Width : 1024;
+		var height = window.Height is > 0 and < double.PositiveInfinity ? window.Height : 720;
+		var options = new PlatformWindowOptions
+		{
+			Title = window.Title ?? string.Empty,
+			Width = width,
+			Height = height,
+			ApplicationMain = true,
+		};
+		if (window.X is > double.MinValue and < double.MaxValue && window.Y is > double.MinValue and < double.MaxValue && !double.IsNaN(window.X) && !double.IsNaN(window.Y))
+			options.Position = (window.X, window.Y);
+		if (window.MinimumWidth > 0 || window.MinimumHeight > 0)
+			options.MinSize = (Math.Max(0, window.MinimumWidth), Math.Max(0, window.MinimumHeight));
+		_window = windowing.CreateWindow(options, this);
+		_clipboard = platform.Clipboard is { } clipboard ? new NtClipboard(clipboard) : new InProcessClipboard();
+	}
+
+	/// <summary>Gets the platform window.</summary>
+	public IPlatformWindow PlatformWindow => _window;
+
+	/// <summary>Gets the last frame drawn (BGRA premultiplied), or null before the first.</summary>
+	public System.Drawing.Bitmap? LastFrame => _renderer.Bitmap;
+
+	/// <summary>Gets the scene of the window.</summary>
+	public MgRoot? Root => _root;
+
+	/// <summary>Gets whether a frame is requested and not drawn yet.</summary>
+	public bool IsFramePending => _framePending;
+
+	/// <summary>Gets whether the window was closed.</summary>
+	public bool IsClosed => _closed;
+
+	/// <summary>Gets how many frames every window presented so far (automation waits for the screen to settle with it).</summary>
+	public static long PresentedFrames => Interlocked.Read(ref s_presentedFrames);
+
+	static long s_presentedFrames;
+
+	// ── IMgNativeViews ──────────────────────────────────────────────────────
+
+	public IMgWebView? CreateWebView() => NtWebView.TryCreate(() => new NtPlainWebView(_window));
+
+	// The page's iframes can't serve the app's files from a custom scheme.
+	public IMgHybridWebView? CreateHybridWebView() => PlatformWeb.Current is PageFrameWebEngine
+		? null
+		: NtWebView.TryCreate(() => new NtHybridWebView(_window));
+
+	// ── IMgNativePickers ────────────────────────────────────────────────────
+
+	// The system pickers of a phone or tablet (an app, or a phone browser's page), unless NativeUI.DateTimePicker is Nt.
+	static IPlatformDateTimePicker? SystemPicker
+		=> NativeUI.DateTimePicker == NativeUIMode.Native ? PlatformServices.Device?.DateTimePicker : null;
+
+	public Task<DateTime?>? PickDateAsync(DateTime value, DateTime minimum, DateTime maximum)
+		=> SystemPicker?.PickDateAsync(value, minimum, maximum);
+
+	public Task<TimeSpan?>? PickTimeAsync(TimeSpan value, bool is24Hour)
+		=> SystemPicker?.PickTimeAsync(value, is24Hour);
+
+	// ── IMgTextEditMenu ─────────────────────────────────────────────────────
+
+	// The system's edit menu of a phone or tablet app (Android's text toolbar, iOS's edit menu), unless NativeUI.TextSelection is Nt.
+	IPlatformTextEditMenu? SystemEditMenu
+		=> NativeUI.TextSelection == NativeUIMode.Native ? _platform.TextEditMenu : null;
+
+	public bool ShowEditMenu(MauiRect selection, MgEditActions actions, Action<MgEditActions> chosen)
+	{
+		if (SystemEditMenu is not { } menu || NtUiLoop.Current is not { } loop)
+			return false;
+		return menu.Show(_window, selection.X, selection.Y, selection.Width, selection.Height, (PlatformEditActions)actions,
+			action => loop.Post(() => chosen((MgEditActions)action)));
+	}
+
+	public void HideEditMenu() => SystemEditMenu?.Hide();
+
+	// ── IMgWindowHost ───────────────────────────────────────────────────────
+
+	public void Attach(MgRoot root)
+	{
+		_root = root;
+		root.OnHostResized();
+		if (!_shown)
+		{
+			_shown = true;
+			_window.Show();
+		}
+		RequestFrame();
+	}
+
+	public MauiSize Size
+	{
+		get
+		{
+			var size = _window.ClientSize;
+			var scale = Scale;
+			return new MauiSize(size.Width / scale, size.Height / scale);
+		}
+	}
+
+	public double Scale => _window.Scale > 0 ? _window.Scale : 1;
+
+	public void RequestFrame()
+	{
+		if (_framePending || _closed)
+			return;
+		_framePending = true;
+		// At most one frame per display refresh (about 60 a second): animations and bursts of input coalesce.
+		var wait = 16 - (Environment.TickCount64 - _lastFrame);
+		if (wait <= 0)
+			NtUiLoop.Current!.Post(RenderNow);
+		else
+			NtUiLoop.Current!.PostDelayed(TimeSpan.FromMilliseconds(wait), RenderNow);
+	}
+
+	void RenderNow()
+	{
+		_framePending = false;
+		if (_closed || _root is not { } root)
+			return;
+		var size = _window.ClientSize;
+		if (size.Width <= 0 || size.Height <= 0)
+			return;
+		_lastFrame = Environment.TickCount64;
+		try
+		{
+			var start = System.Diagnostics.Stopwatch.GetTimestamp();
+			var bitmap = _renderer.Render(root, size.Width, size.Height);
+			var rendered = System.Diagnostics.Stopwatch.GetTimestamp();
+			var damage = _renderer.LastDamage;
+			// A frame that changed nothing isn't presented; one that changed a part presents only that part (a web page
+			// converts and uploads every presented pixel, so a caret's blink must not upload the whole window).
+			long pixels = (long)bitmap.Width * bitmap.Height;
+			long presented = 0;
+			if (damage.IsFull)
+			{
+				Present(bitmap, ReadOnlySpan<PixelRect>.Empty);
+				presented = pixels;
+			}
+			else if (!damage.IsEmpty)
+			{
+				var rects = damage.Rects;
+				Span<PixelRect> dirty = rects.Count <= 16 ? stackalloc PixelRect[rects.Count] : new PixelRect[rects.Count];
+				for (var i = 0; i < rects.Count; i++)
+				{
+					var r = rects[i];
+					dirty[i] = new PixelRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+					presented += (long)dirty[i].Width * dirty[i].Height;
+				}
+				Present(bitmap, dirty);
+			}
+			// The page's text field over the focused field follows what this frame shows (phones and tablets in a browser).
+			if (!damage.IsEmpty)
+				NtPageToolkit.Instance.OnFrame();
+			// The renderer's counters and the MauiNt meter (docs/TELEMETRY.md).
+			MauiNt.Platform.Diagnostics.RenderStatistics.RecordFrame(rendered - start, System.Diagnostics.Stopwatch.GetTimestamp() - rendered, Math.Min(presented, pixels), Math.Min(presented, pixels), full: damage.IsFull);
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("frame", ex);
+		}
+	}
+
+	unsafe void Present(System.Drawing.Bitmap bitmap, ReadOnlySpan<PixelRect> dirty)
+	{
+		var data = bitmap.LockBits(new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+		try
+		{
+			var span = new ReadOnlySpan<byte>((void*)data.Scan0, data.Stride * bitmap.Height);
+			if (dirty.IsEmpty)
+				_window.Surface.Present(span, bitmap.Width, bitmap.Height, data.Stride);
+			else
+				_window.Surface.Present(span, bitmap.Width, bitmap.Height, data.Stride, dirty);
+			Interlocked.Increment(ref s_presentedFrames);
+		}
+		finally
+		{
+			bitmap.UnlockBits(data);
+		}
+	}
+
+	public void SetCursor(MgCursor cursor) => _window.SetCursor(cursor switch
+	{
+		MgCursor.Hand => PlatformCursor.Hand,
+		MgCursor.IBeam => PlatformCursor.IBeam,
+		MgCursor.Move => PlatformCursor.SizeAll,
+		MgCursor.ResizeHorizontal => PlatformCursor.SizeWE,
+		MgCursor.ResizeVertical => PlatformCursor.SizeNS,
+		MgCursor.NotAllowed => PlatformCursor.No,
+		_ => PlatformCursor.Arrow,
+	});
+
+	public void SetTitle(string? title) => _window.Title = title ?? string.Empty;
+
+	public void UpdateTextInput(MgTextInputState? state)
+	{
+		NtPageToolkit.Instance.OnTextInputChanged();
+		if (state is null)
+			return;
+		var scale = Scale;
+		var caret = state.CaretBounds;
+		_window.SetTextInputArea(new PixelRect((int)(caret.X * scale), (int)(caret.Y * scale), Math.Max(1, (int)(caret.Width * scale)), Math.Max(1, (int)(caret.Height * scale))), state.SelectionStart);
+	}
+
+	public IMgClipboard Clipboard => _clipboard;
+
+	public void Close()
+	{
+		if (_closed)
+			return;
+		_window.Hide();
+		((IPlatformWindowClient)this).OnClosed();
+		_window.Dispose();
+	}
+
+	// ── IMgPositionedWindowHost ─────────────────────────────────────────────
+
+	public MauiRect WindowFrame
+	{
+		get
+		{
+			var scale = Scale;
+			var position = _window.ScreenPosition;
+			var size = Size;
+			return new MauiRect(position.X / scale, position.Y / scale, size.Width, size.Height);
+		}
+	}
+
+	public void SetWindowFrame(MauiRect frame)
+	{
+		_window.Move(frame.X, frame.Y);
+		_window.Resize(frame.Width, frame.Height);
+	}
+
+	// ── IPlatformWindowClient ───────────────────────────────────────────────
+
+	void IPlatformWindowClient.OnResized(PixelSize size, double scale)
+	{
+		if (_root is null)
+			return;
+		_renderer.Invalidate();
+		_root.OnHostResized();
+		RequestFrame();
+	}
+
+	void IPlatformWindowClient.RenderNow()
+	{
+		_framePending = false;
+		RenderNow();
+	}
+
+	void IPlatformWindowClient.OnMoved(PixelPoint position)
+	{
+	}
+
+	void IPlatformWindowClient.OnExposed()
+	{
+		_renderer.Invalidate();
+		RequestFrame();
+	}
+
+	void IPlatformWindowClient.OnActivated(bool active)
+	{
+		if (_root is not { } root || _closed)
+			return;
+		if (active)
+			_application.OnWindowActivated(root);
+		else
+		{
+			root.OnHostDeactivated();
+			_application.OnWindowDeactivated(root);
+		}
+	}
+
+	bool IPlatformWindowClient.OnCloseRequested() => true;
+
+	void IPlatformWindowClient.OnClosed()
+	{
+		if (_closed)
+			return;
+		_closed = true;
+		_renderer.Dispose();
+		_application.OnHostClosed(this);
+		if (_root is { } root)
+			_application.OnWindowClosed(root);
+	}
+
+	void IPlatformWindowClient.OnPointer(in PointerEvent e)
+	{
+		if (_root is not { } root)
+			return;
+		var scale = Scale;
+		var position = new MauiPoint(e.X / scale, e.Y / scale);
+		var device = e.Source switch
+		{
+			PointerSource.Touch => MgPointerDevice.Touch,
+			PointerSource.Pen => MgPointerDevice.Pen,
+			_ => MgPointerDevice.Mouse,
+		};
+		var id = device == MgPointerDevice.Touch ? 2L : 1L;
+		var modifiers = Modifiers(e.Modifiers);
+		switch (e.Kind)
+		{
+			case PointerEventKind.Move:
+				_pointer = position;
+				root.OnPointerMoved(id, position, device, _buttons, modifiers);
+				break;
+			case PointerEventKind.ButtonDown when Button(e.Button) is { } pressed:
+				_pointer = position;
+				_buttons |= pressed;
+				_window.SetCapture(true);
+				root.OnPointerPressed(id, position, device, pressed, modifiers);
+				break;
+			case PointerEventKind.ButtonUp when Button(e.Button) is { } released:
+				_pointer = position;
+				_buttons &= ~released;
+				if (_buttons == MgPointerButtons.None)
+					_window.SetCapture(false);
+				root.OnPointerReleased(id, position, device, released, modifiers);
+				break;
+			case PointerEventKind.Wheel:
+				// Platform wheel deltas are notches (positive: away from the user, or right); the scene scrolls by
+				// pixels, 48 a notch, positive down.
+				root.OnPointerWheel(_pointer = position, new Vector2((float)(e.WheelDeltaX * 48), (float)(-e.WheelDeltaY * 48)), modifiers);
+				break;
+			case PointerEventKind.Leave:
+				root.OnPointerExitedWindow();
+				break;
+		}
+	}
+
+	static MgPointerButtons? Button(PointerButton button) => button switch
+	{
+		PointerButton.Left => MgPointerButtons.Primary,
+		PointerButton.Right => MgPointerButtons.Secondary,
+		PointerButton.Middle => MgPointerButtons.Middle,
+		_ => null,
+	};
+
+	static MgKeyModifiers Modifiers(KeyModifiers modifiers)
+	{
+		var result = MgKeyModifiers.None;
+		if ((modifiers & KeyModifiers.Shift) != 0)
+			result |= MgKeyModifiers.Shift;
+		if ((modifiers & KeyModifiers.Control) != 0)
+			result |= MgKeyModifiers.Control;
+		if ((modifiers & KeyModifiers.Alt) != 0)
+			result |= MgKeyModifiers.Alt;
+		if ((modifiers & KeyModifiers.Meta) != 0)
+			result |= MgKeyModifiers.Meta;
+		return result;
+	}
+
+	bool IPlatformWindowClient.OnFileDrop(in FileDropEvent e)
+	{
+		if (_root is not { } root)
+			return false;
+		var kind = e.Kind switch
+		{
+			FileDropEventKind.Enter => MgFileDropKind.Enter,
+			FileDropEventKind.Over => MgFileDropKind.Over,
+			FileDropEventKind.Leave => MgFileDropKind.Leave,
+			_ => MgFileDropKind.Drop,
+		};
+		var scale = Scale;
+		return root.OnFileDrop(kind, new MauiPoint(e.X / scale, e.Y / scale), e.Files, e.Text);
+	}
+
+	void IPlatformWindowClient.OnKey(in KeyEvent e)
+	{
+		if (_root is not { } root)
+			return;
+		var name = NtKeys.Name(e.VirtualKey, (e.Modifiers & KeyModifiers.Shift) != 0);
+		if (name is null)
+			return;
+		if (e.IsDown)
+			root.OnKeyDown(name, Modifiers(e.Modifiers), e.IsRepeat);
+		else
+			root.OnKeyUp(name, Modifiers(e.Modifiers));
+	}
+
+	void IPlatformWindowClient.OnTextInput(string text)
+	{
+		if (_root is not { } root || string.IsNullOrEmpty(text))
+			return;
+		// Control characters come as keys (Enter, Tab, Backspace, Escape).
+		if (text.Length == 1 && (char.IsControl(text[0]) || text[0] == '\u007f'))
+			return;
+		root.OnTextInput(text);
+	}
+
+	void IPlatformWindowClient.OnComposition(in CompositionEvent e)
+	{
+		if (_root is not { } root)
+			return;
+		switch (e.Kind)
+		{
+			case CompositionEventKind.Start:
+				break;
+			case CompositionEventKind.Update:
+				root.OnCompositionChanged(e.Text, e.Caret < 0 ? e.Text.Length : e.Caret);
+				break;
+			default:
+				root.OnCompositionChanged(string.Empty, 0);
+				if (e.Kind == CompositionEventKind.Commit && e.Text.Length > 0)
+					root.OnTextInput(e.Text);
+				break;
+		}
+	}
+}
+
+/// <summary>The platform's clipboard (text).</summary>
+sealed class NtClipboard(IPlatformClipboard clipboard) : IMgClipboard
+{
+	public Task<string?> GetTextAsync()
+	{
+		try
+		{
+			return Task.FromResult(clipboard.GetText());
+		}
+		catch (Exception)
+		{
+			return Task.FromResult<string?>(null);
+		}
+	}
+
+	public Task SetTextAsync(string? text)
+	{
+		clipboard.SetText(text);
+		return Task.CompletedTask;
+	}
+
+	public Task RefreshAsync()
+	{
+		var done = new TaskCompletionSource();
+		clipboard.RefreshThen(done.SetResult);
+		return done.Task;
+	}
+}

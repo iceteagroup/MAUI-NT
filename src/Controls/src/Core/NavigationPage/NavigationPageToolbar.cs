@@ -183,9 +183,7 @@ namespace Microsoft.Maui.Controls
 			// Set this before BackButtonVisible triggers an update to the handler
 			// This way all useful information is present
 			var drawerToggleVisible = Parent is FlyoutPage flyout && flyout.ShouldShowToolbarButton()
-#if !WINDOWS // TODO NET 10 : Move this logic to ShouldShowToolbarButton
 				&& !anyPagesPushed.Value
-#endif
 				;
 
 			var drawerToggleVisibleChanged = _drawerToggleVisible != drawerToggleVisible;
@@ -210,11 +208,7 @@ namespace Microsoft.Maui.Controls
 				}
 				else
 				{
-#if ANDROID
-					_backButtonVisible = GetBackButtonVisible();
-#else
 					SetProperty(ref _backButtonVisible, GetBackButtonVisible(), nameof(BackButtonVisible));
-#endif
 				}
 
 				_userChanged = false;
@@ -271,21 +265,6 @@ namespace Microsoft.Maui.Controls
 				BarBackground = new SolidColorBrush(navigationPage.BarBackgroundColor);
 			}
 
-#if WINDOWS
-			if (Brush.IsNullOrEmpty(BarBackground))
-			{
-				var backgroundColor = navigationPage.CurrentPage.BackgroundColor ??
-					navigationPage.BackgroundColor;
-
-				BarBackground = navigationPage.CurrentPage.Background ??
-					navigationPage.Background;
-
-				if (Brush.IsNullOrEmpty(BarBackground) && backgroundColor != null)
-				{
-					BarBackground = new SolidColorBrush(backgroundColor);
-				}
-			}
-#endif
 			BarTextColor = GetBarTextColor();
 			IconColor = GetIconColor();
 			Title = GetTitle();

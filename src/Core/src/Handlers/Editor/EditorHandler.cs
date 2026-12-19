@@ -1,13 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiTextView;
-#elif MONOANDROID
-using PlatformView = AndroidX.AppCompat.Widget.AppCompatEditText;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.TextBox;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -31,17 +23,11 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IEditor.Keyboard)] = MapKeyboard,
 			[nameof(IEditor.CursorPosition)] = MapCursorPosition,
 			[nameof(IEditor.SelectionLength)] = MapSelectionLength,
-#if IOS
-			[nameof(IEditor.IsEnabled)] = MapIsEnabled,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
-		public static CommandMapper<IEditor, IEditorHandler> CommandMapper = new CommandMapper<IEditor, IEditorHandler>(ViewCommandMapper)
+		public static CommandMapper<IEditor, IEditorHandler> CommandMapper = new(ViewCommandMapper)
 		{
-#if ANDROID
-			[nameof(IEditor.Focus)] = MapFocus
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public EditorHandler() : this(Mapper)
 		{

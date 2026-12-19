@@ -1,0 +1,269 @@
+{
+  "$schema": "theme.schema.json",
+  "name": "Aero2",
+  "description": "Windows 10 (Aero2): Segoe UI at 12 px, square corners, 23 px controls, light grey buttons with a blue hover and the Windows 10 accent.",
+  "paletteKeyPrefix": "Aero2.Color.",
+  "palette": {
+    "Bg": {
+      "light": "#F0F0F0",
+      "dark": "#202020"
+    },
+    "Surface": {
+      "light": "#FFFFFF",
+      "dark": "#2B2B2B"
+    },
+    "Text": {
+      "light": "#000000",
+      "dark": "#FFFFFF"
+    },
+    "Muted": {
+      "light": "#6D6D6D",
+      "dark": "#A0A0A0"
+    },
+    "Faint": {
+      "light": "#838383",
+      "dark": "#6D6D6D"
+    },
+    "Border": {
+      "light": "#ABADB3",
+      "dark": "#5A5A5A"
+    },
+    "Control": {
+      "light": "#E1E1E1",
+      "dark": "#333333"
+    },
+    "ControlHover": {
+      "light": "#E5F1FB",
+      "dark": "#45505A"
+    },
+    "ControlPressed": {
+      "light": "#CCE4F7",
+      "dark": "#2A4A66"
+    },
+    "ControlBorder": {
+      "light": "#ADADAD",
+      "dark": "#6A6A6A"
+    },
+    "Input": {
+      "light": "#FFFFFF",
+      "dark": "#1E1E1E"
+    },
+    "InputBorder": {
+      "light": "#7A7A7A",
+      "dark": "#8A8A8A"
+    },
+    "Disabled": {
+      "light": "#F4F4F4",
+      "dark": "#2A2A2A"
+    },
+    "Header": {
+      "light": "#FFFFFF",
+      "dark": "#2B2B2B"
+    },
+    "Accent": {
+      "light": "#0078D7",
+      "dark": "#3A96DD"
+    },
+    "AccentHover": {
+      "light": "#1C88DE",
+      "dark": "#56A8E6"
+    },
+    "AccentPressed": {
+      "light": "#005A9E",
+      "dark": "#2C7AB8"
+    },
+    "OnAccent": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
+    "AccentSoft": {
+      "light": "#CCE8FF",
+      "dark": "#264F78"
+    },
+    "OnAccentSoft": {
+      "light": "#000000",
+      "dark": "#FFFFFF"
+    },
+    "Track": {
+      "light": "#E7EAEA",
+      "dark": "#4A4A4A"
+    },
+    "CheckBorder": {
+      "light": "#333333",
+      "dark": "#C0C0C0"
+    },
+    "SwitchTrack": {
+      "light": "#FFFFFF",
+      "dark": "#2B2B2B"
+    },
+    "SwitchTrackBorder": {
+      "light": "#333333",
+      "dark": "#C0C0C0"
+    },
+    "SwitchKnob": {
+      "light": "#333333",
+      "dark": "#C0C0C0"
+    },
+    "Danger": {
+      "light": "#E81123",
+      "dark": "#F1707A"
+    },
+    "Success": {
+      "light": "#107C10",
+      "dark": "#6CCB5F"
+    },
+    "Warning": {
+      "light": "#FF8C00",
+      "dark": "#FFB900"
+    },
+    "Info": {
+      "light": "#0078D7",
+      "dark": "#3A96DD"
+    },
+    "DangerSoft": {
+      "light": "#FDE7E9",
+      "dark": "#442726"
+    },
+    "SuccessSoft": {
+      "light": "#DFF6DD",
+      "dark": "#393D1B"
+    },
+    "WarningSoft": {
+      "light": "#FFF4CE",
+      "dark": "#433519"
+    },
+    "InfoSoft": {
+      "light": "#CCE8FF",
+      "dark": "#264F78"
+    },
+    "Tooltip": {
+      "light": "#FFFFFF",
+      "dark": "#2B2B2B"
+    },
+    "OnTooltip": {
+      "light": "#575757",
+      "dark": "#FFFFFF"
+    },
+    "Popup": {
+      "light": "#F2F2F2",
+      "dark": "#2B2B2B"
+    }
+  },
+  "tokens": {
+    "WindowBackground": "Bg",
+    "WindowForeground": "Text",
+    "ViewBackground": "Surface",
+    "ViewForeground": "Text",
+    "ViewAlternate": {
+      "light": "#08000000",
+      "dark": "#08FFFFFF"
+    },
+    "ControlBackground": "Control",
+    "ControlForeground": "Text",
+    "ControlBorder": "ControlBorder",
+    "ControlHoverBackground": "ControlHover",
+    "ControlHoverForeground": "Text",
+    "ControlHoverBorder": "Accent",
+    "ControlPressedBackground": "ControlPressed",
+    "ControlPressedForeground": "Text",
+    "ControlPressedBorder": "AccentPressed",
+    "ControlCheckedBackground": "Accent",
+    "ControlCheckedForeground": "OnAccent",
+    "ControlCheckedBorder": "Accent",
+    "DefaultBackground": "Accent",
+    "DefaultForeground": "OnAccent",
+    "DefaultBorder": "Accent",
+    "DefaultHoverBackground": "AccentHover",
+    "DefaultPressedBackground": "AccentPressed",
+    "InputBackground": "Input",
+    "InputForeground": "Text",
+    "InputBorder": "InputBorder",
+    "InputHoverBorder": "InputBorder",
+    "InputFocusBorder": "Accent",
+    "DisabledBackground": "Disabled",
+    "DisabledForeground": "Faint",
+    "MutedForeground": "Muted",
+    "Border": "Border",
+    "HeaderBackground": "Header",
+    "HeaderForeground": "Text",
+    "Accent": "Accent",
+    "OnAccent": "OnAccent",
+    "AccentSoft": "AccentSoft",
+    "OnAccentSoft": "OnAccentSoft",
+    "SelectionBackground": "Accent",
+    "SelectionForeground": "OnAccent",
+    "HoverBackground": "ControlHover",
+    "HoverForeground": "Text",
+    "FocusRing": "Accent",
+    "Link": "Accent",
+    "Danger": "Danger",
+    "Success": "Success",
+    "Warning": "Warning",
+    "Info": "Info",
+    "DangerSoft": "DangerSoft",
+    "SuccessSoft": "SuccessSoft",
+    "WarningSoft": "WarningSoft",
+    "InfoSoft": "InfoSoft",
+    "DangerFill": "Danger",
+    "OnDangerFill": "#FFFFFF",
+    "TooltipBackground": "Tooltip",
+    "TooltipForeground": "OnTooltip",
+    "TooltipBorder": "#00000000",
+    "PopupBackground": "Popup",
+    "PopupBorder": "Border",
+    "TrackBackground": "Track",
+    "CheckBackground": "Input",
+    "CheckBorder": "CheckBorder",
+    "CheckedBackground": "Input",
+    "CheckedBorder": "Accent",
+    "CheckMark": "Text",
+    "SwitchTrack": "SwitchTrack",
+    "SwitchTrackBorder": "SwitchTrackBorder",
+    "SwitchKnob": "SwitchKnob",
+    "SwitchCheckedTrack": "Accent",
+    "SwitchCheckedKnob": "OnAccent",
+    "ScrollThumb": {
+      "light": "#4D000000",
+      "dark": "#4DFFFFFF"
+    },
+    "ScrollThumbHover": {
+      "light": "#80000000",
+      "dark": "#80FFFFFF"
+    },
+    "TabBackground": "#00000000",
+    "TabForeground": "Muted",
+    "TabSelectedBackground": "Surface",
+    "TabSelectedForeground": "Text",
+    "TabBorder": "Border"
+  },
+  "metrics": {
+    "FontFamily": "Segoe UI, Noto Sans, DejaVu Sans, Arial",
+    "MonospaceFontFamily": "Cascadia Mono, SF Mono, Menlo, Consolas, DejaVu Sans Mono",
+    "FontSize": 12,
+    "SmallFontSize": 11,
+    "DisplayFontSize": 32,
+    "H1FontSize": 24,
+    "H2FontSize": 20,
+    "H3FontSize": 16,
+    "H4FontSize": 14,
+    "H5FontSize": 13,
+    "H6FontSize": 12,
+    "LeadFontSize": 14,
+    "HeadingFontWeight": "Normal",
+    "CornerRadius": "0",
+    "SmallCornerRadius": "0",
+    "LargeCornerRadius": "0",
+    "TopCornerRadius": "0,0,0,0",
+    "FocusRingCornerRadius": "2",
+    "FocusRingThickness": "1",
+    "FocusRingMargin": "-2",
+    "ControlHeight": 23,
+    "ButtonPadding": "10,2",
+    "InputPadding": "4,3",
+    "ItemPadding": "12,8",
+    "MenuItemPadding": "12,4",
+    "CheckSize": 13,
+    "ScrollBarSize": 17,
+    "TabPadding": "12,8"
+  }
+}

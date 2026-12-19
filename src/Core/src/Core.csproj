@@ -1,14 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- iOS and Mac Catalyst are excluded until dotnet/macios bgen emits ObjC binding code compatible with
-         the updated memory safety rules (CS9377/CS9389). Windows is excluded globally in Directory.Build.targets.
-         The hand-written code compiled for these TFMs builds under both rule sets, so re-enabling only requires
-         removing this condition. -->
-    <_MauiCoreTargetPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_MauiCoreTargetPlatform>
-    <MemorySafetyRulesVersion Condition="'$(_MauiCoreTargetPlatform)' != 'ios' and '$(_MauiCoreTargetPlatform)' != 'maccatalyst'">2</MemorySafetyRulesVersion>
-    <TargetFrameworks>$(_MauiDotNetTfm);$(MauiPlatforms)</TargetFrameworks>
-    <TargetFrameworks Condition="'$(IncludePreviousTfms)' == 'true'">$(TargetFrameworks);$(_MauiPreviousDotNetTfm);$(MauiPreviousPlatforms)</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;$(_MauiDotNetTfms)</TargetFrameworks>
     <RootNamespace>Microsoft.Maui</RootNamespace>
     <AssemblyName>Microsoft.Maui</AssemblyName>
     <Nullable>enable</Nullable>
@@ -19,7 +12,7 @@
     <DefineConstants Condition="'$(MauiEnableHandlerInstrumentation)' == 'true'">$(DefineConstants);HANDLER_INSTRUMENTATION</DefineConstants>
   </PropertyGroup>
 
-  <PropertyGroup>
+  <PropertyGroup Condition="!$(TargetFramework.StartsWith('netstandard'))">
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
@@ -29,9 +22,6 @@
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$(TargetFramework.Contains('-ios')) or $(TargetFramework.Contains('-maccatalyst'))">
-    <IsBindingProject>true</IsBindingProject>
-  </PropertyGroup>
 
   <PropertyGroup>
     <!-- NuGet package information -->
@@ -50,33 +40,8 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <ProjectReference Include="..\..\Graphics\src\Graphics\Graphics.csproj" />
-  </ItemGroup>
-  <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
-    <PackageReference Include="Microsoft.Web.WebView2" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" />
-    <PackageReference Include="Microsoft.Graphics.Win2D" />
-    <ProjectReference Include="..\..\Graphics\src\Graphics.Win2D\Graphics.Win2D.csproj" />
-  </ItemGroup>
-  <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
-    <AndroidGradleProject Include="../AndroidNative/build.gradle" ModuleName="maui" />
-    <PackageReference Include="Xamarin.Android.Glide" />
-    <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData" />
-    <PackageReference Include="Xamarin.Google.Android.Material" />
-    <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" />
-    <PackageReference Include="Xamarin.AndroidX.Navigation.UI" />
-    <PackageReference Include="Xamarin.AndroidX.Navigation.Fragment" />
-    <PackageReference Include="Xamarin.AndroidX.Navigation.Runtime" />
-    <PackageReference Include="Xamarin.AndroidX.Navigation.Common" />
-  </ItemGroup>
-  <ItemGroup Condition="$(TargetFramework.Contains('-ios')) or $(TargetFramework.Contains('-maccatalyst'))">
-    <XcodeProject Include="..\AppleNative\PlatformInterop\MauiPlatformInterop.xcodeproj">
-      <SchemeName>MauiPlatformInterop</SchemeName>
-    </XcodeProject>
-    <ObjcBindingApiDefinition Include="..\AppleNative\ApiDefinition.cs" />
-    <ObjcBindingCoreSource Include="..\AppleNative\StructsAndEnums.cs" />
+    <PackageReference Include="System.Numerics.Vectors" Condition="$(TargetFramework.StartsWith('netstandard'))" />
+    <PackageReference Include="System.Text.Json" Condition="$(TargetFramework.StartsWith('netstandard'))" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Essentials\src\Essentials.csproj" />
@@ -109,14 +74,15 @@
     <ItemGroup>
       <_CopyItems Include="nuget\buildTransitive\**" SubFolder="" Exclude="nuget\**\*.in.*;nuget\**\net-*\*" />
       <_CopyItems Include="nuget\buildTransitive\net-windows\**" SubFolder="net$(_MauiMinimumSupportedDotNetTfm)-windows$(MinimumWindowsTargetFrameworkVersion)" />
-      <_CopyItems Include="$(IntermediateOutputPath)Microsoft.Maui.Core.BundledVersions.targets" SubFolder="" />
+      <!-- Every target framework generates the same file: copied only when it differs, so that a build does not rewrite
+           a file other builds and design-time evaluations are importing (SkipUnchangedFiles compares times). -->
+      <_CopyItems Include="$(IntermediateOutputPath)Microsoft.Maui.Core.BundledVersions.targets" SubFolder=""
+                  Condition="!Exists('$(_MauiBuildTasksLocation)Microsoft.Maui.Core.BundledVersions.targets') or !$([System.IO.File]::ReadAllText($([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'Microsoft.Maui.Core.BundledVersions.targets'))).Equals($([System.IO.File]::ReadAllText('$(_MauiBuildTasksLocation)Microsoft.Maui.Core.BundledVersions.targets'))))" />
     </ItemGroup>
-    <Copy SourceFiles="@(_CopyItems)" DestinationFolder="$(_MauiBuildTasksLocation)%(SubFolder)%(RecursiveDir)" ContinueOnError="true" Retries="3" RetryDelayMilliseconds="1000" />
+    <Copy SourceFiles="@(_CopyItems)" DestinationFolder="$(_MauiBuildTasksLocation)%(SubFolder)%(RecursiveDir)" SkipUnchangedFiles="true" ContinueOnError="true" Retries="3" RetryDelayMilliseconds="1000" />
   </Target>
 
-  <Import Project="$(MauiSrcDirectory)Workload\Shared\LibraryPacks.targets" />
 
-  <Import Project="$(MauiSrcDirectory)AppleBindings.targets" />
 
   <Import Project="$(MauiSrcDirectory)PublicAPI.targets" />
 

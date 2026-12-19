@@ -1,14 +1,6 @@
 ﻿#nullable enable
 using System;
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIImage;
-#elif ANDROID
-using PlatformView = Android.Graphics.Drawables.Drawable;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Media.ImageSource;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui
 {

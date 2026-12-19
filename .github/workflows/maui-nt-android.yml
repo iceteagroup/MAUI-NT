@@ -1,0 +1,92 @@
+# Copyright (c) Ice Tea Group LLC.
+# Licensed under the MIT license.
+#
+# MAUI NT on Android: builds MAUI NT and the gallery APK (samples/MauiNtGallery.Android) on Linux, runs it in an x86_64
+# emulator (KVM), screenshots it after start and after a tap on the nav pane, and reports what the app logged
+# (MauiNt/MauiNt logcat lines, crashes) as annotations of the check run. Screenshots and the full logcat are uploaded as the
+# android-emulator artifact. Runs on demand only
+# (Actions > Run workflow); nothing starts on a push.
+name: MAUI NT Android
+
+on:
+  # Manual runs only (Actions > Run workflow): nothing starts automatically.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maui-nt-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+  DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 1
+
+jobs:
+  emulator:
+    name: Android emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Free disk space
+        run: |
+          # The fork's build and the system image need more than a runner has free: drop toolchains this job never uses.
+          sudo rm -rf /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/node_modules /usr/local/share/powershell /usr/share/miniconda "$ANDROID_HOME/ndk"
+          sudo docker image prune --all --force > /dev/null || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.112
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-android-${{ runner.os }}-${{ hashFiles('global.json', 'eng/Versions.props', 'samples/MauiNtGallery.Android/*.csproj') }}
+          restore-keys: nuget-android-${{ runner.os }}-
+
+      - name: Android workload and SDK platform
+        run: |
+          dotnet workload install android --source https://api.nuget.org/v3/index.json
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+
+      - name: Build MAUI NT
+        run: ./build.sh -v q -nologo
+
+      - name: Build the gallery APK
+        run: |
+          dotnet build samples/MauiNtGallery.Android -c Release -v q -nologo -p:AndroidSdkDirectory="$ANDROID_HOME"
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp artifacts/bin/MauiNtGallery.Android/Release/net10.0-android/com.icetea.mauint.gallery-Signed.apk "$RUNNER_TEMP/apk/"
+          ls -la "$RUNNER_TEMP/apk"
+          # The build's intermediates are not needed any more; the emulator's system image needs the room.
+          rm -rf artifacts/obj artifacts/bin
+          df -h /
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run in the emulator
+        timeout-minutes: 25
+        run: bash eng/NT/android/ci-emulator.sh "$RUNNER_TEMP/apk/com.icetea.mauint.gallery-Signed.apk" "$RUNNER_TEMP/android" 35
+
+      - name: Report
+        if: always()
+        run: python3 eng/NT/android/report-logcat.py "$RUNNER_TEMP/android/logcat.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator
+          path: ${{ runner.temp }}/android
+          retention-days: 14

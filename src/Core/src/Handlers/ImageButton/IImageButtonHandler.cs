@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIButton;
-#elif MONOANDROID
-using PlatformView = Google.Android.Material.ImageView.ShapeableImageView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.Button;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

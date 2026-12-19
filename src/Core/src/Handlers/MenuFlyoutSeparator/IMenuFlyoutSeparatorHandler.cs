@@ -1,10 +1,4 @@
-﻿#if IOS || MACCATALYST
-using PlatformView = UIKit.UIMenu;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.MenuFlyoutSeparator;
-#elif !PLATFORM || !IOS
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

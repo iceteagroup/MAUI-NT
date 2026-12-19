@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    MAUI-NT as an MSBuild project SDK (docs/PACKAGING.md): <Project Sdk="IceTeaGroup.MAUI-NT/<version>">. The .NET SDK, then the
+    MAUI NT defaults; Sdk.targets adds the MAUI-NT package itself (its assemblies, the XAML build tasks, the backends and
+    the NuGet dependencies) as an implicit PackageReference of the same version.
+  -->
+  <PropertyGroup>
+    <UsingMauiNtSdk>true</UsingMauiNtSdk>
+  </PropertyGroup>
+  <Import Project="MauiNt.Version.props" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == '' and '$(TargetFrameworks)' == ''">net10.0</TargetFramework>
+    <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
+    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
+  </PropertyGroup>
+</Project>

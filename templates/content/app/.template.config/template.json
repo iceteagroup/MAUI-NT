@@ -1,0 +1,433 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Ice Tea Group",
+  "classifications": [
+    "Desktop",
+    "Mobile",
+    "Web",
+    "MAUI NT"
+  ],
+  "identity": "IceTeaGroup.MauiNT.App.CSharp",
+  "groupIdentity": "IceTeaGroup.MauiNT.App",
+  "name": "MAUI NT App",
+  "description": "A .NET MAUI application for MAUI NT: drawn controls on Windows, macOS and Linux from one project, with optional Android, iOS and browser (WebAssembly) targets, a theme, MCP for AI agents and fluent markup. No MAUI workload needed.",
+  "shortName": "maui-nt",
+  "defaultName": "MauiNTApp1",
+  "sourceName": "Company.MauiApp1",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "symbols": {
+    "Framework": {
+      "type": "parameter",
+      "description": "The target framework of the project.",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "net10.0",
+          "description": ".NET 10"
+        }
+      ],
+      "defaultValue": "net10.0",
+      "displayName": "Framework"
+    },
+    "theme": {
+      "type": "parameter",
+      "description": "The application's ThemeMode (App.xaml); each family follows the system's light/dark setting.",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "Native",
+          "description": "The system's own family: Material on Android, iOS on Apple systems, Breeze on KDE, Fluent elsewhere"
+        },
+        {
+          "choice": "Fluent",
+          "description": "Windows 11 (WinUI 3)"
+        },
+        {
+          "choice": "Material",
+          "description": "Material 3"
+        },
+        {
+          "choice": "iOS",
+          "description": "iOS / macOS"
+        },
+        {
+          "choice": "Bootstrap",
+          "description": "Bootstrap 5"
+        },
+        {
+          "choice": "Breeze",
+          "description": "KDE Plasma Breeze"
+        },
+        {
+          "choice": "Aero2",
+          "description": "Windows 10 / classic Windows"
+        },
+        {
+          "choice": "None",
+          "description": "No theme: the drawn controls' own look"
+        }
+      ],
+      "defaultValue": "Native",
+      "replaces": "NT_THEME_NAME",
+      "displayName": "Theme"
+    },
+    "mcp": {
+      "type": "parameter",
+      "description": "Application.EnableMcp(): lets an AI agent (maui-nt mcp) inspect and drive the running app.",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "debug",
+          "description": "In Debug builds"
+        },
+        {
+          "choice": "always",
+          "description": "In every build"
+        },
+        {
+          "choice": "off",
+          "description": "Not enabled (MAUINT_MCP=1 still turns it on)"
+        }
+      ],
+      "defaultValue": "debug",
+      "displayName": "MCP for AI agents"
+    },
+    "ui": {
+      "type": "parameter",
+      "description": "How the main page is written.",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "xaml",
+          "description": "XAML (MainPage.xaml) that opens in the MAUI NT designer"
+        },
+        {
+          "choice": "markup",
+          "description": "Fluent markup in C# (MauiNt.Markup), no XAML"
+        }
+      ],
+      "defaultValue": "xaml",
+      "displayName": "Main page"
+    },
+    "reference": {
+      "type": "parameter",
+      "description": "How the project gets MAUI-NT.",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "package",
+          "description": "Microsoft.NET.Sdk with a PackageReference (recommended)"
+        },
+        {
+          "choice": "sdk",
+          "description": "The MAUI-NT project SDK, its version in global.json"
+        }
+      ],
+      "defaultValue": "package",
+      "displayName": "Reference style"
+    },
+    "NtVersion": {
+      "type": "parameter",
+      "description": "The MAUI-NT version to reference, or 'float' for the newest (*-*).",
+      "datatype": "text",
+      "defaultValue": "@NT_DEFAULT@",
+      "displayName": "MAUI-NT version"
+    },
+    "android": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Also target Android (net10.0-android, the android workload).",
+      "displayName": "Android"
+    },
+    "ios": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Also target iOS (net10.0-ios, the ios workload).",
+      "displayName": "iOS"
+    },
+    "browser": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Add a browser head project (WebAssembly) and a solution.",
+      "displayName": "Browser (WebAssembly)"
+    },
+    "skipRestore": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "If specified, skips the automatic restore of the project on create.",
+      "defaultValue": "false",
+      "displayName": "Skip restore"
+    },
+    "HostIdentifier": {
+      "type": "bind",
+      "binding": "HostIdentifier"
+    },
+    "hasTheme": {
+      "type": "computed",
+      "value": "(theme != \"Native\")"
+    },
+    "markup": {
+      "type": "computed",
+      "value": "(ui == \"markup\")"
+    },
+    "sdk": {
+      "type": "computed",
+      "value": "(reference == \"sdk\")"
+    },
+    "mobile": {
+      "type": "computed",
+      "value": "(android || ios)"
+    },
+    "ntPackageVersion": {
+      "type": "generated",
+      "generator": "regex",
+      "replaces": "NT_PACKAGE_VERSION",
+      "parameters": {
+        "source": "NtVersion",
+        "steps": [
+          {
+            "regex": "^float$",
+            "replacement": "*-*"
+          }
+        ]
+      }
+    },
+    "ntSdkVersion": {
+      "type": "generated",
+      "generator": "regex",
+      "replaces": "NT_SDK_VERSION",
+      "parameters": {
+        "source": "NtVersion",
+        "steps": [
+          {
+            "regex": "^float$",
+            "replacement": "@NT_VERSION@"
+          }
+        ]
+      }
+    },
+    "appIdName": {
+      "type": "generated",
+      "generator": "casing",
+      "parameters": {
+        "source": "name",
+        "toLower": true
+      }
+    },
+    "appId": {
+      "type": "generated",
+      "generator": "regex",
+      "parameters": {
+        "source": "appIdName",
+        "steps": [
+          {
+            "regex": "[^a-z0-9]",
+            "replacement": ""
+          }
+        ]
+      }
+    },
+    "appIdPrefixed": {
+      "type": "generated",
+      "generator": "join",
+      "parameters": {
+        "symbols": [
+          {
+            "type": "const",
+            "value": "com.companyname."
+          },
+          {
+            "type": "ref",
+            "value": "appId"
+          }
+        ]
+      },
+      "replaces": "COMPANY_APP_ID"
+    }
+  },
+  "sources": [
+    {
+      "source": "./Company.MauiApp1/",
+      "target": "./",
+      "condition": "(!browser)",
+      "exclude": [
+        "**/[Bb]in/**",
+        "**/[Oo]bj/**"
+      ],
+      "modifiers": [
+        {
+          "condition": "(markup)",
+          "exclude": [
+            "MainPage.xaml",
+            "MainPage.xaml.cs"
+          ]
+        },
+        {
+          "condition": "(!markup)",
+          "exclude": [
+            "MainPage.cs"
+          ]
+        },
+        {
+          "condition": "(mcp == \"off\")",
+          "exclude": [
+            ".mcp.json"
+          ]
+        },
+        {
+          "condition": "(!sdk)",
+          "exclude": [
+            "global.json"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "./",
+      "target": "./",
+      "condition": "(browser)",
+      "exclude": [
+        ".template.config/**",
+        "**/[Bb]in/**",
+        "**/[Oo]bj/**",
+        "Company.MauiApp1/.mcp.json",
+        "Company.MauiApp1/global.json",
+        "Company.MauiApp1/AGENTS.md"
+      ],
+      "modifiers": [
+        {
+          "condition": "(markup)",
+          "exclude": [
+            "Company.MauiApp1/MainPage.xaml",
+            "Company.MauiApp1/MainPage.xaml.cs"
+          ]
+        },
+        {
+          "condition": "(!markup)",
+          "exclude": [
+            "Company.MauiApp1/MainPage.cs"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "./Company.MauiApp1/",
+      "target": "./",
+      "condition": "(browser)",
+      "include": [
+        ".mcp.json",
+        "global.json",
+        "AGENTS.md"
+      ],
+      "modifiers": [
+        {
+          "condition": "(mcp == \"off\")",
+          "exclude": [
+            ".mcp.json"
+          ]
+        },
+        {
+          "condition": "(!sdk)",
+          "exclude": [
+            "global.json"
+          ]
+        }
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    {
+      "condition": "(!browser)",
+      "path": "Company.MauiApp1.csproj"
+    },
+    {
+      "condition": "(!browser && !markup)",
+      "path": "MainPage.xaml"
+    },
+    {
+      "condition": "(!browser && markup)",
+      "path": "MainPage.cs"
+    },
+    {
+      "condition": "(browser)",
+      "path": "Company.MauiApp1/Company.MauiApp1.csproj"
+    },
+    {
+      "condition": "(browser && !markup)",
+      "path": "Company.MauiApp1/MainPage.xaml"
+    },
+    {
+      "condition": "(browser && markup)",
+      "path": "Company.MauiApp1/MainPage.cs"
+    },
+    {
+      "condition": "(browser)",
+      "path": "Company.MauiApp1.Browser/Company.MauiApp1.Browser.csproj"
+    }
+  ],
+  "postActions": [
+    {
+      "id": "restore1",
+      "condition": "(!skipRestore && (!browser))",
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [
+        {
+          "text": "Run 'dotnet restore'"
+        }
+      ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true,
+      "args": {
+        "files": "Company.MauiApp1.csproj"
+      }
+    },
+    {
+      "id": "restore2",
+      "condition": "(!skipRestore && (browser))",
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [
+        {
+          "text": "Run 'dotnet restore'"
+        }
+      ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true,
+      "args": {
+        "files": "./Company.MauiApp1/Company.MauiApp1.csproj"
+      }
+    },
+    {
+      "id": "restore3",
+      "condition": "(!skipRestore && (browser))",
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [
+        {
+          "text": "Run 'dotnet restore'"
+        }
+      ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true,
+      "args": {
+        "files": "./Company.MauiApp1.Browser/Company.MauiApp1.Browser.csproj"
+      }
+    },
+    {
+      "id": "editor",
+      "condition": "(HostIdentifier != \"dotnetcli\" && HostIdentifier != \"dotnetcli-preview\")",
+      "description": "Opens the main file in the editor.",
+      "manualInstructions": [],
+      "actionId": "84C0DA21-51C8-4541-9940-6CA19AF04EE6",
+      "args": {
+        "files": "1"
+      },
+      "continueOnError": true
+    }
+  ]
+}

@@ -1,13 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiTextField;
-#elif MONOANDROID
-using PlatformView = AndroidX.AppCompat.Widget.AppCompatEditText;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.TextBox;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 using System;
 
@@ -40,14 +32,11 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IEntry.TextColor)] = MapTextColor,
 			[nameof(IEntry.CursorPosition)] = MapCursorPosition,
 			[nameof(IEntry.SelectionLength)] = MapSelectionLength
-		}.WithFrameworkMappingsSealed();
+		};
 
-		public static CommandMapper<IEntry, IEntryHandler> CommandMapper = new CommandMapper<IEntry, IEntryHandler>(ViewCommandMapper)
+		public static CommandMapper<IEntry, IEntryHandler> CommandMapper = new(ViewCommandMapper)
 		{
-#if ANDROID
-			[nameof(IEntry.Focus)] = MapFocus
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public EntryHandler() : this(Mapper)
 		{

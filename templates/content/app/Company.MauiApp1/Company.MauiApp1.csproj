@@ -1,0 +1,61 @@
+<!--#if (sdk) -->
+<Project Sdk="IceTeaGroup.MAUI-NT">
+<!--#else -->
+<Project Sdk="Microsoft.NET.Sdk">
+<!--#endif -->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+<!--#if (android && ios) -->
+		<TargetFrameworks>net10.0;net10.0-android;net10.0-ios</TargetFrameworks>
+<!--#elseif (android) -->
+		<TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>
+<!--#elseif (ios) -->
+		<TargetFrameworks>net10.0;net10.0-ios</TargetFrameworks>
+<!--#else -->
+		<TargetFramework>net10.0</TargetFramework>
+<!--#endif -->
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<RootNamespace>Company.MauiApp1</RootNamespace>
+<!--#if (mobile) -->
+
+		<!-- The app on Android and iOS: MAUI NT generates the launcher activity and the application delegate. -->
+		<ApplicationTitle>Company.MauiApp1</ApplicationTitle>
+		<ApplicationId>COMPANY_APP_ID</ApplicationId>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+<!--#endif -->
+	</PropertyGroup>
+<!--#if (android) -->
+
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+	</PropertyGroup>
+<!--#endif -->
+<!--#if (ios) -->
+
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+	</PropertyGroup>
+<!--#endif -->
+<!--#if (markup) -->
+
+	<ItemGroup>
+		<Using Include="MauiNt.Markup" />
+		<Using Include="MauiNt.Markup.GridSize" Static="true" />
+	</ItemGroup>
+<!--#endif -->
+<!--#if (!sdk) -->
+
+	<ItemGroup>
+		<PackageReference Include="IceTeaGroup.MAUI-NT" Version="NT_PACKAGE_VERSION" />
+	</ItemGroup>
+<!--#endif -->
+
+	<ItemGroup>
+		<!-- Theme files (ThemeMode="Themes/<name>.theme.json"): next to the application. -->
+		<None Update="Themes/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+</Project>

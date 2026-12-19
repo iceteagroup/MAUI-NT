@@ -1,9 +1,20 @@
-#nullable enable
-Microsoft.Maui.Controls.Xaml.Internals.StaticResourceResolver
-static Microsoft.Maui.Controls.Xaml.Internals.StaticResourceResolver.Resolve(string! key, System.ReadOnlySpan<object?> parentObjects, Microsoft.Maui.Controls.BindableProperty! targetProperty, object! rootObject, int lineNumber, int linePosition) -> object?
-static Microsoft.Maui.Controls.Xaml.Internals.StaticResourceResolver.Resolve(string! key, System.ReadOnlySpan<object?> parentObjects, System.Type? targetPropertyType, System.Func<System.Reflection.PropertyInfo?>? getTargetProperty, object! rootObject, int lineNumber, int linePosition) -> object?
+﻿#nullable enable
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoadResult
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoadResult.Errors.get -> System.Collections.Generic.IReadOnlyList<System.Exception!>!
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoadResult.Nodes.get -> System.Collections.Generic.IReadOnlyList<Microsoft.Maui.Controls.Xaml.Design.DesignXamlNode!>!
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoadResult.Root.get -> object!
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoader
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlNode
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlNode.ElementName.get -> string!
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlNode.LineNumber.get -> int
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlNode.LinePosition.get -> int
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlNode.NamespaceUri.get -> string!
+Microsoft.Maui.Controls.Xaml.Design.DesignXamlNode.Value.get -> object!
+static Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoader.IsDesignModeEnabled.get -> bool
+static Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoader.IsDesignModeEnabled.set -> void
+static Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoader.Load(object! root, string! xaml, System.Reflection.Assembly? rootAssembly) -> Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoadResult!
+static Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoader.ResourceProvider.set -> void
 static Microsoft.Maui.Controls.Xaml.XamlComponentRegistry.HasMaterializedStyle(Microsoft.Maui.Controls.ResourceDictionary! dictionary, string! key) -> bool
 static Microsoft.Maui.Controls.Xaml.XamlComponentRegistry.TryUpdateClassStyle(Microsoft.Maui.Controls.ResourceDictionary! dictionary, string! nodeId, Microsoft.Maui.Controls.Style! replacement) -> bool
 static Microsoft.Maui.Controls.Xaml.XamlComponentRegistry.TryUpdateStyle(Microsoft.Maui.Controls.ResourceDictionary! dictionary, string! key, Microsoft.Maui.Controls.Style! replacement) -> bool
-~Microsoft.Maui.Controls.Xaml.BindingExtension.BindBack.get -> string
-~Microsoft.Maui.Controls.Xaml.BindingExtension.BindBack.set -> void
+static Microsoft.Maui.Controls.Xaml.Design.DesignXamlLoader.TryGetGridEdges(Microsoft.Maui.Controls.Grid! grid, out double[]? columns, out double[]? rows) -> bool

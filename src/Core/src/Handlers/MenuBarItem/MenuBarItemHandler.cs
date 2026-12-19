@@ -1,15 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-#if IOS || MACCATALYST
-using PlatformView = UIKit.UIMenu;
-#elif MONOANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.MenuBarItem;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -18,12 +10,6 @@ namespace Microsoft.Maui.Handlers
 
 		public static IPropertyMapper<IMenuBarItem, IMenuBarItemHandler> Mapper = new PropertyMapper<IMenuBarItem, IMenuBarItemHandler>(ElementMapper)
 		{
-#if WINDOWS
-			[nameof(IMenuBarItem.Text)] = MapText,
-#endif
-#if MACCATALYST || IOS || WINDOWS
-			[nameof(IMenuBarItem.IsEnabled)] = MapIsEnabled,
-#endif
 		};
 
 		public static CommandMapper<IMenuBarItem, IMenuBarItemHandler> CommandMapper = new(ElementCommandMapper)
@@ -33,16 +19,10 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IMenuBarItemHandler.Clear)] = MapClear,
 			[nameof(IMenuBarItemHandler.Insert)] = MapInsert,
 		};
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		public MenuBarItemHandler() : this(Mapper, CommandMapper)
 		{
 
 		}
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		public MenuBarItemHandler(IPropertyMapper mapper, CommandMapper? commandMapper = null) : base(mapper, commandMapper)
 		{
 
@@ -76,17 +56,8 @@ namespace Microsoft.Maui.Handlers
 		{
 			handler.Clear();
 		}
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		IMenuBarItem IMenuBarItemHandler.VirtualView => VirtualView;
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		PlatformView IMenuBarItemHandler.PlatformView => PlatformView;
-#if IOS
-		[System.Runtime.Versioning.SupportedOSPlatform("ios13.0")]
-#endif
 		private protected override void OnDisconnectHandler(object platformView)
 		{
 			base.OnDisconnectHandler(platformView);

@@ -1,0 +1,4 @@
+<Project>
+  <!-- The outer build of a project with several target frameworks: Visual Studio's start button (MauiNt.SingleProject.targets). -->
+  <Import Project="$(MSBuildThisFileDirectory)../buildTransitive/MauiNt.SingleProject.targets" />
+</Project>

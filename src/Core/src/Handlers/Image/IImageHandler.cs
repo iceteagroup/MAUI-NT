@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIImageView;
-#elif MONOANDROID
-using PlatformView = Android.Widget.ImageView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.Image;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {
@@ -16,8 +8,5 @@ namespace Microsoft.Maui.Handlers
 		ImageSourcePartLoader SourceLoader { get; }
 		new PlatformView PlatformView { get; }
 
-#if IOS || MACCATALYST
-		void OnWindowChanged() { }
-#endif
 	}
 }

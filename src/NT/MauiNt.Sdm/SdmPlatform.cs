@@ -1,0 +1,359 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using GdiGraphics = System.Drawing.Graphics;
+using PixelFormat = System.Drawing.Imaging.PixelFormat;
+using ImageFormat = System.Drawing.Imaging.ImageFormat;
+using Point = System.Drawing.Point;
+using Region = System.Drawing.Region;
+using PointF = System.Drawing.PointF;
+
+namespace Microsoft.Maui.Platform.MauiGraphics.Sdm;
+
+/// <summary>
+/// Wires System.Drawing.Managed into Platform.Maui.Graphics: the platform canvas (layers, images), the offscreen
+/// rasterizer (snapshots) and the image codec. A host calls <see cref="Configure"/> before its own defaults, which are
+/// only applied where nothing is set yet.
+/// </summary>
+public static class SdmGraphics
+{
+	/// <summary>Makes SDM the drawing, rasterizing and decoding engine of the Mg backend.</summary>
+	public static void Configure()
+	{
+		MgGraphics.Platform = new SdmPlatformCanvas();
+		MgGraphics.Rasterizer = SdmPlatformCanvas.Rasterize;
+		MgImaging.Codec = new SdmImageCodec();
+	}
+
+	/// <summary>Gets a description of the SDM assembly in use, for logs.</summary>
+	public static string Describe()
+	{
+		var asm = typeof(Bitmap).Assembly;
+		var info = asm.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false);
+		var version = info.Length > 0 ? ((System.Reflection.AssemblyInformationalVersionAttribute)info[0]).InformationalVersion : asm.GetName().Version?.ToString();
+		return $"{asm.GetName().Name} {version}";
+	}
+
+	/// <summary>Creates the Graphics the backend draws with on an SDM bitmap: antialiased, half-pixel offset like GDI+'s host.</summary>
+	internal static GdiGraphics CreateGraphics(Bitmap bitmap)
+	{
+		var graphics = GdiGraphics.FromImage(bitmap);
+		graphics.SmoothingMode = SmoothingMode.AntiAlias;
+		graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+		return graphics;
+	}
+
+	/// <summary>Copies a 32bpp premultiplied SDM bitmap into a <see cref="RenderBitmap"/> (premultiplied RGBA).</summary>
+	internal static RenderBitmap ToRenderBitmap(Bitmap bitmap)
+	{
+		int width = bitmap.Width, height = bitmap.Height;
+		var result = new RenderBitmap(width, height);
+		var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+		try
+		{
+			var rowBytes = width * 4;
+			if (data.Stride == rowBytes)
+			{
+				Marshal.Copy(data.Scan0, result.Pixels, 0, rowBytes * height);
+			}
+			else
+			{
+				for (var y = 0; y < height; y++)
+					Marshal.Copy(data.Scan0 + y * data.Stride, result.Pixels, y * rowBytes, rowBytes);
+			}
+		}
+		finally
+		{
+			bitmap.UnlockBits(data);
+		}
+		SwapRedBlue(result.Pixels.AsSpan(0, width * height * 4));
+		return result;
+	}
+
+	/// <summary>BGRA to RGBA (or back) in place: the red and blue bytes of each 32-bit pixel swapped, vectorized.</summary>
+	internal static void SwapRedBlue(Span<byte> pixels)
+	{
+		if (!BitConverter.IsLittleEndian)
+		{
+			for (var b = 0; b + 3 < pixels.Length; b += 4)
+				(pixels[b], pixels[b + 2]) = (pixels[b + 2], pixels[b]);
+			return;
+		}
+		var words = MemoryMarshal.Cast<byte, uint>(pixels);
+		var i = 0;
+		if (System.Numerics.Vector.IsHardwareAccelerated && words.Length >= System.Numerics.Vector<uint>.Count)
+		{
+			var keep = new System.Numerics.Vector<uint>(0xFF00FF00u);
+			var low = new System.Numerics.Vector<uint>(0x000000FFu);
+			var vectors = MemoryMarshal.Cast<uint, System.Numerics.Vector<uint>>(words);
+			for (var v = 0; v < vectors.Length; v++)
+			{
+				var p = vectors[v];
+				vectors[v] = (p & keep) | ((p >> 16) & low) | ((p & low) << 16);
+			}
+			i = vectors.Length * System.Numerics.Vector<uint>.Count;
+		}
+		for (; i < words.Length; i++)
+		{
+			var p = words[i];
+			words[i] = (p & 0xFF00FF00u) | ((p >> 16) & 0xFFu) | ((p & 0xFFu) << 16);
+		}
+	}
+}
+
+/// <summary>
+/// What the SDM canvas does beyond <see cref="ICanvas"/>: transparency layers (unlike GDI+, through an offscreen SDM
+/// bitmap the size of the layer's device bounds, composited with its opacity), and images. Glyphs fall back to the
+/// player's outlines. A layer with a drop shadow casts it from its alpha: blurred, tinted and drawn under it at its device offset.
+/// </summary>
+public sealed class SdmPlatformCanvas : IMgPlatformCanvas
+{
+	sealed record Layer(GdiGraphics Outer, Bitmap Bitmap, GdiGraphics Inner, Rectangle Device, float Opacity, RenderDropShadowFilter? Shadow, Region? DeviceClip);
+
+	readonly Stack<Layer> _layers = new();
+
+	public bool DrawGlyphs(ICanvas canvas, in MgGlyphRunDraw run) => false;
+
+	public bool BeginLayer(ICanvas canvas, RenderRect? bounds, float opacity, RenderBlendMode blendMode, RenderDropShadowFilter? shadow)
+	{
+		if (canvas is not SdmCanvas sdm || sdm.TargetSize.IsEmpty)
+			return false;
+		var outer = sdm.Graphics;
+		var device = new Rectangle(Point.Empty, sdm.TargetSize);
+		if (shadow is not null)
+		{
+			// What casts a shadow into view may itself be out of it.
+			var pad = SdmShadow.Pad(Math.Max(shadow.SigmaX, shadow.SigmaY));
+			device.Inflate((int)Math.Ceiling(Math.Abs(shadow.Dx)) + pad, (int)Math.Ceiling(Math.Abs(shadow.Dy)) + pad);
+		}
+		if (bounds is { } b)
+		{
+			// The layer's bounds in device pixels: its local rectangle through the current transform.
+			var corners = new[] { new PointF(b.Left, b.Top), new PointF(b.Right, b.Top), new PointF(b.Left, b.Bottom), new PointF(b.Right, b.Bottom) };
+			using var transform = outer.Transform;
+			transform.TransformPoints(corners);
+			var left = (int)Math.Floor(corners.Min(p => p.X)) - 1;
+			var top = (int)Math.Floor(corners.Min(p => p.Y)) - 1;
+			var right = (int)Math.Ceiling(corners.Max(p => p.X)) + 1;
+			var bottom = (int)Math.Ceiling(corners.Max(p => p.Y)) + 1;
+			device = Rectangle.Intersect(device, Rectangle.FromLTRB(left, top, right, bottom));
+		}
+		if (device.Width <= 0 || device.Height <= 0)
+			device = new Rectangle(0, 0, 1, 1);
+		var bitmap = new Bitmap(device.Width, device.Height, PixelFormat.Format32bppPArgb);
+		var inner = SdmGraphics.CreateGraphics(bitmap);
+		using (var transform = outer.Transform)
+		{
+			transform.Translate(-device.X, -device.Y, MatrixOrder.Append);
+			inner.Transform = transform;
+		}
+		using (var clip = outer.Clip)
+		{
+			if (!clip.IsInfinite(outer))
+			{
+				// The clip in device pixels, shifted into the layer.
+				using var deviceClip = clip.Clone();
+				using var toDevice = outer.Transform;
+				deviceClip.Transform(toDevice);
+				deviceClip.Translate(-device.X, -device.Y);
+				var saved = inner.Transform;
+				inner.ResetTransform();
+				inner.SetClip(deviceClip, CombineMode.Replace);
+				inner.Transform = saved;
+				saved.Dispose();
+			}
+		}
+		_layers.Push(new Layer(outer, bitmap, inner, device, opacity, shadow, shadow is null ? null : SdmShadow.DeviceClip(outer)));
+		sdm.Graphics = inner;
+		return true;
+	}
+
+	public void EndLayer(ICanvas canvas)
+	{
+		if (canvas is not SdmCanvas sdm || _layers.Count == 0)
+			return;
+		var layer = _layers.Pop();
+		layer.Inner.Dispose();
+		sdm.Graphics = layer.Outer;
+		var state = layer.Outer.Save();
+		try
+		{
+			layer.Outer.ResetTransform();
+			layer.Outer.ResetClip();
+			layer.Outer.CompositingMode = CompositingMode.SourceOver;
+			layer.Outer.InterpolationMode = InterpolationMode.NearestNeighbor;
+			layer.Outer.PixelOffsetMode = PixelOffsetMode.Half;
+			var destination = layer.Device;
+			if (layer.Shadow is { } shadow)
+			{
+				var sigma = Math.Max(shadow.SigmaX, shadow.SigmaY);
+				var color = System.Drawing.Color.FromArgb(shadow.Color.Alpha, shadow.Color.Red, shadow.Color.Green, shadow.Color.Blue);
+				using var cast = SdmShadow.Create(layer.Bitmap, sigma, color);
+				if (cast is not null)
+				{
+					var pad = SdmShadow.Pad(sigma);
+					var location = new Point(destination.X - pad + (int)MathF.Round(shadow.Dx), destination.Y - pad + (int)MathF.Round(shadow.Dy));
+					SdmShadow.Draw(layer.Outer, cast, new Rectangle(location, SdmShadow.Extent(layer.Bitmap.Width, layer.Bitmap.Height, sigma)), layer.DeviceClip, Math.Min(1, layer.Opacity));
+				}
+				layer.Outer.ResetTransform();
+				layer.Outer.ResetClip();
+				if (shadow.ShadowOnly)
+					return;
+			}
+			if (layer.Opacity >= 1)
+			{
+				layer.Outer.DrawImage(layer.Bitmap, destination, 0, 0, destination.Width, destination.Height, GraphicsUnit.Pixel);
+			}
+			else
+			{
+				using var attributes = new ImageAttributes();
+				attributes.SetColorMatrix(new ColorMatrix { Matrix33 = layer.Opacity });
+				layer.Outer.DrawImage(layer.Bitmap, destination, 0, 0, destination.Width, destination.Height, GraphicsUnit.Pixel, attributes);
+			}
+		}
+		finally
+		{
+			layer.Outer.Restore(state);
+			layer.Bitmap.Dispose();
+			layer.DeviceClip?.Dispose();
+		}
+	}
+
+	public Microsoft.Maui.Graphics.IImage? CreateImage(RenderBitmap bitmap) => new SdmImage(bitmap);
+
+	/// <summary><see cref="MgGraphics.Rasterizer"/>: the same player into an SDM bitmap (snapshots, offscreen renders).</summary>
+	public static RenderBitmap? Rasterize(RenderPicture picture, int width, int height)
+	{
+		using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+		using (var graphics = SdmGraphics.CreateGraphics(bitmap))
+			new MgCanvasPlayer(new SdmCanvas(graphics) { TargetSize = new System.Drawing.Size(width, height) }, MgGraphics.Platform).Play(picture);
+		return SdmGraphics.ToRenderBitmap(bitmap);
+	}
+}
+
+/// <summary>
+/// Image decoding and encoding with SDM's own codecs (PNG, JPEG, GIF, BMP, TIFF, ICO...): decoded to premultiplied
+/// RGBA, the EXIF orientation applied.
+/// </summary>
+public sealed class SdmImageCodec : IMgImageCodec
+{
+	public RenderBitmap? Decode(ReadOnlySpan<byte> data, bool applyOrientation, out int orientation)
+	{
+		orientation = 1;
+		try
+		{
+			using var stream = new MemoryStream(data.ToArray(), writable: false);
+			using var image = new Bitmap(stream);
+			const int OrientationTag = 0x0112;
+			if (Array.IndexOf(image.PropertyIdList, OrientationTag) >= 0 && image.GetPropertyItem(OrientationTag)?.Value is { Length: >= 2 } value)
+				orientation = value[0] | (value[1] << 8);
+			if (applyOrientation && orientation is >= 2 and <= 8)
+			{
+				image.RotateFlip(orientation switch
+				{
+					2 => RotateFlipType.RotateNoneFlipX,
+					3 => RotateFlipType.Rotate180FlipNone,
+					4 => RotateFlipType.Rotate180FlipX,
+					5 => RotateFlipType.Rotate90FlipX,
+					6 => RotateFlipType.Rotate90FlipNone,
+					7 => RotateFlipType.Rotate270FlipX,
+					_ => RotateFlipType.Rotate270FlipNone,
+				});
+			}
+			if (image.PixelFormat == PixelFormat.Format32bppPArgb)
+				return SdmGraphics.ToRenderBitmap(image);
+			using var premultiplied = new Bitmap(image.Width, image.Height, PixelFormat.Format32bppPArgb);
+			using (var graphics = GdiGraphics.FromImage(premultiplied))
+			{
+				graphics.CompositingMode = CompositingMode.SourceCopy;
+				graphics.DrawImage(image, new Rectangle(0, 0, image.Width, image.Height));
+			}
+			return SdmGraphics.ToRenderBitmap(premultiplied);
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+	}
+
+	public byte[]? Encode(RenderBitmap bitmap, RenderImageFormat format, int quality)
+	{
+		var codec = format.ToString().ToLowerInvariant() switch
+		{
+			"png" => ImageFormat.Png,
+			"jpeg" or "jpg" => ImageFormat.Jpeg,
+			"bmp" => ImageFormat.Bmp,
+			"gif" => ImageFormat.Gif,
+			"tiff" => ImageFormat.Tiff,
+			_ => null,
+		};
+		if (codec is null)
+			return null;
+		using var image = new SdmImage(bitmap);
+		using var stream = new MemoryStream();
+		if (codec.Equals(ImageFormat.Jpeg))
+		{
+			var encoder = ImageCodecInfo.GetImageEncoders().First(e => e.FormatID == ImageFormat.Jpeg.Guid);
+			using var parameters = new EncoderParameters(1);
+			parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(quality, 1, 100));
+			image.Bitmap!.Save(stream, encoder, parameters);
+		}
+		else
+		{
+			image.Bitmap!.Save(stream, codec);
+		}
+		return stream.ToArray();
+	}
+}
+
+/// <summary>
+/// One window's frames on SDM: the scene recorded and played through <see cref="SdmCanvas"/> into a 32-bit premultiplied
+/// bitmap the window keeps (so frames repaint only their damage, as the GDI+ host does). The host shows
+/// <see cref="Bitmap"/> however its toolkit blits pixels.
+/// </summary>
+public sealed class SdmRenderer : IDisposable
+{
+	bool _valid;
+
+	/// <summary>Gets the retained frame (BGRA premultiplied, top-down).</summary>
+	public Bitmap? Bitmap { get; private set; }
+
+	/// <summary>Gets what the last frame repainted, in device pixels: the host presents only that.</summary>
+	public MgFrameDamage LastDamage { get; private set; }
+
+	/// <summary>Gets the time the last frame took to record and play, in milliseconds.</summary>
+	public double LastFrameMilliseconds { get; private set; }
+
+	/// <summary>Draws a frame of <paramref name="root"/> at <paramref name="width"/> x <paramref name="height"/> pixels.</summary>
+	public Bitmap Render(MgRoot root, int width, int height)
+	{
+		var started = System.Diagnostics.Stopwatch.GetTimestamp();
+		if (Bitmap is null || Bitmap.Width != width || Bitmap.Height != height)
+		{
+			Bitmap?.Dispose();
+			Bitmap = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+			_valid = false;
+		}
+		RenderPicture picture;
+		using (var recorder = new MgCanvas(RenderRect.Create(width, height)))
+		{
+			LastDamage = root.RenderFrameRetained(recorder, _valid);
+			picture = recorder.EndRecording();
+		}
+		using (var graphics = SdmGraphics.CreateGraphics(Bitmap))
+			new MgCanvasPlayer(new SdmCanvas(graphics) { TargetSize = new System.Drawing.Size(width, height) }, MgGraphics.Platform).Play(picture);
+		_valid = true;
+		LastFrameMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+		return Bitmap;
+	}
+
+	/// <summary>Forgets the retained frame: the next one is drawn whole.</summary>
+	public void Invalidate() => _valid = false;
+
+	public void Dispose()
+	{
+		Bitmap?.Dispose();
+		Bitmap = null;
+	}
+}

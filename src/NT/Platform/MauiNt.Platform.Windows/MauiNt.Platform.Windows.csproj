@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    MAUI NT's native Windows platform backend (docs/PLAN.md, section 7.2): Win32 windows and the Win32 message loop,
+    frames presented from DIB sections (BitBlt; UpdateLayeredWindow for popups), mouse, keyboard, IMM32 composition
+    and pen input (WM_POINTER), monitors and per-monitor DPI, system settings, the Win32 clipboard and OLE drops.
+    It compiles on every operating system and runs on Windows only; all native calls are source-generated
+    (LibraryImport, function pointers, hand-written COM vtables), so it is trimming- and NativeAOT-safe.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Platform.Windows</AssemblyName>
+    <RootNamespace>MauiNt.Platform.Windows</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CLSCompliant>false</CLSCompliant>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MauiNt.Modern.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Platform\MauiNt.Platform.csproj" />
+  </ItemGroup>
+</Project>

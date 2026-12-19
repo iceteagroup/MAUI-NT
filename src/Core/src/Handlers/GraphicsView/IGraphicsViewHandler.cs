@@ -1,8 +1,4 @@
-#if __IOS__ || MACCATALYST || MONOANDROID || WINDOWS
-using PlatformView = Microsoft.Maui.Platform.PlatformTouchGraphicsView;
-#else
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {

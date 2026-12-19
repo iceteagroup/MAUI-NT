@@ -315,10 +315,10 @@ public class Maui37888Tests : IDisposable
 	}
 
 	[MetadataUpdateTheory]
-	[InlineData("net11.0-android", false)]
-	[InlineData("net11.0-ios", false)]
-	[InlineData("net11.0-maccatalyst", false)]
-	[InlineData("net11.0-android", true)]
+	[InlineData("net10.0-android", false)]
+	[InlineData("net10.0-ios", false)]
+	[InlineData("net10.0-maccatalyst", false)]
+	[InlineData("net10.0-android", true)]
 	public void AddedOnPlatformResourceUsesSelectedValue(string targetFramework, bool dictionaryRoot)
 	{
 		const string rootClass = "TestMaui37888.MainPage";

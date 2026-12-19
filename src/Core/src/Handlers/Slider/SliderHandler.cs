@@ -1,13 +1,5 @@
 #nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UISlider;
-#elif MONOANDROID
-using PlatformView = Android.Widget.SeekBar;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.Slider;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -22,10 +14,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(ISlider.ThumbColor)] = MapThumbColor,
 			[nameof(ISlider.ThumbImageSource)] = MapThumbImageSource,
 			[nameof(ISlider.Value)] = MapValue,
-#if WINDOWS
-			[nameof(ISlider.Background)] = MapBackgroundColor
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<ISlider, ISliderHandler> CommandMapper = new(ViewCommandMapper)
 		{

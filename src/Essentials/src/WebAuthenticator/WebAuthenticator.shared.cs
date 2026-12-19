@@ -5,9 +5,6 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Maui.ApplicationModel;
-#if ANDROID
-using Android.Content;
-#endif
 
 namespace Microsoft.Maui.Authentication
 {
@@ -54,28 +51,6 @@ namespace Microsoft.Maui.Authentication
 	/// </summary>
 	public interface IPlatformWebAuthenticatorCallback
 	{
-#if IOS || MACCATALYST || MACOS
-		/// <summary>
-		/// Opens the specified URI to start the authentication flow.
-		/// </summary>
-		/// <param name="uri">The URI to open that will start the authentication flow.</param>
-		/// <returns><see langword="true"/> when the URI has been opened, otherwise <see langword="false"/>.</returns>
-		bool OpenUrlCallback(Uri uri);
-#elif ANDROID
-		/// <summary>
-		/// The event that is triggered when an authentication flow calls back into the Android application.
-		/// </summary>
-		/// <param name="intent">An <see cref="Intent"/> object containing additional data about this resume operation.</param>
-		/// <returns><see langword="true"/> when the callback can be processed, otherwise <see langword="false"/>.</returns>
-		bool OnResumeCallback(Intent intent);
-#elif WINDOWS
-		/// <summary>
-		/// Called when the app receives an activation that may complete an authentication flow.
-		/// </summary>
-		/// <param name="args">The activation arguments delivered by the OS.</param>
-		/// <returns><see langword="true"/> when the activation was handled, otherwise <see langword="false"/>.</returns>
-		bool OnAppInstanceActivatedCallback(Microsoft.Windows.AppLifecycle.AppActivationArguments args) => false;
-#endif
 	}
 
 	/// <summary>
@@ -181,62 +156,6 @@ namespace Microsoft.Maui.Authentication
 		public static Task<WebAuthenticatorResult> AuthenticateAsync(this IWebAuthenticator webAuthenticator, Uri url, Uri callbackUrl, CancellationToken cancellationToken) =>
 			webAuthenticator.AuthenticateAsync(new WebAuthenticatorOptions { Url = url, CallbackUrl = callbackUrl }, cancellationToken);
 
-#if IOS || MACCATALYST || MACOS
-		/// <inheritdoc cref="IPlatformWebAuthenticatorCallback.OpenUrlCallback(Uri)"/>
-		public static bool OpenUrl(this IWebAuthenticator webAuthenticator, Uri uri)
-		{
-#if IOS || MACCATALYST
-			if (WebAuthenticatorImplementation.TryHandleBuiltInCallback(uri))
-				return true;
-
-			return webAuthenticator is not WebAuthenticatorImplementation &&
-				webAuthenticator.AsPlatformCallback().OpenUrlCallback(uri);
-#else
-			return webAuthenticator.AsPlatformCallback().OpenUrlCallback(uri);
-#endif
-		}
-
-		/// <inheritdoc cref="ApplicationModel.Platform.OpenUrl(UIKit.UIApplication, Foundation.NSUrl, Foundation.NSDictionary)"/>
-		public static bool OpenUrl(this IWebAuthenticator webAuthenticator, UIKit.UIApplication app, Foundation.NSUrl url, Foundation.NSDictionary options) 
-		{
-			if(url?.AbsoluteString != null)
-			{
-				return webAuthenticator.OpenUrl(new Uri(url.AbsoluteString));
-			}
-			return false;
-		}
-
-		/// <inheritdoc cref="ApplicationModel.Platform.ContinueUserActivity(UIKit.UIApplication, Foundation.NSUserActivity, UIKit.UIApplicationRestorationHandler)"/>
-		public static bool ContinueUserActivity(this IWebAuthenticator webAuthenticator, UIKit.UIApplication application, Foundation.NSUserActivity userActivity, UIKit.UIApplicationRestorationHandler completionHandler)
-		{
-			var uri = userActivity?.WebPageUrl?.AbsoluteString;
-			if (string.IsNullOrEmpty(uri))
-				return false;
-
-			return webAuthenticator.OpenUrl(new Uri(uri));
-		}
-
-#elif ANDROID
-		/// <inheritdoc cref="IPlatformWebAuthenticatorCallback.OnResumeCallback(Intent)"/>
-		public static bool OnResume(this IWebAuthenticator webAuthenticator, Intent intent)
-		{
-			if (WebAuthenticatorImplementation.TryHandleBuiltInCallback(intent))
-				return true;
-
-			return webAuthenticator is not WebAuthenticatorImplementation &&
-				webAuthenticator.AsPlatformCallback().OnResumeCallback(intent);
-		}
-#elif WINDOWS
-		/// <inheritdoc cref="IPlatformWebAuthenticatorCallback.OnAppInstanceActivatedCallback(Microsoft.Windows.AppLifecycle.AppActivationArguments)"/>
-		public static bool OnAppInstanceActivated(this IWebAuthenticator webAuthenticator, Microsoft.Windows.AppLifecycle.AppActivationArguments args)
-		{
-			if (WebAuthenticatorImplementation.TryHandleBuiltInActivation(args))
-				return true;
-
-			return webAuthenticator is not WebAuthenticatorImplementation &&
-				webAuthenticator.AsPlatformCallback().OnAppInstanceActivatedCallback(args);
-		}
-#endif
 	}
 
 	/// <summary>

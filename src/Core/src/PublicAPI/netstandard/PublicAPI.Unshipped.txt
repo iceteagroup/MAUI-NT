@@ -1,0 +1,2 @@
+#nullable enable
+static Microsoft.Maui.Hosting.MauiAppBuilder.AppConfigured -> System.Action<Microsoft.Maui.Hosting.MauiAppBuilder!>?

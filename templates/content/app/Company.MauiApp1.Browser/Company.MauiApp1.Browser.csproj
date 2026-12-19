@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+	<!--
+		Company.MauiApp1 in a web page (WebAssembly): the pages of ../Company.MauiApp1, drawn by MAUI NT into a canvas of the page.
+		MAUI-NT generates Main (it loads wwwroot/fonts and runs MauiProgram.CreateMauiApp() in the page).
+		  dotnet publish -c Release        then serve bin/Release/net10.0/publish/wwwroot (any static web server)
+		Needs the wasm-tools workload (dotnet workload install wasm-tools): HarfBuzz is linked into dotnet.native.wasm.
+		A browser with JavaScript Promise Integration: current Chrome and Edge.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<RootNamespace>Company.MauiApp1</RootNamespace>
+		<AssemblyName>Company.MauiApp1</AssemblyName>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<WasmBuildNative>true</WasmBuildNative>
+		<InvariantGlobalization>false</InvariantGlobalization>
+		<PublishTrimmed>false</PublishTrimmed>
+		<CompressionIncludePatterns>$(CompressionIncludePatterns);**/*.ttf</CompressionIncludePatterns>
+	</PropertyGroup>
+<!--#if (markup) -->
+
+	<ItemGroup>
+		<Using Include="MauiNt.Markup" />
+		<Using Include="MauiNt.Markup.GridSize" Static="true" />
+	</ItemGroup>
+<!--#endif -->
+
+	<ItemGroup>
+		<!-- The app's pages and code, as the desktop project has them. -->
+		<Compile Include="../Company.MauiApp1/**/*.cs" Exclude="../Company.MauiApp1/obj/**;../Company.MauiApp1/bin/**" LinkBase="App" />
+		<MauiXaml Include="../Company.MauiApp1/**/*.xaml" Exclude="../Company.MauiApp1/obj/**;../Company.MauiApp1/bin/**" LinkBase="App" />
+	</ItemGroup>
+
+	<ItemGroup>
+<!--#if (sdk) -->
+		<PackageReference Include="IceTeaGroup.MAUI-NT" Version="NT_SDK_VERSION" />
+<!--#else -->
+		<PackageReference Include="IceTeaGroup.MAUI-NT" Version="NT_PACKAGE_VERSION" />
+<!--#endif -->
+		<PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="15.0.0.100" />
+	</ItemGroup>
+
+</Project>

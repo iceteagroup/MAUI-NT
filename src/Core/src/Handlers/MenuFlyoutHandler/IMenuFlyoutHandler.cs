@@ -1,8 +1,4 @@
-﻿#if WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.MenuFlyout;
-#else
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

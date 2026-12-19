@@ -1,13 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Maps.Platform.MauiMKMapView;
-#elif MONOANDROID
-using Android.Gms.Maps;
-using PlatformView = Android.Gms.Maps.MapView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Maps.Handlers
 {
@@ -21,12 +12,6 @@ namespace Microsoft.Maui.Maps.Handlers
 
 		/// <inheritdoc/>
 		new PlatformView PlatformView { get; }
-#if MONOANDROID
-		/// <summary>
-		/// Gets the Google Maps instance for Android.
-		/// </summary>
-		GoogleMap? Map { get; }
-#endif
 		/// <summary>
 		/// Updates the specified map element on the platform.
 		/// </summary>

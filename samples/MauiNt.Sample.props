@@ -1,0 +1,13 @@
+<Project>
+  <!-- What a MAUI NT application references, in this tree (the MAUI-NT package will give the same). -->
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <Import Project="$(MauiSrcDirectory)Maui.InTree.props" />
+  <ItemGroup>
+    <ProjectReference Include="$(MauiSrcDirectory)NT\MauiNt\MauiNt.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Controls\src\Core\Controls.Core.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Controls\src\Xaml\Controls.Xaml.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Core\src\Core.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Essentials\src\Essentials.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)Graphics\src\Graphics\Graphics.csproj" />
+  </ItemGroup>
+</Project>

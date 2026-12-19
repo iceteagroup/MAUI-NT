@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = WebKit.WKWebView;
-#elif MONOANDROID
-using PlatformView = Android.Webkit.WebView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.WebView2;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

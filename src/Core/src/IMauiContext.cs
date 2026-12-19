@@ -1,7 +1,4 @@
 using System;
-#if ANDROID
-using Android.Content;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -11,8 +8,5 @@ namespace Microsoft.Maui
 
 		IMauiHandlersFactory Handlers { get; }
 
-#if ANDROID
-		Context? Context { get; }
-#endif
 	}
 }

@@ -4,22 +4,9 @@ using System.Threading.Tasks;
 using Microsoft.Maui.Media;
 using System.Collections.Generic;
 using System.IO;
-#if !PLATFORM || (!IOS && !ANDROID)
 using IPlatformViewHandler = Microsoft.Maui.IViewHandler;
-#endif
-#if IOS || MACCATALYST
-using PlatformView = UIKit.UIView;
-using ParentView = UIKit.UIView;
-#elif ANDROID
-using PlatformView = Android.Views.View;
-using ParentView = Android.Views.IViewParent;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-using ParentView = Microsoft.UI.Xaml.DependencyObject;
-#else
 using PlatformView = System.Object;
 using ParentView = System.Object;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -88,15 +75,6 @@ namespace Microsoft.Maui
 		/// </remarks>
 		public static Task<IScreenshotResult?> CaptureAsync(this IView view)
 		{
-#if PLATFORM
-			if (view?.ToPlatform() is not PlatformView platformView)
-				return Task.FromResult<IScreenshotResult?>(null);
-
-			if (!Screenshot.Default.IsCaptureSupported)
-				return Task.FromResult<IScreenshotResult?>(null);
-
-			return CaptureAsync(platformView);
-#else
 			// Prefer the container view (clip/shadow/border) like the #if PLATFORM path's
 			// view.ToPlatform() does; fall back to the raw platform view. The shared dispatch
 			// helper resolves the registered IViewScreenshot and stays graceful (returns null
@@ -104,34 +82,16 @@ namespace Microsoft.Maui
 			var handler = view?.Handler;
 			var captureView = (handler as IViewHandler)?.ContainerView ?? handler?.PlatformView;
 			return ScreenshotDispatch.CaptureAsync(handler, captureView);
-#endif
 		}
 
 
-#if PLATFORM
-		async static Task<IScreenshotResult?> CaptureAsync(PlatformView window) =>
-			await Screenshot.Default.CaptureAsync(window);
-#endif
 
 		internal static bool NeedsContainer(this IView? view)
 		{
 			if (view?.Clip != null || view?.Shadow != null)
 				return true;
 
-#if ANDROID
-			if (view?.InputTransparent == true)
-				return true;
-#endif
 
-#if ANDROID || IOS
-#pragma warning disable CS0618 // Type or member is obsolete
-			if (view is IBorder border && border.Border != null)
-				return true;
-#pragma warning restore CS0618 // Type or member is obsolete
-#elif WINDOWS
-			if (view is IBorderView border)
-				return border?.Shape != null || border?.Stroke != null;
-#endif
 			return false;
 		}
 

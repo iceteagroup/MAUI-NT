@@ -1,11 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-#if WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.MenuFlyout;
-#else
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {

@@ -64,7 +64,7 @@
           value of its ActivationProperty (resolved+normalized during normalization
           into _MauiResolvedActivationValueNormalized, default property
           MauiActiveBackend) matches the normalized ActivationValue. This is the path
-          a backend like GTK takes on a plain net11.0 inner build where no
+          a backend like GTK takes on a plain net10.0 inner build where no
           TargetPlatformIdentifier is recognized. The empty TargetPlatformIdentifier
           guard prevents a neutral backend selector from adding its files to a
           recognized Android/iOS/etc. inner build. The normalization target already

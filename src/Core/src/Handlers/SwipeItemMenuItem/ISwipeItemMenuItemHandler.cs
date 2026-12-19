@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIButton;
-#elif MONOANDROID
-using PlatformView = Android.Views.View;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.SwipeItem;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {
@@ -14,6 +6,10 @@ namespace Microsoft.Maui.Handlers
 	{
 		new ISwipeItemMenuItem VirtualView { get; }
 		new PlatformView PlatformView { get; }
+#if NETSTANDARD2_0
+		ImageSourcePartLoader? SourceLoader { get; }
+#else
 		ImageSourcePartLoader? SourceLoader => null;
+#endif
 	}
 }

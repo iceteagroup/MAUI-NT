@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The NT platform backend for web pages (docs/WASM.md): the application on .NET's browser-wasm
+    runtime, each platform window a <canvas> of the page, input from DOM events, the dispatcher loop suspended through
+    JavaScript Promise Integration or driven by the page. A plain library ([JSImport] needs no browser target
+    framework); the application project (Microsoft.NET.Sdk.WebAssembly) imports build/MauiNt.Platform.Browser.targets,
+    which adds wwwroot/maui-nt.js to its static files. MAUI NT's port is toolkit-neutral: the soft keyboard goes through
+    MauiNt.Platform.Web.IPageToolkit (MAUI NT's host implements it), touch is the mouse plus pans and flings as wheel steps.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Platform.Browser</AssemblyName>
+    <RootNamespace>MauiNt.Platform.Browser</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CLSCompliant>false</CLSCompliant>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <!-- [JSImport]/[JSExport] are annotated for the browser only; this assembly is only loaded there. -->
+    <NoWarn>$(NoWarn);CA1416;CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <None Include="wwwroot/*;build/*;native/*;template/*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Platform\MauiNt.Platform.csproj" />
+  </ItemGroup>
+</Project>

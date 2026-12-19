@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Microsoft.Maui")]
+// MAUI NT (docs/PATCHES.md): the host sets the NT implementations of Essentials (src/NT/MauiNt/Essentials).
+[assembly: InternalsVisibleTo("MauiNt")]
 [assembly: InternalsVisibleTo("Microsoft.Maui.Essentials.DeviceTests")]
 [assembly: InternalsVisibleTo("Microsoft.Maui.Essentials.UnitTests")]
 [assembly: InternalsVisibleTo("EssentialsTests")]

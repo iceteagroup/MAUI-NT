@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    MAUI NT's own projects (docs/PLAN.md): the NT platform layer (Platform/), the drawn handlers
+    (MauiNt.Drawn), the SDM renderer (MauiNt.Sdm) and the host that runs MAUI on the platform layer (MauiNt).
+  -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- .NET 10 (the root Directory.Build.props), like WPF-NT and WinForms-NT. -->
+    <TargetFrameworks>$(_MauiDotNetTfms)</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- NT code keeps its own analyzer settings (.editorconfig per project); upstream MAUI's are for the upstream tree. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <!-- The doc comments ship as each assembly's XML documentation: the designer's toolbox shows a control's summary. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS1574;CS1584;CS1658;CS0419;CS1734;CA1416;NU1603;NU1605</NoWarn>
+    <!-- The NT packages float to their newest version (project convention: never pin them). -->
+    <SystemDrawingNtVersion>*-*</SystemDrawingNtVersion>
+    <HarfBuzzSharpVersion>15.0.0.100</HarfBuzzSharpVersion>
+    <Clipper2Version>1.5.4</Clipper2Version>
+  </PropertyGroup>
+</Project>

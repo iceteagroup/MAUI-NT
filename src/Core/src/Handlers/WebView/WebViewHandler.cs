@@ -1,18 +1,5 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = WebKit.WKWebView;
-#elif MONOANDROID
-using PlatformView = Android.Webkit.WebView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.WebView2;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
-#if __ANDROID__
-using Android.Webkit;
-#elif __IOS__
-using WebKit;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -22,18 +9,7 @@ namespace Microsoft.Maui.Handlers
 		{
 			[nameof(IWebView.Source)] = MapSource,
 			[nameof(IWebView.UserAgent)] = MapUserAgent,
-#if WINDOWS
-	[nameof(IView.FlowDirection)] = MapFlowDirection,
-	[nameof(IView.Background)] = MapBackground,
-#endif
-#if __ANDROID__
-			[nameof(WebView.Settings)] =  MapWebViewSettings
-#elif __IOS__ || MACCATALYST
-			[nameof(IWebView.FlowDirection)] = MapFlowDirection,
-			[nameof(WKUIDelegate)] = MapWKUIDelegate,
-			[nameof(IWebView.Background)] = MapBackground,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IWebView, IWebViewHandler> CommandMapper = new(ViewCommandMapper)
 		{

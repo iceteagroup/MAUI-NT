@@ -1,14 +1,6 @@
 ﻿#nullable enable
 using System;
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIScrollView;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiScrollView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.ScrollViewer;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -20,20 +12,11 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IScrollView.HorizontalScrollBarVisibility)] = MapHorizontalScrollBarVisibility,
 			[nameof(IScrollView.VerticalScrollBarVisibility)] = MapVerticalScrollBarVisibility,
 			[nameof(IScrollView.Orientation)] = MapOrientation,
-#if ANDROID
-			[nameof(IView.FlowDirection)] = MapFlowDirection,
-#endif
-#if __IOS__
-			[nameof(IScrollView.IsEnabled)] = MapIsEnabled,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IScrollView, IScrollViewHandler> CommandMapper = new(ViewCommandMapper)
 		{
 			[nameof(IScrollView.RequestScrollTo)] = MapRequestScrollTo,
-#if WINDOWS || ANDROID
-			[nameof(IView.InvalidateMeasure)] = MapInvalidateMeasure,
-#endif
 		};
 
 		public ScrollViewHandler() : base(Mapper, CommandMapper)

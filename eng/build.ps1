@@ -62,7 +62,7 @@ if ($help) {
 }
 
 if ($vs) {
-  $solution = Split-Path $PSScriptRoot -Parent | Join-Path -ChildPath "xcsync.sln"
+  $solution = Split-Path $PSScriptRoot -Parent | Join-Path -ChildPath "MAUI-NT.slnx"
 
   . $PSScriptRoot\common\tools.ps1
 

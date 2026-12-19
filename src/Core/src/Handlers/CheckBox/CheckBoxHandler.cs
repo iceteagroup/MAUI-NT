@@ -1,13 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiCheckBox;
-#elif __ANDROID__
-using PlatformView = AndroidX.AppCompat.Widget.AppCompatCheckBox;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.CheckBox;
-#elif !PLATFORM
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -19,12 +11,9 @@ namespace Microsoft.Maui.Handlers
 	{
 		public static IPropertyMapper<ICheckBox, ICheckBoxHandler> Mapper = new PropertyMapper<ICheckBox, ICheckBoxHandler>(ViewHandler.ViewMapper)
 		{
-#if MONOANDROID
-			[nameof(ICheckBox.Background)] = MapBackground,
-#endif
 			[nameof(ICheckBox.IsChecked)] = MapIsChecked,
 			[nameof(ICheckBox.Foreground)] = MapForeground,
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<ICheckBox, CheckBoxHandler> CommandMapper = new(ViewCommandMapper)
 		{
@@ -49,14 +38,6 @@ namespace Microsoft.Maui.Handlers
 
 		PlatformView ICheckBoxHandler.PlatformView => PlatformView;
 
-#if MONOANDROID
-		/// <summary>
-		/// Maps the abstract <see cref="IView.Background"/> property to the platform-specific implementations.
-		/// </summary>
-		/// <param name="handler">The associated handler.</param>
-		/// <param name="check">The associated <see cref="ICheckBox"/> instance.</param>
-		public static partial void MapBackground(ICheckBoxHandler handler, ICheckBox check);
-#endif
 
 		/// <summary>
 		/// Maps the abstract <see cref="ICheckBox.IsChecked"/> property to the platform-specific implementations.

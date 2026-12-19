@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Maps.Platform.MauiMKMapView;
-#elif MONOANDROID
-using PlatformView = Android.Gms.Maps.MapView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 using System;
 using System.Collections.Generic;
 using System.Threading;

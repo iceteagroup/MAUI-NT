@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
-#if ANDROID
-using Android.Content;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -13,17 +10,6 @@ namespace Microsoft.Maui
 		readonly Lazy<IMauiHandlersFactory> _handlers;
 		IServiceScope? _windowScope;
 
-#if ANDROID
-		readonly Lazy<Context?> _context;
-
-		public Context? Context => _context.Value;
-
-		public MauiContext(IServiceProvider services, Context context)
-			: this(services)
-		{
-			AddWeakSpecific(context);
-		}
-#endif
 
 		public MauiContext(IServiceProvider services)
 		{
@@ -33,9 +19,6 @@ namespace Microsoft.Maui
 				: new WrappedServiceProvider(services);
 
 			_handlers = new Lazy<IMauiHandlersFactory>(() => _services.GetRequiredService<IMauiHandlersFactory>());
-#if ANDROID
-			_context = new Lazy<Context?>(() => _services.GetService<Context>());
-#endif
 		}
 
 		public IServiceProvider Services => _services;
@@ -69,7 +52,7 @@ namespace Microsoft.Maui
 			{
 				_windowScope?.Dispose();
 			}
-			finally
+			finally 
 			{
 				_windowScope = null;
 			}
@@ -77,8 +60,7 @@ namespace Microsoft.Maui
 
 		class WrappedServiceProvider : IServiceProvider
 		{
-			// A reference-typed value shares ConcurrentDictionary<__Canon, __Canon> code under Native AOT.
-			readonly ConcurrentDictionary<Type, ScopedService> _scopeStatic = new();
+			readonly ConcurrentDictionary<Type, (object, Func<object, object?>)> _scopeStatic = new();
 
 			public WrappedServiceProvider(IServiceProvider serviceProvider)
 			{
@@ -91,7 +73,8 @@ namespace Microsoft.Maui
 			{
 				if (_scopeStatic.TryGetValue(serviceType, out var scope))
 				{
-					return scope.Getter.Invoke(scope.State);
+					var (state, getter) = scope;
+					return getter.Invoke(state);
 				}
 
 				return Inner.GetService(serviceType);
@@ -99,20 +82,7 @@ namespace Microsoft.Maui
 
 			public void AddSpecific(Type type, Func<object, object?> getter, object state)
 			{
-				_scopeStatic[type] = new ScopedService(state, getter);
-			}
-
-			sealed class ScopedService
-			{
-				public ScopedService(object state, Func<object, object?> getter)
-				{
-					State = state;
-					Getter = getter;
-				}
-
-				public object State { get; }
-
-				public Func<object, object?> Getter { get; }
+				_scopeStatic[type] = (state, getter);
 			}
 		}
 

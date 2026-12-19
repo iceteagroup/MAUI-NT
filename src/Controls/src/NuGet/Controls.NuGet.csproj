@@ -1,16 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<MemorySafetyRulesVersion>2</MemorySafetyRulesVersion>
-		<TargetFrameworks>$(_MauiDotNetTfm);$(MauiPlatforms)</TargetFrameworks>
-		<TargetFrameworks Condition="'$(IncludePreviousTfms)' == 'true'">$(TargetFrameworks);$(_MauiPreviousDotNetTfm);$(MauiPreviousPlatforms)</TargetFrameworks>
+		<TargetFrameworks>netstandard2.0;$(_MauiDotNetTfms)</TargetFrameworks>
 		<!-- Suppresses the warnings about the package not having assemblies in lib/*/.dll.-->
 		<NoPackageAnalysis>true</NoPackageAnalysis>
 		<!-- Do not include any assemblies from this project as it is a "meta" project -->
 		<IncludeBuildOutput>false</IncludeBuildOutput>
 	</PropertyGroup>
 
-	<PropertyGroup>
+	<PropertyGroup Condition="!$(TargetFramework.StartsWith('netstandard'))">
 		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
 		<EnableAotAnalyzer>true</EnableAotAnalyzer>
 		<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
@@ -28,7 +26,6 @@
 		<ProjectReference Include="..\..\..\Controls\src\Core\Controls.Core.csproj" />
 		<ProjectReference Include="..\..\..\Controls\src\Xaml\Controls.Xaml.csproj" />
 		<ProjectReference Include="..\..\..\Controls\src\Build.Tasks\Controls.Build.Tasks.csproj" />
-		<ProjectReference Include="..\..\..\SingleProject\Resizetizer\src\Resizetizer.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -37,6 +34,5 @@
 		<None Include="skills\**\*.md" Pack="true" PackagePath="skills\%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
-	<Import Project="$(MauiSrcDirectory)Workload\Shared\LibraryPacks.targets" />
 
 </Project>

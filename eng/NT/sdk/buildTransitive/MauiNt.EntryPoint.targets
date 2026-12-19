@@ -1,0 +1,72 @@
+<Project>
+  <!--
+    The entry point of a MAUI NT app, generated as native MAUI's Platforms/ folders provide it: the app is plain MAUI, a
+    MauiProgram class with CreateMauiApp() (MauiNtProgram names another, as Namespace.Type), configured with
+    UseMauiApp<App>(). By target:
+      desktop: Main(args)
+      browser (WebAssembly): Main loads the fonts of wwwroot/fonts (MauiNtBrowserFont items), then runs in the page
+      Android: the launcher activity (MauiNtAndroidTheme, ApplicationTitle)
+      iOS: the application delegate and UIKit's Main
+    MauiNtGenerateEntryPoint=false turns it off (the app then writes its own, calling MauiNt.MauiNtHost.Run).
+  -->
+  <PropertyGroup>
+    <!-- .NET for Android turns an app's OutputType Exe into Library and sets AndroidApplication. -->
+    <MauiNtGenerateEntryPoint Condition="'$(MauiNtGenerateEntryPoint)' == '' and ('$(OutputType)' != 'Library' or '$(AndroidApplication)' == 'true')">true</MauiNtGenerateEntryPoint>
+    <MauiNtProgram Condition="'$(MauiNtProgram)' == '' and '$(RootNamespace)' != ''">$(RootNamespace).MauiProgram</MauiNtProgram>
+    <MauiNtProgram Condition="'$(MauiNtProgram)' == ''">MauiProgram</MauiNtProgram>
+    <MauiNtAndroidTheme Condition="'$(MauiNtAndroidTheme)' == ''">@android:style/Theme.Material.Light.NoActionBar</MauiNtAndroidTheme>
+    <_MauiNtEntryTarget>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_MauiNtEntryTarget>
+    <_MauiNtEntryTarget Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(RuntimeIdentifier)' == 'browser-wasm'">browser</_MauiNtEntryTarget>
+    <_MauiNtEntryTarget Condition="'$(_MauiNtEntryTarget)' == ''">desktop</_MauiNtEntryTarget>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_MauiNtEntryTarget)' == 'browser'">
+    <MauiNtBrowserFont Include="wwwroot/fonts/**/*.ttf;wwwroot/fonts/**/*.otf" />
+  </ItemGroup>
+
+  <Target Name="MauiNtGenerateEntryPoint" BeforeTargets="CoreCompile" DependsOnTargets="PrepareForBuild"
+          Condition="'$(MauiNtGenerateEntryPoint)' == 'true' and '$(Language)' == 'C#'">
+    <PropertyGroup>
+      <_MauiNtEntryFile>$(IntermediateOutputPath)MauiNt.EntryPoint.g.cs</_MauiNtEntryFile>
+      <_MauiNtCreate>global::$(MauiNtProgram).CreateMauiApp</_MauiNtCreate>
+      <_MauiNtTitle>$(ApplicationTitle)</_MauiNtTitle>
+      <_MauiNtTitle Condition="'$(_MauiNtTitle)' == ''">$(AssemblyName)</_MauiNtTitle>
+      <_MauiNtFonts>@(MauiNtBrowserFont->'"fonts/%(RecursiveDir)%(Filename)%(Extension)"', ', ')</_MauiNtFonts>
+      <_MauiNtFonts>$(_MauiNtFonts.Replace('\', '/'))</_MauiNtFonts>
+    </PropertyGroup>
+    <ItemGroup>
+      <_MauiNtEntryLine Include="// &lt;auto-generated/&gt; The MAUI NT entry point (eng/NT/sdk/buildTransitive/MauiNt.EntryPoint.targets)." />
+      <_MauiNtEntryLine Include="namespace MauiNt.Generated%3B" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_MauiNtEntryTarget)' == 'desktop'">
+      <_MauiNtEntryLine Include="static class MauiNtEntryPoint { [global::System.STAThread] static void Main(string[] args) =&gt; global::MauiNt.MauiNtHost.Run($(_MauiNtCreate), args)%3B }" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_MauiNtEntryTarget)' == 'browser'">
+      <_MauiNtEntryLine Include="static class MauiNtEntryPoint {" />
+      <_MauiNtEntryLine Include="  static async global::System.Threading.Tasks.Task Main(string[] args) {" />
+      <_MauiNtEntryLine Include="    await global::MauiNt.Platform.Browser.BrowserApplication.LoadFontsAsync(new string[] { $(_MauiNtFonts) })%3B" />
+      <_MauiNtEntryLine Include="    if (global::MauiNt.Platform.Browser.BrowserApplication.BlockingCallsSupported)" />
+      <_MauiNtEntryLine Include="      global::MauiNt.Platform.Browser.BrowserApplication.Run(() =&gt; global::MauiNt.MauiNtHost.Run($(_MauiNtCreate), args))%3B" />
+      <_MauiNtEntryLine Include="    else" />
+      <_MauiNtEntryLine Include="      global::MauiNt.Platform.Browser.BrowserApplication.RunAsync(() =&gt; { global::MauiNt.MauiNtHost.Start($(_MauiNtCreate), args)%3B return global::System.Threading.Tasks.Task.CompletedTask%3B })%3B" />
+      <_MauiNtEntryLine Include="  }" />
+      <_MauiNtEntryLine Include="}" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_MauiNtEntryTarget)' == 'android'">
+      <_MauiNtEntryLine Include="[global::Android.App.Activity(Label = &quot;$(_MauiNtTitle)&quot;, MainLauncher = true, Theme = &quot;$(MauiNtAndroidTheme)&quot;," />
+      <_MauiNtEntryLine Include="  ConfigurationChanges = global::Android.Content.PM.ConfigChanges.Orientation | global::Android.Content.PM.ConfigChanges.ScreenSize | global::Android.Content.PM.ConfigChanges.ScreenLayout | global::Android.Content.PM.ConfigChanges.SmallestScreenSize | global::Android.Content.PM.ConfigChanges.UiMode | global::Android.Content.PM.ConfigChanges.Keyboard | global::Android.Content.PM.ConfigChanges.KeyboardHidden | global::Android.Content.PM.ConfigChanges.Density," />
+      <_MauiNtEntryLine Include="  WindowSoftInputMode = global::Android.Views.SoftInput.AdjustResize)]" />
+      <_MauiNtEntryLine Include="public sealed class MainActivity : global::MauiNt.Platform.Android.HostActivity { protected override void RunApplication() =&gt; global::MauiNt.MauiNtHost.Run($(_MauiNtCreate), new string[0])%3B }" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_MauiNtEntryTarget)' == 'ios'">
+      <_MauiNtEntryLine Include="[global::Foundation.Register(&quot;AppDelegate&quot;)]" />
+      <_MauiNtEntryLine Include="public sealed class AppDelegate : global::MauiNt.Platform.iOS.HostAppDelegate { protected override void RunApplication() =&gt; global::MauiNt.MauiNtHost.Run($(_MauiNtCreate), Arguments)%3B }" />
+      <_MauiNtEntryLine Include="static class MauiNtEntryPoint { static void Main(string[] args) =&gt; global::UIKit.UIApplication.Main(args, null, typeof(AppDelegate))%3B }" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_MauiNtEntryFile)" Lines="@(_MauiNtEntryLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_MauiNtEntryFile)" />
+      <FileWrites Include="$(_MauiNtEntryFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

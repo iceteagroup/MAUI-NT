@@ -1,0 +1,185 @@
+// Copyright (c) Ice Tea Group LLC.
+// Licensed under the MIT license.
+
+using System;
+using System.Collections.Generic;
+using MauiNt.Platform.Windowing;
+
+using MauiNt.Platform.Web;
+
+namespace MauiNt.Platform.Remote;
+
+/// <summary>
+/// Touch screens in the page (pointer events of type "touch"), for any toolkit: the first finger is the mouse, except
+/// that a finger that moves past the touch slop soon after it went down pans what is under it (wheel steps, so every
+/// scrollable view follows), and the page's fling after the lift continues the pan. A finger held still is the mouse
+/// (press, drag a slider, select text). The soft keyboard is armed for a finger on something that takes text
+/// (<see cref="RemoteTextInput.SetTouchTarget"/>).
+/// </summary>
+internal sealed class RemoteTouchInput
+{
+    private const double Slop = 8; // CSS pixels
+    private const int HoldMs = 150;
+    private const double WheelNotch = 48; // logical units per wheel step (the hosts' wheel)
+
+    private readonly RemotePlatform _platform;
+    private int _finger = -1;
+    private double _downX, _downY, _lastX, _lastY;
+    private int _downTime;
+    private Mode _mode;
+    private readonly HashSet<int> _flinging = [];
+
+    private enum Mode { Undecided, Mouse, Pan }
+
+    internal RemoteTouchInput(RemotePlatform platform) => _platform = platform;
+
+    /// <summary>Gets the touch ups (lifts and cancels of every finger) applied so far (the page compares the keyboard calls with its own count).</summary>
+    internal static int TouchUps { get; private set; }
+
+    /// <summary>Gets whether a fling is running.</summary>
+    internal bool IsFlinging => _flinging.Count > 0;
+
+    /// <summary>A finger event of the page: kind 1 down, 0 move, 2 up, 3 cancel; device pixels of the page; the event's time (ms).</summary>
+    internal void OnTouch(int kind, int id, double x, double y, bool primary, int time)
+    {
+        if (kind is 2 or 3)
+        {
+            TouchUps++;
+        }
+
+        if (kind == 1)
+        {
+            _flinging.Clear();
+            if (_finger >= 0)
+            {
+                return; // a second finger: the first one stays the pointer
+            }
+
+            _finger = id;
+            _downX = _lastX = x;
+            _downY = _lastY = y;
+            _downTime = time;
+            _mode = Mode.Undecided;
+            PageKeyboard? keyboard = null;
+            if (_platform.WindowAt(x, y) is { } window && Remote.Toolkit is { } toolkit)
+            {
+                double scale = window.Scale > 0 ? window.Scale : 1;
+                try
+                {
+                    keyboard = toolkit.EditableAt(window.Client, new System.Drawing.PointF((float)((x - window.ScreenPosition.X) / scale), (float)((y - window.ScreenPosition.Y) / scale)));
+                }
+                catch (Exception e) when (Remote.ReportUnhandled(e))
+                {
+                }
+            }
+
+            RemoteTextInput.SetTouchTarget(id, keyboard);
+            return;
+        }
+
+        if (id != _finger)
+        {
+            return;
+        }
+
+        double slop = Slop * (_platform.Scale > 0 ? _platform.Scale : 1);
+        switch (kind)
+        {
+            case 0:
+                if (_mode == Mode.Undecided)
+                {
+                    if (Math.Abs(x - _downX) <= slop && Math.Abs(y - _downY) <= slop)
+                    {
+                        if (unchecked(time - _downTime) >= HoldMs)
+                        {
+                            Press();
+                        }
+
+                        return;
+                    }
+
+                    if (unchecked(time - _downTime) < HoldMs)
+                    {
+                        _mode = Mode.Pan;
+                    }
+                    else
+                    {
+                        Press();
+                    }
+                }
+
+                if (_mode == Mode.Pan)
+                {
+                    Pan(x - _lastX, y - _lastY, x, y);
+                }
+                else
+                {
+                    _platform.OnTouchPointer(0, x, y, 0, time, 0);
+                }
+
+                _lastX = x;
+                _lastY = y;
+                break;
+            default:
+                if (_mode == Mode.Undecided && kind == 2)
+                {
+                    Press();
+                }
+
+                if (_mode == Mode.Mouse)
+                {
+                    _platform.OnTouchPointer(kind == 2 ? 2 : 3, x, y, 0, time, 0);
+                }
+                else if (_mode == Mode.Pan)
+                {
+                    _flinging.Add(id);
+                }
+
+                _platform.TouchLeave();
+                _finger = -1;
+                break;
+        }
+
+        void Press()
+        {
+            _mode = Mode.Mouse;
+            _platform.OnTouchPointer(0, _downX, _downY, 0, _downTime, 0);
+            _platform.OnTouchPointer(1, _downX, _downY, 0, _downTime, 0);
+            _lastX = _downX;
+            _lastY = _downY;
+        }
+    }
+
+    /// <summary>A step of the page's fling, (dx, dy) device pixels of the page in the finger's direction.</summary>
+    internal void OnFlingStep(int pointer, double dx, double dy)
+    {
+        if (_flinging.Contains(pointer))
+        {
+            Pan(dx, dy, _lastX, _lastY);
+        }
+    }
+
+    // The finger's move as wheel steps on the window under it (the content follows the finger).
+    private void Pan(double dx, double dy, double x, double y)
+    {
+        if (_platform.WindowAt(x, y) is not { IsEnabled: true } window)
+        {
+            if (RemotePlatform.TraceEnabled)
+            {
+                RemotePlatform.Trace($"touch pan {dx:0.#},{dy:0.#} at {x:0},{y:0}: no window");
+            }
+
+            return;
+        }
+
+        if (RemotePlatform.TraceEnabled)
+        {
+            RemotePlatform.Trace($"touch pan {dx:0.#},{dy:0.#} at {x:0},{y:0} window {window.Id}");
+        }
+
+        double scale = window.Scale > 0 ? window.Scale : 1;
+        PixelPoint p = window.ScreenPosition;
+        window.Client.OnPointer(new PointerEvent(PointerEventKind.Wheel, x - p.X, y - p.Y, PointerButton.None, 0,
+            -dx / scale / WheelNotch, dy / scale / WheelNotch, KeyModifiers.None, Environment.TickCount));
+    }
+}

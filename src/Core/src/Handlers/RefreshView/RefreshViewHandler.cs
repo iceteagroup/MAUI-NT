@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiRefreshView;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiSwipeRefreshLayout;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.RefreshContainer;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {
@@ -20,7 +12,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IRefreshView.IsRefreshEnabled)] = MapIsRefreshEnabled,
 			[nameof(IView.Background)] = MapBackground,
 			[nameof(IView.IsEnabled)] = MapIsEnabled,
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IRefreshView, IRefreshViewHandler> CommandMapper = new(ViewCommandMapper)
 		{

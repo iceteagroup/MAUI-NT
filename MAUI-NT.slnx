@@ -1,0 +1,77 @@
+<Solution>
+  <Folder Name="/Controls/src/">
+    <Project Path="src/Controls/Maps/src/Controls.Maps.csproj" />
+    <Project Path="src/Controls/src/BindingSourceGen/Controls.BindingSourceGen.csproj" />
+    <Project Path="src/Controls/src/Build.Tasks/Controls.Build.Tasks.csproj" />
+    <Project Path="src/Controls/src/Core/Controls.Core.csproj" />
+    <Project Path="src/Controls/src/NuGet/Controls.NuGet.csproj" />
+    <Project Path="src/Controls/src/SourceGen/Controls.SourceGen.csproj" />
+    <Project Path="src/Controls/src/Xaml/Controls.Xaml.csproj" />
+  </Folder>
+  <Folder Name="/Controls/tests/">
+    <Project Path="src/Controls/tests/BindingSourceGen.UnitTests/Controls.BindingSourceGen.UnitTests.csproj" />
+    <Project Path="src/Controls/tests/Core.UnitTests/Controls.Core.UnitTests.csproj" />
+    <Project Path="src/Controls/tests/CustomAttributes/Controls.CustomAttributes.csproj" />
+    <Project Path="src/Controls/tests/ExternalGestureBackend/Controls.Tests.ExternalGestureBackend.csproj" />
+    <Project Path="src/Controls/tests/Maui25871Library/Maui25871Library.csproj" />
+    <Project Path="src/Controls/tests/SourceGen.UnitTests/SourceGen.UnitTests.csproj" />
+    <Project Path="src/Controls/tests/Xaml.UnitTests.ExternalAssembly/Controls.Xaml.UnitTests.ExternalAssembly.csproj" />
+    <Project Path="src/Controls/tests/Xaml.UnitTests.InternalsHiddenAssembly/Controls.Xaml.UnitTests.InternalsHiddenAssembly.csproj" />
+    <Project Path="src/Controls/tests/Xaml.UnitTests.InternalsVisibleAssembly/Controls.Xaml.UnitTests.InternalsVisibleAssembly.csproj" />
+    <Project Path="src/Controls/tests/Xaml.UnitTests/Controls.Xaml.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Core/src/">
+    <Project Path="src/Core/maps/src/Maps.csproj" />
+    <Project Path="src/Core/src/Core.csproj" />
+    <Project Path="src/Core/src/HybridWebViewSourceGen/Core.HybridWebViewSourceGen.csproj" />
+  </Folder>
+  <Folder Name="/Core/tests/">
+    <Project Path="src/Core/tests/Benchmarks/Core.Benchmarks.csproj" />
+    <Project Path="src/Core/tests/ExternalBackend/Core.ExternalBackend.csproj" />
+    <Project Path="src/Core/tests/UnitTests/Core.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Essentials/src/">
+    <Project Path="src/Essentials/src/Essentials.csproj" />
+  </Folder>
+  <Folder Name="/Essentials/tests/">
+    <Project Path="src/Essentials/test/ExternalBackendTests/Essentials.ExternalBackend.UnitTests.csproj" />
+    <Project Path="src/Essentials/test/UnitTests/Essentials.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Graphics/src/">
+    <Project Path="src/Graphics/src/Graphics/Graphics.csproj" />
+    <Project Path="src/Graphics/src/Text.Markdig/Graphics.Text.Markdig.csproj" />
+  </Folder>
+  <Folder Name="/Graphics/tests/">
+    <Project Path="src/Graphics/tests/Graphics.Benchmarks/Graphics.Benchmarks.csproj" />
+    <Project Path="src/Graphics/tests/Graphics.Tests/Graphics.Tests.csproj" />
+  </Folder>
+  <Folder Name="/TestUtils/src/">
+    <Project Path="src/TestUtils/src/TestUtils/TestUtils.csproj" />
+  </Folder>
+  <Folder Name="/NT/">
+    <Project Path="src/NT/MauiNt/MauiNt.csproj" />
+    <Project Path="src/NT/MauiNt.Automation/MauiNt.Automation.csproj" />
+    <Project Path="src/NT/MauiNt.Drawn/MauiNt.Drawn.csproj" />
+    <Project Path="src/NT/MauiNt.Sdm/MauiNt.Sdm.csproj" />
+    <Project Path="src/NT/MauiNt.Modern/MauiNt.Modern.csproj" />
+    <Project Path="src/NT/MauiNt.Runner/MauiNt.Runner.csproj" />
+    <Project Path="src/NT/MauiNt.Themes/MauiNt.Themes.csproj" />
+  </Folder>
+  <Folder Name="/NT/Platform/">
+    <Project Path="src/NT/Platform/MauiNt.Platform/MauiNt.Platform.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.MacOS/MauiNt.Platform.MacOS.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.Browser/MauiNt.Platform.Browser.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.Remote/MauiNt.Platform.Remote.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.Sdl/MauiNt.Platform.Sdl.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.Wayland/MauiNt.Platform.Wayland.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.Windows/MauiNt.Platform.Windows.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.WebView2/MauiNt.Platform.WebView2.csproj" />
+    <Project Path="src/NT/Platform/MauiNt.Platform.X11/MauiNt.Platform.X11.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/FluentMarkup/FluentMarkup.csproj" />
+    <Project Path="samples/HelloMauiNt/HelloMauiNt.csproj" />
+    <Project Path="samples/MauiNtGallery/MauiNtGallery.csproj" />
+    <Project Path="samples/MauiNtThemeBuilder/MauiNtThemeBuilder.csproj" />
+  </Folder>
+</Solution>

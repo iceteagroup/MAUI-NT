@@ -6,8 +6,10 @@ namespace Microsoft.Maui.Controls
 	/// <summary>
 	/// Represents a MenuFlyoutItem.
 	/// </summary>
-	[ElementHandler(typeof(MenuFlyoutItemHandler))]
-	public partial class MenuFlyoutItem : MenuItem, IMenuFlyoutItem, IDestructiveMenuElement
+	[System.ComponentModel.ToolboxItem(true)]
+	[System.ComponentModel.Category("Page")]
+	[System.ComponentModel.ToolboxItemFilter("Microsoft.Maui.Controls.Page", System.ComponentModel.ToolboxItemFilterType.Require)]
+	public partial class MenuFlyoutItem : MenuItem, IMenuFlyoutItem
 	{
 		/// <summary>
 		/// Initializes a new MenuFlyoutItem instance.
@@ -24,10 +26,6 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public IList<KeyboardAccelerator> KeyboardAccelerators { get; }
 
-#if PLATFORM
-		IReadOnlyList<IKeyboardAccelerator>? IMenuFlyoutItem.KeyboardAccelerators => KeyboardAccelerators.AsReadOnly();
-#else
 		IReadOnlyList<IKeyboardAccelerator>? IMenuFlyoutItem.KeyboardAccelerators => new List<IKeyboardAccelerator>(KeyboardAccelerators);
-#endif
 	}
 }

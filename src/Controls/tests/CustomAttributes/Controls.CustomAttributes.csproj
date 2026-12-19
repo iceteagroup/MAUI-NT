@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <MemorySafetyRulesVersion>2</MemorySafetyRulesVersion>
-    <TargetFrameworks>$(_MauiDotNetTfm)</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;$(_MauiDotNetTfms)</TargetFrameworks>
   </PropertyGroup>
 
   <PropertyGroup>

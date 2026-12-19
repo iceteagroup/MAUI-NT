@@ -1,13 +1,5 @@
 ﻿#nullable enable
-#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiPageControl;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiPageControl;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.MauiPageControl;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 
 namespace Microsoft.Maui.Handlers
@@ -24,9 +16,6 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IIndicatorView.IndicatorColor)] = MapIndicatorColor,
 			[nameof(IIndicatorView.SelectedIndicatorColor)] = MapSelectedIndicatorColor,
 			[nameof(IIndicatorView.IndicatorsShape)] = MapIndicatorShape,
-#if __IOS__ || MACCATALYST
-			[nameof(IView.FlowDirection)] = MapFlowDirection,
-#endif
 			[nameof(ITemplatedIndicatorView.IndicatorsLayoutOverride)] = MapIndicatorsLayoutOverride
 		};
 

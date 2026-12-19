@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.ContentView;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.ContentViewGroup;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.ContentPanel;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

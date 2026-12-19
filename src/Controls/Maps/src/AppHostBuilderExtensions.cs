@@ -5,10 +5,6 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Maui.LifecycleEvents;
 using Microsoft.Maui.Maps.Handlers;
 
-#if ANDROID
-using Android.Gms.Common;
-using Android.Gms.Maps;
-#endif
 
 namespace Microsoft.Maui.Controls.Hosting
 {
@@ -62,27 +58,6 @@ namespace Microsoft.Maui.Controls.Hosting
 				})
 				.ConfigureLifecycleEvents(events =>
 				{
-#if __ANDROID__
-					// Log everything in this one
-					events.AddAndroid(android => android
-						.OnCreate((a, b) =>
-						{
-
-							MapHandler.Bundle = b;
-							if (GoogleApiAvailability.Instance.IsGooglePlayServicesAvailable(a) == ConnectionResult.Success)
-							{
-								try
-								{
-									MapsInitializer.Initialize(a, MapsInitializer.Renderer.Latest, null);
-								}
-								catch (Exception e)
-								{
-									Console.WriteLine("Google Play Services Not Found");
-									Console.WriteLine("Exception: {0}", e);
-								}
-							}
-						}));
-#endif
 				});
 
 			return builder;

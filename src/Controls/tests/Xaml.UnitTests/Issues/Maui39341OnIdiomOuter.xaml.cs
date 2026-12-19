@@ -45,7 +45,7 @@ public partial class Maui39341OnIdiomOuter : ContentPage
 	public Maui39341OnIdiomOuter() => InitializeComponent();
 }
 """)
-				.RunMauiSourceGenerator(typeof(Maui39341OnIdiomOuter), targetFramework: "net11.0-android");
+				.RunMauiSourceGenerator(typeof(Maui39341OnIdiomOuter), targetFramework: "net10.0-android");
 
 			Assert.Empty(result.Diagnostics);
 			var generated = result.GeneratedInitializeComponent();

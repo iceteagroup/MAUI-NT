@@ -11,40 +11,6 @@ namespace Microsoft.Maui.Controls.SourceGen.UnitTests;
 
 public class CSharpExpressionDiagnosticsTests : SourceGenXamlInitializeComponentTestBase
 {
-	[Theory]
-	[InlineData("Type")]
-	[InlineData("TypeDelegator")]
-	public void AnnotatedTypeReceiverStaysOnTheOriginalDataflowPath(string type)
-	{
-		var (result, output) = RunGenerator("""
-			<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-			             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-			             xmlns:local="clr-namespace:TestApp"
-			             x:Class="TestApp.ReflectionPage"
-			             x:DataType="local:ViewModel">
-			    <Label Text="{= ReflectedType.GetProperties().Length}" />
-			</ContentPage>
-			""", $$"""
-			using System;
-			using System.Diagnostics.CodeAnalysis;
-			using System.Reflection;
-			using Microsoft.Maui.Controls;
-
-			namespace TestApp;
-
-			public class ViewModel
-			{
-				[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
-				public {{type}}? ReflectedType { get; set; }
-			}
-
-			public partial class ReflectionPage : ContentPage { }
-			""");
-
-		Assert.Empty(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
-		Assert.Contains("(__source.ReflectedType ?? throw __MauiMissingTypeReceiver(ref __mauiArgumentUnavailable)).GetProperties()", output, StringComparison.Ordinal);
-	}
-
 	[Fact]
 	public void AmbiguousMember_ReportsMAUIX2008()
 	{
@@ -1564,7 +1530,7 @@ namespace Repro.Views
 		AssertEachSetBindingContains(
 			output,
 			expectedCount: 5,
-			"__listeners.Listen(__source, \"IsVip\");",
+			"new(static __source => __source, \"IsVip\")",
 			"__source.IsVip ? global::Repro.Resources.Labels.Gold : global::Repro.Resources.Labels.Standard",
 			"__source.IsVip ? (global::Repro.Resources.Labels.Gold) : (global::Repro.Resources.Labels.Standard)",
 			"global::Repro.Resources.Labels.FormatMessage(__source.IsVip)",
@@ -1625,7 +1591,7 @@ namespace Repro.Views
 		AssertEachSetBindingContains(
 			output,
 			expectedCount: 4,
-			"__listeners.Listen(__source, \"IsVip\");",
+			"new(static __source => __source, \"IsVip\")",
 			"__source.IsVip ? global::Repro.MissingGen.Strings.Gold : global::Repro.MissingGen.Strings.Standard",
 			"__source.IsVip ? (global::Repro.MissingGen.Strings.Gold) : (global::Repro.MissingGen.Strings.Standard)",
 			"global::Repro.MissingGen.Strings.FormatMessage(__source.IsVip)",
@@ -1725,7 +1691,7 @@ namespace Repro.Views
 		Assert.DoesNotContain("res:", output, StringComparison.Ordinal);
 		Assert.Contains("customPopup.SetBinding(global::Repro.CustomPopup.PopupMessageProperty,", output, StringComparison.Ordinal);
 		Assert.Contains("__source => (global::Repro.Resources.Labels.FormatMessage(__source.Nickname), true)", output, StringComparison.Ordinal);
-		Assert.Contains("__listeners.Listen(__source, \"Nickname\");", output, StringComparison.Ordinal);
+		Assert.Contains("new(static __source => __source, \"Nickname\")", output, StringComparison.Ordinal);
 
 		var siblingGenerated =
 """
@@ -2022,8 +1988,8 @@ namespace Repro.Views
 		Assert.DoesNotContain("global::Repro.Name", output, StringComparison.Ordinal);
 		Assert.DoesNotContain("global::Repro.User", output, StringComparison.Ordinal);
 		Assert.Contains("global::Repro.Helpers.Formatter.Format(local:__source.Name)", output, StringComparison.Ordinal);
-		Assert.Contains("global::Repro.Helpers.Formatter.Format(local:__MauiCheckArgumentReceiver(__source.User, ref __mauiArgumentUnavailable).Name)", output, StringComparison.Ordinal);
-		Assert.Contains("global::Repro.Helpers.Formatter.Format(local:__MauiCheckArgumentReceiver(__source.User, ref __mauiArgumentUnavailable).GetName())", output, StringComparison.Ordinal);
+		Assert.Contains("global::Repro.Helpers.Formatter.Format(local:__source.User.Name)", output, StringComparison.Ordinal);
+		Assert.Contains("global::Repro.Helpers.Formatter.Format(local:__source.User.GetName())", output, StringComparison.Ordinal);
 		Assert.Contains("global::Repro.Helpers.Formatter.Format(global::Repro.MissingGen.Strings.Gold)", output, StringComparison.Ordinal);
 		Assert.Contains("global::Repro.Helpers.Formatter.Format(local:__source.Name) +", output, StringComparison.Ordinal);
 		Assert.Contains("global::Repro.Helpers.Formatter.Format(global::Repro.MissingGen.Strings.Gold, __source.IsVip)", output, StringComparison.Ordinal);
@@ -2100,7 +2066,7 @@ namespace Repro.Views
 		Assert.NotNull(output);
 		Assert.DoesNotContain("global::Repro.HH", output, StringComparison.Ordinal);
 		Assert.Contains("$\"{__source.Time:HH.mm}\"", output, StringComparison.Ordinal);
-		Assert.Contains("$\"{__MauiCheckArgumentReceiver(__source.User, ref __mauiArgumentUnavailable).Time:HH.mm}\"", output, StringComparison.Ordinal);
+		Assert.Contains("$\"{__source.User.Time:HH.mm}\"", output, StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -2451,7 +2417,7 @@ namespace Repro.Views
 		Assert.NotNull(output);
 		Assert.DoesNotContain("global::Repro.User.", output, StringComparison.Ordinal);
 		Assert.Contains("global::Repro.Helpers.Formatter.Format(", output, StringComparison.Ordinal);
-		Assert.Contains("__MauiCheckArgumentReceiver(__source.User, ref __mauiArgumentUnavailable).Name", output, StringComparison.Ordinal);
+		Assert.Contains("__source.User.Name", output, StringComparison.Ordinal);
 		Assert.Contains("global::Repro.Resources.Labels.Gold", output, StringComparison.Ordinal);
 	}
 

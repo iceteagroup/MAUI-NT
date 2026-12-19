@@ -21,19 +21,19 @@ namespace Microsoft.Maui.Controls
 	/// The WebView supports navigation events and JavaScript evaluation.
 	/// </remarks>
 	[DebuggerDisplay("{GetDebuggerDisplay(), nq}")]
-	[ElementHandler(typeof(WebViewHandler))]
+	[System.ComponentModel.ToolboxItem(true)]
 	public partial class WebView : View, IWebViewController, IElementConfiguration<WebView>, IWebView
 	{
 		/// <summary>Bindable property for <see cref="Source"/>.</summary>
-		public static readonly BindableProperty SourceProperty = BindableProperty<WebViewSource>.CreateCompatible(nameof(Source), typeof(WebView), default(WebViewSource),
+		public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(WebViewSource), typeof(WebView), default(WebViewSource),
 			propertyChanging: (bindable, oldvalue, newvalue) =>
 			{
-				var source = oldvalue;
+				var source = oldvalue as WebViewSource;
 				if (source != null)
 					source.SourceChanged -= ((WebView)bindable).OnSourceChanged;
 			}, propertyChanged: (bindable, oldvalue, newvalue) =>
 			{
-				var source = newvalue;
+				var source = newvalue as WebViewSource;
 				var webview = (WebView)bindable;
 				if (source != null)
 				{
@@ -42,21 +42,21 @@ namespace Microsoft.Maui.Controls
 				}
 			});
 
-		static readonly BindablePropertyKey CanGoBackPropertyKey = BindableProperty<bool>.CreateReadOnlyCompatible(nameof(CanGoBack), typeof(WebView), false);
+		static readonly BindablePropertyKey CanGoBackPropertyKey = BindableProperty.CreateReadOnly(nameof(CanGoBack), typeof(bool), typeof(WebView), false);
 
 		/// <summary>Bindable property for <see cref="CanGoBack"/>.</summary>
 		public static readonly BindableProperty CanGoBackProperty = CanGoBackPropertyKey.BindableProperty;
 
-		static readonly BindablePropertyKey CanGoForwardPropertyKey = BindableProperty<bool>.CreateReadOnlyCompatible(nameof(CanGoForward), typeof(WebView), false);
+		static readonly BindablePropertyKey CanGoForwardPropertyKey = BindableProperty.CreateReadOnly(nameof(CanGoForward), typeof(bool), typeof(WebView), false);
 
 		/// <summary>Bindable property for <see cref="CanGoForward"/>.</summary>
 		public static readonly BindableProperty CanGoForwardProperty = CanGoForwardPropertyKey.BindableProperty;
 
 		/// <summary>Bindable property for <see cref="UserAgent"/>.</summary>
-		public static readonly BindableProperty UserAgentProperty = BindableProperty<string>.CreateCompatible(nameof(UserAgent), typeof(WebView), null);
+		public static readonly BindableProperty UserAgentProperty = BindableProperty.Create(nameof(UserAgent), typeof(string), typeof(WebView), null);
 
 		/// <summary>Bindable property for <see cref="Cookies"/>.</summary>
-		public static readonly BindableProperty CookiesProperty = BindableProperty<CookieContainer>.CreateCompatible(nameof(Cookies), typeof(WebView), null);
+		public static readonly BindableProperty CookiesProperty = BindableProperty.Create(nameof(Cookies), typeof(CookieContainer), typeof(WebView), null);
 
 		readonly Lazy<PlatformConfigurationRegistry<WebView>> _platformConfigurationRegistry;
 
@@ -75,7 +75,7 @@ namespace Microsoft.Maui.Controls
 		bool IWebViewController.CanGoBack
 		{
 			get { return CanGoBack; }
-			set { SetValueTyped<bool>(CanGoBackPropertyKey, value); }
+			set { SetValue(CanGoBackPropertyKey, value); }
 		}
 
 		/// <summary>
@@ -83,14 +83,14 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public bool CanGoBack
 		{
-			get { return GetValue((BindableProperty<bool>)CanGoBackProperty); }
+			get { return (bool)GetValue(CanGoBackProperty); }
 		}
 
 		[EditorBrowsable(EditorBrowsableState.Never)]
 		bool IWebViewController.CanGoForward
 		{
 			get { return CanGoForward; }
-			set { SetValueTyped<bool>(CanGoForwardPropertyKey, value); }
+			set { SetValue(CanGoForwardPropertyKey, value); }
 		}
 
 		/// <summary>
@@ -98,7 +98,7 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public bool CanGoForward
 		{
-			get { return GetValue((BindableProperty<bool>)CanGoForwardProperty); }
+			get { return (bool)GetValue(CanGoForwardProperty); }
 		}
 
 		/// <summary>
@@ -110,8 +110,8 @@ namespace Microsoft.Maui.Controls
 		/// </remarks>
 		public string UserAgent
 		{
-			get { return GetValue((BindableProperty<string>)UserAgentProperty); }
-			set { SetValue((BindableProperty<string>)UserAgentProperty, value ?? UserAgent); }
+			get { return (string)GetValue(UserAgentProperty); }
+			set { SetValue(UserAgentProperty, value ?? UserAgent); }
 		}
 
 		/// <summary>
@@ -119,8 +119,8 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public CookieContainer Cookies
 		{
-			get { return GetValue((BindableProperty<CookieContainer>)CookiesProperty); }
-			set { SetValue((BindableProperty<CookieContainer>)CookiesProperty, value); }
+			get { return (CookieContainer)GetValue(CookiesProperty); }
+			set { SetValue(CookiesProperty, value); }
 		}
 
 		/// <summary>
@@ -129,8 +129,8 @@ namespace Microsoft.Maui.Controls
 		[System.ComponentModel.TypeConverter(typeof(WebViewSourceTypeConverter))]
 		public WebViewSource Source
 		{
-			get { return GetValue((BindableProperty<WebViewSource>)SourceProperty); }
-			set { SetValue((BindableProperty<WebViewSource>)SourceProperty, value); }
+			get { return (WebViewSource)GetValue(SourceProperty); }
+			set { SetValue(SourceProperty, value); }
 		}
 
 		/// <summary>
@@ -204,16 +204,7 @@ namespace Microsoft.Maui.Controls
 
 		static bool IsEvaluationResultLost(Exception exception)
 		{
-#if IOS || MACCATALYST
-			// The script wrapper above only produces values WebKit can return, so WebKit reports an
-			// unsupported result type only when no result arrived: the page running the script was
-			// destroyed first, e.g. by a navigation to another site in a new web content process.
-			return exception is Foundation.NSErrorException { Error: { } error }
-				&& error.Domain == "WKErrorDomain"
-				&& error.Code == (nint)(long)WebKit.WKErrorCode.JavaScriptResultTypeIsUnsupported;
-#else
 			return false;
-#endif
 		}
 
 		/// <summary>
@@ -394,18 +385,7 @@ namespace Microsoft.Maui.Controls
 
 		void IWebView.ProcessTerminated(WebProcessTerminatedEventArgs args)
 		{
-#if ANDROID
-			var platformArgs = new PlatformWebViewProcessTerminatedEventArgs(args.Sender, args.RenderProcessGoneDetail);
-			var webViewProcessTerminatedEventArgs = new WebViewProcessTerminatedEventArgs(platformArgs);
-#elif IOS || MACCATALYST
-			var platformArgs = new PlatformWebViewProcessTerminatedEventArgs(args.Sender);
-			var webViewProcessTerminatedEventArgs = new WebViewProcessTerminatedEventArgs(platformArgs);
-#elif WINDOWS
-			var platformArgs = new PlatformWebViewProcessTerminatedEventArgs(args.Sender, args.CoreWebView2ProcessFailedEventArgs);
-			var webViewProcessTerminatedEventArgs = new WebViewProcessTerminatedEventArgs(platformArgs);
-#else
 			var webViewProcessTerminatedEventArgs = new WebViewProcessTerminatedEventArgs();
-#endif
 			ProcessTerminated?.Invoke(this, webViewProcessTerminatedEventArgs);
 		}
 

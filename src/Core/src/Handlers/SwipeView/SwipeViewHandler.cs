@@ -1,12 +1,4 @@
-#if IOS || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiSwipeView;
-#elif ANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiSwipeView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.SwipeControl;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -20,13 +12,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(ISwipeView.TopItems)] = MapTopItems,
 			[nameof(ISwipeView.RightItems)] = MapRightItems,
 			[nameof(ISwipeView.BottomItems)] = MapBottomItems,
-#if ANDROID || IOS
-			[nameof(IView.IsEnabled)] = MapIsEnabled,
-#endif
-#if ANDROID
-			[nameof(IView.Background)] = MapBackground,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<ISwipeView, ISwipeViewHandler> CommandMapper = new(ViewCommandMapper)
 		{

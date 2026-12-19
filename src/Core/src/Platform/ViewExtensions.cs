@@ -6,22 +6,9 @@ using Microsoft.Maui.Media;
 using System.IO;
 using System.Collections.Generic;
 
-#if !PLATFORM || (!IOS && !ANDROID)
 using IPlatformViewHandler = Microsoft.Maui.IViewHandler;
-#endif
-#if IOS || MACCATALYST
-using PlatformView = UIKit.UIView;
-using ParentView = UIKit.UIView;
-#elif ANDROID
-using PlatformView = Android.Views.View;
-using ParentView = Android.Views.IViewParent;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
-using ParentView = Microsoft.UI.Xaml.DependencyObject;
-#else
 using PlatformView = System.Object;
 using ParentView = System.Object;
-#endif
 
 namespace Microsoft.Maui.Platform
 {
@@ -49,11 +36,7 @@ namespace Microsoft.Maui.Platform
 			(IPlatformViewHandler)ElementExtensions.ToHandler(view, context);
 
 		internal static T? GetParentOfType<T>(this ParentView? view)
-#if PLATFORM && !ANDROID
-			where T : ParentView
-#else
 			where T : class
-#endif
 		{
 			if (view is T t)
 				return t;
@@ -71,22 +54,7 @@ namespace Microsoft.Maui.Platform
 		}
 
 		// Only Windows and Android have different types for the Parent type
-#if WINDOWS || ANDROID
-		internal static ParentView? FindParent(this PlatformView? view, Func<ParentView?, bool> searchExpression)
-		{
-			if (view?.Parent is ParentView pv)
-			{
-				if (searchExpression(pv))
-					return pv;
-
-				return pv.FindParent(searchExpression);
-			}
-
-			return default;
-		}
-#else
 		internal
-#endif
 		static ParentView? FindParent(this ParentView? view, Func<ParentView?, bool> searchExpression)
 		{
 			while (view != null)
@@ -101,20 +69,6 @@ namespace Microsoft.Maui.Platform
 			return default;
 		}
 
-#if WINDOWS || ANDROID
-		internal static T? GetParentOfType<T>(this PlatformView view)
-#if PLATFORM && !ANDROID
-			where T : ParentView
-#else
-			where T : class
-#endif
-		{
-			if (view is T t)
-				return t;
-
-			return view.GetParent()?.GetParentOfType<T>();
-		}
-#endif
 
 		internal static bool IsThisMyPlatformView(this IElement? element, PlatformView platformView)
 		{
@@ -129,110 +83,23 @@ namespace Microsoft.Maui.Platform
 
 		internal static IDisposable OnUnloaded(this IElement element, Action action)
 		{
-#if PLATFORM
-			if (element.Handler is IPlatformViewHandler platformViewHandler &&
-				platformViewHandler.PlatformView is not null)
-			{
-#if IOS
-				if (platformViewHandler.ContainerView is IUIViewLifeCycleEvents)
-					return platformViewHandler.ContainerView.OnUnloaded(action);
-#endif
-				return platformViewHandler.PlatformView.OnUnloaded(action);
-			}
-
-			throw new InvalidOperationException("Handler is not set on element");
-#else
 			throw new NotImplementedException();
-#endif
 		}
 
 		internal static IDisposable OnLoaded(this IElement element, Action action)
 		{
-#if PLATFORM
-			if (element.Handler is IPlatformViewHandler platformViewHandler &&
-				platformViewHandler.PlatformView is not null)
-			{
-#if IOS
-				if (platformViewHandler.ContainerView is IUIViewLifeCycleEvents)
-					return platformViewHandler.ContainerView.OnLoaded(action);
-#endif
-				return platformViewHandler.PlatformView.OnLoaded(action);
-			}
-
-			throw new InvalidOperationException("Handler is not set on element");
-#else
 			throw new NotImplementedException();
-#endif
 		}
 
-#if PLATFORM
-		internal static Task OnUnloadedAsync(this PlatformView platformView, TimeSpan? timeOut = null)
-		{
-			timeOut = timeOut ?? TimeSpan.FromSeconds(2);
-			TaskCompletionSource<object> taskCompletionSource = new TaskCompletionSource<object>();
-			IDisposable? token = null;
-			token = platformView.OnUnloaded(() =>
-			{
-				taskCompletionSource.SetResult(true);
-				token?.Dispose();
-				token = null;
-			});
-
-			return taskCompletionSource.Task.WaitAsync(timeOut.Value);
-		}
-
-		internal static Task OnLoadedAsync(this PlatformView platformView, TimeSpan? timeOut = null)
-		{
-			timeOut = timeOut ?? TimeSpan.FromSeconds(2);
-			TaskCompletionSource<object> taskCompletionSource = new TaskCompletionSource<object>();
-			IDisposable? token = null;
-			token = platformView.OnLoaded(() =>
-			{
-				taskCompletionSource.SetResult(true);
-				token?.Dispose();
-				token = null;
-			});
-			return taskCompletionSource.Task.WaitAsync(timeOut.Value);
-		}
-#endif
 		internal static bool IsLoadedOnPlatform(this IElement element)
 		{
 			if (element.Handler is not IPlatformViewHandler pvh)
 				return false;
 
-#if PLATFORM
-			return pvh.PlatformView?.IsLoaded() == true;
-#else
 			return true;
-#endif
 
 		}
 
 
-#if PLATFORM
-		internal static T? FindDescendantView<T>(this PlatformView view, Func<PlatformView, bool> predicate) where T : PlatformView
-		{
-			var queue = new Queue<PlatformView>();
-			queue.Enqueue(view);
-
-			while (queue.Count > 0)
-			{
-				var descendantView = queue.Dequeue();
-
-				if (descendantView is T result && predicate.Invoke(result))
-					return result;
-
-				int i = 0;
-				PlatformView? child;
-				while ((child = descendantView?.GetChildAt<PlatformView>(i)) is not null)
-				{
-					queue.Enqueue(child);
-					i++;
-				}
-			}
-
-			return null;
-		}
-#endif
 	}
 }

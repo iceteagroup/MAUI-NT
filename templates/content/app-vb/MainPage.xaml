@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Company.MauiApp1.MainPage">
+
+	<VerticalStackLayout Padding="24" Spacing="16">
+		<Label Text="Hello, MAUI NT" FontSize="28" FontAttributes="Bold" />
+		<Label Text="Drawn MAUI controls on Windows, macOS and Linux." />
+		<HorizontalStackLayout Spacing="12">
+			<Button x:Name="CounterButton" Text="Click me" Clicked="OnCounterClicked" />
+			<Label x:Name="StatusLabel" Text="Not clicked yet" VerticalOptions="Center" />
+		</HorizontalStackLayout>
+	</VerticalStackLayout>
+
+</ContentPage>

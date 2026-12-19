@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = Microsoft.Maui.Platform.MauiLabel;
-#elif MONOANDROID
-using PlatformView = Android.Widget.TextView;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Controls.TextBlock;
-#elif !PLATFORM || !IOS
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {

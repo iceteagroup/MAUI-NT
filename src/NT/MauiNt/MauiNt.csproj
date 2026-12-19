@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <!--
+    MAUI NT's host: runs the drawn MAUI (MauiNt.Drawn) in the windows of the NT platform layer (src/NT/Platform, shared
+    with MAUI NT), drawn by System.Drawing.Managed (MauiNt.Sdm). One host for every backend: X11, Wayland, Windows,
+    macOS, SDL and headless; the backend is chosen at startup (MAUINT_PLATFORM or MAUINT_PLATFORM to force one).
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt</AssemblyName>
+    <RootNamespace>MauiNt</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MauiNt.Tests" />
+    <!--
+      The MAUI-NT Designer's surface host runs MAUI NT itself (docs/PATCHES.md, designer hooks): its own NtMauiApplication
+      on the headless platform, a window host per document, the UI loop. The host classes stay internal to apps.
+    -->
+    <InternalsVisibleTo Include="MauiNT.Designer.SurfaceHost" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Drawn\MauiNt.Drawn.csproj" />
+    <ProjectReference Include="..\MauiNt.Sdm\MauiNt.Sdm.csproj" />
+    <ProjectReference Include="..\MauiNt.Themes\MauiNt.Themes.csproj" />
+    <ProjectReference Include="..\MauiNt.Automation\MauiNt.Automation.csproj" />
+    <ProjectReference Include="..\MauiNt.Modern\MauiNt.Modern.csproj" />
+    <ProjectReference Include="..\Platform\MauiNt.Platform\MauiNt.Platform.csproj" />
+    <!-- Every desktop backend ships with the host: the platform layer picks the one that runs here. -->
+    <ProjectReference Include="..\Platform\MauiNt.Platform.X11\MauiNt.Platform.X11.csproj" />
+    <ProjectReference Include="..\Platform\MauiNt.Platform.Wayland\MauiNt.Platform.Wayland.csproj" />
+    <ProjectReference Include="..\Platform\MauiNt.Platform.Windows\MauiNt.Platform.Windows.csproj" />
+    <!-- WebView and HybridWebView on Windows: Microsoft Edge WebView2, loaded by the Windows backend by name. -->
+    <ProjectReference Include="..\Platform\MauiNt.Platform.WebView2\MauiNt.Platform.WebView2.csproj" />
+    <ProjectReference Include="..\Platform\MauiNt.Platform.MacOS\MauiNt.Platform.MacOS.csproj" />
+    <ProjectReference Include="..\Platform\MauiNt.Platform.Sdl\MauiNt.Platform.Sdl.csproj" />
+    <!-- The browser backend over a network (docs/REMOTE.md): chosen only when asked (MAUINT_PLATFORM=remote, maui-nt serve). -->
+    <ProjectReference Include="..\Platform\MauiNt.Platform.Remote\MauiNt.Platform.Remote.csproj" />
+  </ItemGroup>
+</Project>

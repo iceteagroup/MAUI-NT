@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Fluent markup (docs/MARKUP.md): a customer editor and a small dashboard written as C# expressions, no XAML.
+    Run: dotnet artifacts/bin/FluentMarkup/Debug/net10.0/FluentMarkup.dll; with the check option (two dashes, then
+    "check") it runs the markup checks of MarkupChecks.cs instead and exits with 0 when they pass.
+  -->
+  <PropertyGroup>
+    <MauiNtGenerateEntryPoint>false</MauiNtGenerateEntryPoint>
+    <RootNamespace>FluentMarkup</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+  <ItemGroup>
+    <!-- MVVM: [ObservableProperty] and [RelayCommand] source generators (docs/MARKUP.md, "MVVM"). -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="MauiNt.Markup" />
+    <Using Include="MauiNt.Markup.GridSize" Static="true" />
+    <Using Include="MauiNt.Modern" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    MAUI NT's web engine on Windows: Microsoft Edge WebView2 through the Core API of the Microsoft.Web.WebView2 package
+    (CoreWebView2Environment, CoreWebView2Controller), a child of the window. The Windows backend loads it by name
+    (WindowsPlatform.Web), so it does not depend on WebView2. It builds on every operating system and runs on Windows
+    only: the package's netcoreapp3.0 managed assembly is referenced by its build targets and WebView2Loader.dll ships
+    in runtimes/win-*/native. Runtime: the evergreen WebView2 runtime (preinstalled on Windows 10 and 11).
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Platform.WebView2</AssemblyName>
+    <RootNamespace>MauiNt.Platform.WebView2</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CLSCompliant>false</CLSCompliant>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Platform\MauiNt.Platform.csproj" />
+    <!-- PrivateAssets: the package's build-target references stay here; its runtime files still reach the application. -->
+    <PackageReference Include="Microsoft.Web.WebView2" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- The package's targets also reference its WinForms and WPF controls, which MAUI NT does not use. -->
+  <Target Name="RemoveWebView2UIReferences" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.WinForms' Or '%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>

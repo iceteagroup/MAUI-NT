@@ -42,7 +42,7 @@ public class XamlHotReloadCrossProjectIsolationTests
 	// (AssemblyName, TFM, RelativePath) key collided on this; the absolute-path key does not.
 	static SourceGeneratorDriver.AdditionalFile FileAt(string absolutePath, string xaml) =>
 		new(SourceGeneratorDriver.ToAdditionalText(absolutePath, xaml), "Xaml", "MainPage.xaml", absolutePath,
-			null, "net11.0", null, EnableIncrementalHotReload: true);
+			null, "net10.0", null, EnableIncrementalHotReload: true);
 
 	static string? FindUC(GeneratorDriverRunResult r)
 	{
@@ -57,32 +57,4 @@ public class XamlHotReloadCrossProjectIsolationTests
 		=> SourceGeneratorDriver.RunGeneratorWithChanges<XamlGenerator>(
 			comp, applyChanges: (driver, c) => (driver.ReplaceAdditionalText(v1.Text, v2.Text), c), v1);
 
-	[Fact]
-	public void BlazorPatchDoesNotLeakIntoPlainProjectWithSameAssemblyName()
-	{
-		XamlHotReloadState.Reset();
-		// Same assembly name for both "projects" — only the file path differs, exactly as two
-		// template apps sharing the default "MauiApp.1" assembly name would on a shared VBCSCompiler.
-		var comp = SourceGeneratorDriver.CreateMauiCompilation("MauiApp.1");
-
-		// Project A (/AppA/MainPage.xaml): an edit adds a BlazorWebView, so its patch body creates
-		// `new global::Microsoft.AspNetCore.Components.WebView.Maui.BlazorWebView()`.
-		var aV1 = FileAt("/AppA/MainPage.xaml", string.Format(PageWrap, ""));
-		var aV2 = FileAt("/AppA/MainPage.xaml", string.Format(PageWrap, "<BlazorWebView />"));
-		var (_, aRun2) = TwoRuns(comp, aV1, aV2);
-		var ucA = FindUC(aRun2);
-		Assert.NotNull(ucA);
-		Assert.Contains("AspNetCore", ucA!, StringComparison.Ordinal); // sanity: A legitimately references it
-
-		// Project B (/AppB/MainPage.xaml): a plain page edit, SAME assembly name, no Reset in between.
-		var bV1 = FileAt("/AppB/MainPage.xaml", string.Format(PageWrap, ""));
-		var bV2 = FileAt("/AppB/MainPage.xaml", string.Format(PageWrap, "<Label Text=\"World\" />"));
-		var (_, bRun2) = TwoRuns(comp, bV1, bV2);
-		var ucB = FindUC(bRun2);
-
-		// B must not inherit A's Blazor patch — otherwise a plain app that never references
-		// AspNetCore would emit `new ...BlazorWebView()` and fail with CS0234.
-		Assert.False(ucB?.Contains("AspNetCore", StringComparison.Ordinal) ?? false,
-			"Project B (plain page, different path) leaked Project A's BlazorWebView patch. B UC:\n" + ucB);
-	}
 }

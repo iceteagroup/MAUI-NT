@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Ice Tea Group",
+  "classifications": [
+    "MAUI NT"
+  ],
+  "identity": "IceTeaGroup.MauiNT.ContentView.CSharp",
+  "groupIdentity": "IceTeaGroup.MauiNT.ContentView",
+  "name": "MAUI NT Content View",
+  "description": "A content view (NewView1.xaml, NewView1.xaml.cs): a reusable piece of a page.",
+  "shortName": "maui-nt-view",
+  "defaultName": "NewView1",
+  "sourceName": "NewView1",
+  "preferDefaultName": true,
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "symbols": {
+    "DefaultNamespace": {
+      "type": "bind",
+      "binding": "msbuild:RootNamespace",
+      "replaces": "Company.Namespace",
+      "defaultValue": "Company.Namespace"
+    },
+    "HostIdentifier": {
+      "type": "bind",
+      "binding": "HostIdentifier"
+    }
+  },
+  "primaryOutputs": [
+    {
+      "path": "NewView1.xaml"
+    }
+  ],
+  "postActions": [
+    {
+      "id": "editor",
+      "condition": "(HostIdentifier != \"dotnetcli\" && HostIdentifier != \"dotnetcli-preview\")",
+      "description": "Opens the main file in the editor.",
+      "manualInstructions": [],
+      "actionId": "84C0DA21-51C8-4541-9940-6CA19AF04EE6",
+      "args": {
+        "files": "0"
+      },
+      "continueOnError": true
+    }
+  ]
+}

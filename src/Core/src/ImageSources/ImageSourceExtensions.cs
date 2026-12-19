@@ -4,15 +4,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 
-#if IOS || MACCATALYST
-using PlatformImage = UIKit.UIImage;
-#elif MONOANDROID
-using PlatformImage = Android.Graphics.Drawables.Drawable;
-#elif WINDOWS
-using PlatformImage = Microsoft.UI.Xaml.Media.ImageSource;
-#elif !PLATFORM || (!IOS && !ANDROID)
 using PlatformImage = System.Object;
-#endif
 
 namespace Microsoft.Maui
 {
@@ -46,17 +38,7 @@ namespace Microsoft.Maui
 			if (imageSource == null)
 				return Task.FromResult<IImageSourceServiceResult<PlatformImage>?>(null);
 
-#if IOS || MACCATALYST
-			var scale = mauiContext.GetOptionalPlatformWindow()?.GetDisplayDensity() ?? 1.0f;
-			return imageSourceService.GetImageAsync(imageSource, scale);
-#elif ANDROID
-			return imageSourceService.GetDrawableAsync(imageSource, mauiContext.Context!);
-#elif WINDOWS
-			var scale = mauiContext.GetOptionalPlatformWindow()?.GetDisplayDensity() ?? 1.0f;
-			return imageSourceService.GetImageSourceAsync(imageSource, scale);
-#else
 			throw new NotImplementedException();
-#endif
 		}
 	}
 }

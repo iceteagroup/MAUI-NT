@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <!--
+    MAUI NT's theme system: the NT theme definition format (Themes/theme.schema.json), the built-in
+    families (Fluent, Material, iOS, Bootstrap, Breeze, Aero2, each light and dark), the resolver, and NtTheme, which
+    applies a theme to a MAUI application as resources, implicit styles and the drawn controls' tokens.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Themes</AssemblyName>
+    <RootNamespace>MauiNt.Theming</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Themes\*.theme.json" LogicalName="MauiNt.Themes.%(Filename)%(Extension)" />
+    <None Include="Themes\theme.schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Drawn\MauiNt.Drawn.csproj" />
+  </ItemGroup>
+</Project>

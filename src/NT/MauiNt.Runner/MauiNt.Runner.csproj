@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    maui-nt, the MAUI NT runner (docs/RUNNER.md): runs MAUI NT applications on any backend (maui-nt run), inspects them
+    without running them (maui-nt check), drives them for agents and scripts (maui-nt mcp, docs/MCP.md) and serves them
+    to web browsers (maui-nt serve, docs/REMOTE.md). A small framework-dependent program that needs nothing of MAUI NT
+    to build: it shares the MCP protocol with the agent inside MAUI NT (MauiNt/Mcp/Protocol) and the remote backend's
+    HTTP, WebSocket and client keys (Platform/MauiNt.Platform.Remote/Transport) as source files.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>maui-nt</AssemblyName>
+    <RootNamespace>MauiNt.Runner</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The runner runs on the newest .NET of the machine. -->
+    <RollForward>Major</RollForward>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1822;IDE0060;IDE0073;SYSLIB1054;CA2101</NoWarn>
+    <MauiNtRunnerVersion Condition="'$(MauiNtRunnerVersion)' == ''">0.1.0-dev</MauiNtRunnerVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="MauiNtRunnerVersion" Value="$(MauiNtRunnerVersion)" />
+    <!-- maui-nt mcp (docs/MCP.md): the protocol shared with the agent inside MAUI NT. -->
+    <Compile Include="..\MauiNt\Mcp\Protocol\*.cs" Link="Mcp\Protocol\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- maui-nt serve (docs/REMOTE.md): the remote backend's HTTP, WebSocket upgrade and client keys, and the page it serves. -->
+  <ItemGroup>
+    <Compile Include="..\Platform\MauiNt.Platform.Remote\Transport\RemoteHttp.cs;..\Platform\MauiNt.Platform.Remote\Transport\RemoteClientKey.cs;..\Platform\MauiNt.Platform.Remote\Transport\RemoteSessionEnvironment.cs;..\Platform\MauiNt.Platform.Remote\Transport\RemoteServeLimits.cs" Link="Serve\Remote\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\Platform\MauiNt.Platform.Remote\client\index.html" LogicalName="MauiNt.Remote.index.html" Link="Serve\Remote\index.html" />
+    <EmbeddedResource Include="..\Platform\MauiNt.Platform.Remote\client\*.js" LogicalName="MauiNt.Remote.%(Filename)%(Extension)" Link="Serve\Remote\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The .NET tool package IceTeaGroup.MAUI-NT.Runner (dotnet pack -p:MauiNtRunnerTool=true). -->
+  <PropertyGroup Condition="'$(MauiNtRunnerTool)' == 'true'">
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>maui-nt</ToolCommandName>
+    <PackageId>IceTeaGroup.MAUI-NT.Runner</PackageId>
+    <Version>$(MauiNtRunnerVersion)</Version>
+    <!-- The repository's build sets PackageVersion to MAUI's own version (11.0.x): the tool has MAUI NT's. -->
+    <PackageVersion>$(MauiNtRunnerVersion)</PackageVersion>
+    <IsPackable>true</IsPackable>
+    <Authors>Gianluca Pivato, Ice Tea Group</Authors>
+    <Copyright>Copyright (c) Ice Tea Group LLC</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>MAUI;MAUI-NT;Runner;MCP;Remote;dotnet-tool</PackageTags>
+    <Description>maui-nt, the MAUI NT runner: runs MAUI NT applications on any backend, inspects them (maui-nt check), drives them for AI agents and scripts (maui-nt mcp) and serves them to web browsers (maui-nt serve).</Description>
+    <!-- The nuget.org page (README.md next to this file); Directory.Build.targets' generated README is then left out. -->
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The Ice Tea Group icon, as on every NT package, not MAUI's (Directory.Build.props; Arcade packs this file). -->
+    <PackageIconFullPath>$(MSBuildThisFileDirectory)..\..\..\eng\NT\sdk\nuget\iceteagroup-icon.png</PackageIconFullPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MauiNtRunnerTool)' == 'true'">
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

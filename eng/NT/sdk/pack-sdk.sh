@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# Copyright (c) Ice Tea Group LLC.
+# Licensed under the MIT license.
+#
+# Packs IceTeaGroup.MAUI-NT, the single NuGet package of MAUI NT (docs/PACKAGING.md), from a Release build of this tree
+# (./build.sh -c Release). Applications use it as their MSBuild project SDK (<Project Sdk="IceTeaGroup.MAUI-NT/<version>">);
+# libraries may reference it as a package (<PackageReference Include="IceTeaGroup.MAUI-NT" />).
+#
+#   eng/NT/sdk/pack-sdk.sh [--version <v>] [--out <dir>] [--no-android] [--no-ios]
+#
+# The version defaults to <base>-preview.<UTC timestamp>, the base being eng/NT/sdk/VERSION. CI packs
+# <base>-ci.<run number> as a run artifact, and releases for nuget.org (.github/workflows/publish.yml).
+#
+# Package layout:
+#   Sdk/                     Sdk.props, Sdk.targets, MauiNt.Version.props (the project SDK)
+#   buildTransitive/         IceTeaGroup.MAUI-NT.props/.targets: build tasks, implicit usings, backends by target
+#   buildMultiTargeting/     IceTeaGroup.MAUI-NT.targets: the outer build of a multi-targeted app (Visual Studio's start button)
+#   buildTasks/              MAUI's XAML build tasks and source generators (Controls.Build.Tasks)
+#   lib/net10.0/
+#                            MAUI (Microsoft.Maui*, forked: drawn, no native platforms), MauiNt*, MauiNt.Platform and
+#                            the desktop and remote backends, for .NET 10
+#   backends/android/        MauiNt.Platform.Android.dll (built here when the android workload is installed)
+#   backends/ios/            MauiNt.Platform.iOS.dll, compiled against the iOS reference assembly (eng/NT/ios)
+#   backends/browser/        MauiNt.Platform.Browser.dll and its page script, native wait and build targets
+#
+# The NuGet dependencies (SDM, HarfBuzzSharp and its native assets, Clipper2, Microsoft.Extensions.*) come from the
+# Release gallery's deps.json of each target framework, as minimum versions: the NT packages float to their newest
+# version.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
+dotnet="${DOTNET:-dotnet}"
+version=""
+out="$root/artifacts/packages/NT"
+android=1
+ios=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --version) version="$2"; shift 2 ;;
+    --out) out="$2"; shift 2 ;;
+    --no-android) android=0; shift ;;
+    --no-ios) ios=0; shift ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+done
+version="${version:-$(tr -d '[:space:]' < "$root/eng/NT/sdk/VERSION")-preview.$(date -u +%Y%m%d%H%M)}"
+bin="$root/artifacts/bin"
+# The .NET target frameworks of the libraries (Directory.Build.props _MauiDotNetTfms).
+tfms="net10.0"
+for tfm in $tfms; do
+  gallery="$bin/MauiNtGallery/Release/$tfm"
+  [ -f "$gallery/MauiNt.dll" ] || { echo "missing $gallery: run ./build.sh -c Release first" >&2; exit 1; }
+done
+
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage/Sdk" "$stage/buildTransitive" "$stage/buildMultiTargeting" "$stage/buildTasks" "$stage/backends"
+
+# lib: MAUI, MauiNt, the platform layer and the desktop and remote backends, per target framework.
+for tfm in $tfms; do
+  gallery="$bin/MauiNtGallery/Release/$tfm"
+  mkdir -p "$stage/lib/$tfm"
+  for f in "$gallery"/Microsoft.Maui*.dll "$gallery"/MauiNt*.dll "$gallery"/MauiNt.Platform*.dll; do
+    case "$(basename "$f")" in MauiNtGallery*) continue ;; esac
+    cp "$f" "$stage/lib/$tfm/"
+    xml="${f%.dll}.xml"
+    [ -f "$xml" ] && cp "$xml" "$stage/lib/$tfm/"
+  done
+done
+
+# The XAML build tasks and generators (no platform folders, no AOT profiles).
+find "$root/.buildtasks" -maxdepth 1 -type f \( -name '*.dll' -o -name '*.props' -o -name '*.targets' \) -exec cp {} "$stage/buildTasks/" \;
+
+# The SDK and the package's build files.
+cp "$root/eng/NT/sdk/Sdk/"* "$stage/Sdk/"
+cat > "$stage/Sdk/MauiNt.Version.props" <<PROPS
+<Project>
+  <PropertyGroup>
+    <MauiNtVersion>$version</MauiNtVersion>
+  </PropertyGroup>
+</Project>
+PROPS
+cp "$root/eng/NT/sdk/buildTransitive/"* "$stage/buildTransitive/"
+cp "$root/eng/NT/sdk/buildMultiTargeting/"* "$stage/buildMultiTargeting/"
+# The nuget.org page, with the version of this package.
+sed "s/@VERSION@/$version/g" "$root/eng/NT/sdk/nuget/README.md" > "$stage/README.md"
+cp "$root/eng/NT/sdk/nuget/iceteagroup-icon.png" "$stage/"
+
+# Browser.
+browser_src="$root/src/NT/Platform/MauiNt.Platform.Browser"
+browser_dll="$(ls "$bin"/MauiNt.Platform.Browser/Release/net10.0/MauiNt.Platform.Browser.dll 2>/dev/null || true)"
+if [ -n "$browser_dll" ]; then
+  mkdir -p "$stage/backends/browser"
+  cp "$browser_dll" "$stage/backends/browser/"
+  cp -r "$browser_src/build" "$browser_src/wwwroot" "$browser_src/native" "$browser_src/template" "$stage/backends/browser/"
+else
+  echo "note: no Release MauiNt.Platform.Browser.dll; the browser backend is left out" >&2
+fi
+
+# Android.
+if [ "$android" = 1 ]; then
+  if "$dotnet" workload list 2>/dev/null | grep -q '^android'; then
+    "$dotnet" build "$root/src/NT/Platform/MauiNt.Platform.Android" -c Release -v q -nologo ${ANDROID_HOME:+-p:AndroidSdkDirectory=$ANDROID_HOME} > /dev/null
+    mkdir -p "$stage/backends/android"
+    cp "$bin/MauiNt.Platform.Android/Release/net10.0-android/MauiNt.Platform.Android.dll" "$stage/backends/android/"
+  else
+    echo "note: no android workload; the Android backend is left out" >&2
+  fi
+fi
+
+# iOS: compiled against the reference assembly (the macOS build gives the same IL).
+if [ "$ios" = 1 ]; then
+  ios_out="$(mktemp -d)"
+  CONFIGURATION=Release IOS_COMPILE_OUT="$ios_out" "$root/eng/NT/ios/compile-check.sh" > /dev/null
+  mkdir -p "$stage/backends/ios"
+  cp "$ios_out/MauiNt.Platform.iOS.dll" "$stage/backends/ios/"
+  rm -rf "$ios_out"
+fi
+
+# The dependencies: the packages of the Release gallery (minimum versions), one group per target framework.
+groups=""
+for tfm in $tfms; do
+  groups+="$(python3 - "$bin/MauiNtGallery/Release/$tfm/MauiNtGallery.deps.json" "$tfm" <<'PY'
+import json, sys
+libs = json.load(open(sys.argv[1]))["libraries"]
+print(f'      <group targetFramework="{sys.argv[2]}">')
+for key, value in sorted(libs.items()):
+    if value["type"] == "package":
+        name, version = key.split("/")
+        print(f'        <dependency id="{name}" version="{version}" exclude="Build,Analyzers" />')
+print('      </group>')
+PY
+)
+"
+done
+
+cat > "$stage/MAUI-NT.nuspec" <<NUSPEC
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>IceTeaGroup.MAUI-NT</id>
+    <version>$version</version>
+    <authors>Ice Tea Group</authors>
+    <license type="expression">MIT</license>
+    <description>.NET MAUI drawn on every platform: MAUI's controls and XAML rendered by MAUI NT (SDM), on the NT platform layer (X11, Wayland, Windows, macOS, SDL, headless, remote, browser, Android, iOS), with modern controls, themes, MCP automation and MAUI Essentials on NT's device layer. Use it as the project SDK: &lt;Project Sdk="IceTeaGroup.MAUI-NT/$version"&gt;.</description>
+    <projectUrl>https://github.com/iceteagroup/MAUI-NT</projectUrl>
+    <readme>README.md</readme>
+    <icon>iceteagroup-icon.png</icon>
+    <tags>maui maui-nt cross-platform drawn ui</tags>
+    <packageTypes>
+      <packageType name="MSBuildSdk" />
+      <packageType name="Dependency" />
+    </packageTypes>
+    <dependencies>
+$groups    </dependencies>
+  </metadata>
+</package>
+NUSPEC
+
+# Pack with the .NET SDK (a project that only carries the nuspec).
+cat > "$stage/pack.csproj" <<PROJ
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <NuspecFile>MAUI-NT.nuspec</NuspecFile>
+    <NuspecBasePath>.</NuspecBasePath>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoBuild>true</NoBuild>
+    <PackageOutputPath>$out</PackageOutputPath>
+    <NoWarn>\$(NoWarn);NU5100;NU5128;NU5129;NU5118</NoWarn>
+  </PropertyGroup>
+</Project>
+PROJ
+python3 - "$stage/MAUI-NT.nuspec" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+files = """  <files>
+    <file src="lib/**" target="lib" />
+    <file src="Sdk/**" target="Sdk" />
+    <file src="buildTransitive/**" target="buildTransitive" />
+    <file src="buildMultiTargeting/**" target="buildMultiTargeting" />
+    <file src="buildTasks/**" target="buildTasks" />
+    <file src="backends/**" target="backends" />
+    <file src="README.md" target="" />
+    <file src="iceteagroup-icon.png" target="" />
+  </files>
+</package>"""
+open(path, "w").write(text.replace("</package>", files))
+PY
+mkdir -p "$out"
+"$dotnet" pack "$stage/pack.csproj" -v q -nologo > "$stage/pack.log" 2>&1 || { cat "$stage/pack.log"; exit 1; }
+echo "$out/IceTeaGroup.MAUI-NT.$version.nupkg"

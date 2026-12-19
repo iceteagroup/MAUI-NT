@@ -43,11 +43,7 @@ namespace Microsoft.Maui.ExternalBackend
 		}
 
 		protected override FakeNativeLayoutView CreatePlatformView() =>
-#if MONOANDROID
-			new FakeNativeLayoutView(Context);
-#else
 			new FakeNativeLayoutView();
-#endif
 
 		public void Add(IView view)
 		{

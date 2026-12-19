@@ -194,7 +194,7 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		}
 
 		[Fact]
-		public async Task UpdateMenuBarItemBindingContext()
+		public async void UpdateMenuBarItemBindingContext()
 		{
 			bool fired = false;
 			var cmd = new Command(() => fired = true);

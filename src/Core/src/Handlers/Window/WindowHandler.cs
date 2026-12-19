@@ -1,12 +1,5 @@
 using System;
 using Microsoft.Extensions.DependencyInjection;
-#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIWindow;
-#elif MONOANDROID
-using PlatformView = Android.App.Activity;
-#elif WINDOWS
-using PlatformView = Microsoft.UI.Xaml.Window;
-#endif
 
 namespace Microsoft.Maui.Handlers
 {
@@ -20,29 +13,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IWindow.Y)] = MapY,
 			[nameof(IWindow.Width)] = MapWidth,
 			[nameof(IWindow.Height)] = MapHeight,
-#if ANDROID || __IOS__
-			[nameof(IWindow.StatusBarTheme)] = MapStatusBarTheme,
-#endif
-#if WINDOWS || MACCATALYST
-			[nameof(IWindow.MaximumWidth)] = MapMaximumWidth,
-			[nameof(IWindow.MaximumHeight)] = MapMaximumHeight,
-			[nameof(IWindow.MinimumWidth)] = MapMinimumWidth,
-			[nameof(IWindow.MinimumHeight)] = MapMinimumHeight,
-			[nameof(IWindow.TitleBar)] = MapTitleBar,
-#endif
-#if ANDROID || WINDOWS
-			[nameof(IToolbarElement.Toolbar)] = MapToolbar,
-#endif
-#if WINDOWS || IOS
-			[nameof(IMenuBarElement.MenuBar)] = MapMenuBar,
-#endif
-#if WINDOWS
-			[nameof(IWindow.FlowDirection)] = MapFlowDirection,
-			[nameof(IWindow.TitleBarDragRectangles)] = MapTitleBarDragRectangles,
-			[nameof(IWindow.IsMinimizable)] = MapIsMinimizable,
-			[nameof(IWindow.IsMaximizable)] = MapIsMaximizable,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IWindow, IWindowHandler> CommandMapper = new(ElementCommandMapper)
 		{
@@ -64,9 +35,5 @@ namespace Microsoft.Maui.Handlers
 		{
 		}
 
-#if PLATFORM
-		protected override PlatformView CreatePlatformElement() =>
-			MauiContext?.Services.GetService<PlatformView>() ?? throw new InvalidOperationException($"MauiContext did not have a valid window.");
-#endif
 	}
 }

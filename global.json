@@ -1,20 +1,21 @@
 {
-  "tools": {
-    "dotnet": "12.0.100-alpha.1.26523.103"
-  },
   "sdk": {
+    "version": "10.0.112",
+    "allowPrerelease": true,
+    "rollForward": "latestFeature",
     "paths": [
       ".dotnet",
       "$host$"
-    ]
+    ],
+    "errorMessage": "The required .NET SDK wasn't found. Run eng/common/dotnet.cmd (Windows) or eng/common/dotnet.sh to install it into .dotnet, or use start-vs.cmd / build.cmd / build.sh."
   },
-  "test": {
-    "runner": "Microsoft.Testing.Platform"
+  "tools": {
+    "dotnet": "10.0.112"
   },
   "msbuild-sdks": {
     "MSBuild.Sdk.Extras": "3.0.44",
     "Microsoft.Build.NoTargets": "3.7.0",
-    "Microsoft.DotNet.Arcade.Sdk": "11.0.0-beta.26566.116",
-    "Microsoft.DotNet.Helix.Sdk": "11.0.0-beta.26566.116"
+    "Microsoft.DotNet.Arcade.Sdk": "10.0.0-beta.26506.126",
+    "Microsoft.DotNet.Helix.Sdk": "10.0.0-beta.26506.126"
   }
 }

@@ -6,15 +6,8 @@ namespace Microsoft.Maui.Handlers
 		public static new IPropertyMapper<IContentView, IPageHandler> Mapper =
 			new PropertyMapper<IContentView, IPageHandler>(ContentViewHandler.Mapper)
 			{
-#if IOS
-				[nameof(IContentView.Background)] = MapBackground,
-#if IOS
-				[nameof(IiOSPageSpecifics.IsHomeIndicatorAutoHidden)] = MapHomeIndicatorAutoHidden,
-				[nameof(IiOSPageSpecifics.PrefersStatusBarHiddenMode)] = MapPrefersStatusBarHiddenMode,
-#endif
-#endif
 				[nameof(ITitledElement.Title)] = MapTitle,
-			}.WithFrameworkMappingsSealed();
+			};
 
 		public static new CommandMapper<IContentView, IPageHandler> CommandMapper =
 			new(ContentViewHandler.CommandMapper);

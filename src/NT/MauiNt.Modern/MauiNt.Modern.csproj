@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <!--
+    MAUI NT's modern controls: the modern controls of Wisej.NET (docs/MODERN.md), as the NT frameworks have them, and
+    WinForms NT, for MAUI. Each control draws itself with Microsoft.Maui.Graphics (a GraphicsView), takes its colors
+    from the applied NT theme (MauiNt.Themes) or from palette resources ("ChipLabel.Success", ...), and is mapped
+    into MAUI's default XAML namespace.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Modern</AssemblyName>
+    <RootNamespace>MauiNt.Modern</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MauiNt.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Drawn\MauiNt.Drawn.csproj" />
+    <ProjectReference Include="..\MauiNt.Themes\MauiNt.Themes.csproj" />
+    <ProjectReference Include="..\MauiNt.Automation\MauiNt.Automation.csproj" />
+  </ItemGroup>
+</Project>

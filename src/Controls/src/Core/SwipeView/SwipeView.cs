@@ -11,7 +11,7 @@ namespace Microsoft.Maui.Controls
 	/// Represents a view that provides context-specific swipe interactions.
 	/// </summary>
 	[ContentProperty(nameof(Content))]
-	[ElementHandler(typeof(SwipeViewHandler))]
+	[System.ComponentModel.ToolboxItem(true)]
 	public partial class SwipeView : ContentView, IElementConfiguration<SwipeView>, ISwipeViewController, ISwipeView, IVisualTreeElement
 	{
 		readonly Lazy<PlatformConfigurationRegistry<SwipeView>> _platformConfigurationRegistry;
@@ -44,28 +44,33 @@ namespace Microsoft.Maui.Controls
 			AddLogicalChild(BottomItems);
 		}
 
+		~SwipeView()
+		{
+			_contentPropertyChangedProxy?.Unsubscribe();
+		}
+
 		/// <summary>Bindable property for <see cref="Threshold"/>.</summary>
 		public static readonly BindableProperty ThresholdProperty =
-			BindableProperty<double>.CreateCompatible(nameof(Threshold), typeof(SwipeView), default(double));
+			BindableProperty.Create(nameof(Threshold), typeof(double), typeof(SwipeView), default(double));
 
 		/// <summary>Bindable property for <see cref="LeftItems"/>.</summary>
 		public static readonly BindableProperty LeftItemsProperty =
-			BindableProperty<SwipeItems>.CreateCompatible(nameof(LeftItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
+			BindableProperty.Create(nameof(LeftItems), typeof(SwipeItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
 				propertyChanged: OnSwipeItemsChanged);
 
 		/// <summary>Bindable property for <see cref="RightItems"/>.</summary>
 		public static readonly BindableProperty RightItemsProperty =
-			BindableProperty<SwipeItems>.CreateCompatible(nameof(RightItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
+			BindableProperty.Create(nameof(RightItems), typeof(SwipeItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
 				propertyChanged: OnSwipeItemsChanged);
 
 		/// <summary>Bindable property for <see cref="TopItems"/>.</summary>
 		public static readonly BindableProperty TopItemsProperty =
-			BindableProperty<SwipeItems>.CreateCompatible(nameof(TopItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
+			BindableProperty.Create(nameof(TopItems), typeof(SwipeItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
 				propertyChanged: OnSwipeItemsChanged);
 
 		/// <summary>Bindable property for <see cref="BottomItems"/>.</summary>
 		public static readonly BindableProperty BottomItemsProperty =
-			BindableProperty<SwipeItems>.CreateCompatible(nameof(BottomItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
+			BindableProperty.Create(nameof(BottomItems), typeof(SwipeItems), typeof(SwipeView), null, BindingMode.OneWay, null, defaultValueCreator: SwipeItemsDefaultValueCreator,
 				propertyChanged: OnSwipeItemsChanged);
 
 		/// <summary>
@@ -73,8 +78,8 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public double Threshold
 		{
-			get { return GetValue((BindableProperty<double>)ThresholdProperty); }
-			set { SetValue((BindableProperty<double>)ThresholdProperty, value); }
+			get { return (double)GetValue(ThresholdProperty); }
+			set { SetValue(ThresholdProperty, value); }
 		}
 
 		/// <summary>
@@ -82,8 +87,8 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public SwipeItems LeftItems
 		{
-			get { return GetValue((BindableProperty<SwipeItems>)LeftItemsProperty); }
-			set { SetValue((BindableProperty<SwipeItems>)LeftItemsProperty, value); }
+			get { return (SwipeItems)GetValue(LeftItemsProperty); }
+			set { SetValue(LeftItemsProperty, value); }
 		}
 
 		/// <summary>
@@ -91,8 +96,8 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public SwipeItems RightItems
 		{
-			get { return GetValue((BindableProperty<SwipeItems>)RightItemsProperty); }
-			set { SetValue((BindableProperty<SwipeItems>)RightItemsProperty, value); }
+			get { return (SwipeItems)GetValue(RightItemsProperty); }
+			set { SetValue(RightItemsProperty, value); }
 		}
 
 		/// <summary>
@@ -100,8 +105,8 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public SwipeItems TopItems
 		{
-			get { return GetValue((BindableProperty<SwipeItems>)TopItemsProperty); }
-			set { SetValue((BindableProperty<SwipeItems>)TopItemsProperty, value); }
+			get { return (SwipeItems)GetValue(TopItemsProperty); }
+			set { SetValue(TopItemsProperty, value); }
 		}
 
 		/// <summary>
@@ -109,8 +114,8 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public SwipeItems BottomItems
 		{
-			get { return GetValue((BindableProperty<SwipeItems>)BottomItemsProperty); }
-			set { SetValue((BindableProperty<SwipeItems>)BottomItemsProperty, value); }
+			get { return (SwipeItems)GetValue(BottomItemsProperty); }
+			set { SetValue(BottomItemsProperty, value); }
 		}
 
 		bool ISwipeViewController.IsOpen
@@ -157,12 +162,6 @@ namespace Microsoft.Maui.Controls
 			// When new cells are recreated, the swipe state is reset. 
 			// When cells are reused (iOS), the open state is maintained.
 			// Fix for iOS: Close SwipeView when BindingContext changes to prevent stale open state
-#if IOS || MACCATALYST
-			if (_isOpen)
-			{
-				((ISwipeView)this).RequestClose(new SwipeViewCloseRequest(false));
-			}
-#endif
 		}
 
 		static void OnSwipeItemsChanged(BindableObject bindable, object oldValue, object newValue)
@@ -225,7 +224,7 @@ namespace Microsoft.Maui.Controls
 
 		SwipeItems SwipeItemsDefaultValueCreator() => new SwipeItems();
 
-		static SwipeItems SwipeItemsDefaultValueCreator(BindableObject bindable)
+		static object SwipeItemsDefaultValueCreator(BindableObject bindable)
 		{
 			var swipeView = ((SwipeView)bindable);
 			return swipeView.SwipeItemsDefaultValueCreator();
@@ -268,15 +267,7 @@ namespace Microsoft.Maui.Controls
 			}
 		}
 
-#if IOS
-		SwipeTransitionMode ISwipeView.SwipeTransitionMode =>
-			Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.SwipeView.GetSwipeTransitionMode(this);
-#elif ANDROID
-		SwipeTransitionMode ISwipeView.SwipeTransitionMode =>
-			Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.SwipeView.GetSwipeTransitionMode(this);
-#else
 		SwipeTransitionMode ISwipeView.SwipeTransitionMode => SwipeTransitionMode.Reveal;
-#endif
 
 		protected override void OnChildAdded(Element child)
 		{
@@ -289,7 +280,6 @@ namespace Microsoft.Maui.Controls
 			{
 				_contentPropertyChanged ??= OnPropertyChanged;
 				_contentPropertyChangedProxy ??= new();
-				TrackWeakEventProxy(_contentPropertyChangedProxy);
 				_contentPropertyChangedProxy.Subscribe(child, _contentPropertyChanged);
 			}
 		}

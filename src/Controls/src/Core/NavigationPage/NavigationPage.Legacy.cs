@@ -210,19 +210,6 @@ namespace Microsoft.Maui.Controls
 			Pushed?.Invoke(this, args);
 		}
 
-#if IOS || MACCATALYST
-		// Because iOS currently doesn't use our `IStackNavigationView` structures
-		// there are scenarios where the legacy handler needs to alert the xplat
-		// code of when a navigation has occurred.
-		// For example, initial load and when the user taps the back button
-		internal void SendNavigatedFromHandler(Page previousPage, NavigationType navigationType)
-		{
-			if (CurrentPage.HasNavigatedTo)
-				return;
-
-			SendNavigated(previousPage, navigationType);
-		}
-#endif
 
 		void PushPage(Page page)
 		{

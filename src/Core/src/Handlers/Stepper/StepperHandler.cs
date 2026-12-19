@@ -1,12 +1,4 @@
-﻿#if __IOS__ || MACCATALYST
-using PlatformView = UIKit.UIStepper;
-#elif MONOANDROID
-using PlatformView = Microsoft.Maui.Platform.MauiStepper;
-#elif WINDOWS
-using PlatformView = Microsoft.Maui.Platform.MauiStepper;
-#elif !PLATFORM || (!IOS && !ANDROID)
-using PlatformView = System.Object;
-#endif
+﻿using PlatformView = System.Object;
 
 namespace Microsoft.Maui.Handlers
 {
@@ -18,14 +10,7 @@ namespace Microsoft.Maui.Handlers
 			[nameof(IStepper.Maximum)] = MapMaximum,
 			[nameof(IStepper.Minimum)] = MapMinimum,
 			[nameof(IStepper.Value)] = MapValue,
-#if ANDROID
-			[nameof(IStepper.IsEnabled)] = MapIsEnabled,
-#elif WINDOWS
-			[nameof(IStepper.Background)] = MapBackground,
-#elif __IOS__ || MACCATALYST
-			[nameof(IStepper.FlowDirection)] = MapFlowDirection,
-#endif
-		}.WithFrameworkMappingsSealed();
+		};
 
 		public static CommandMapper<IStepper, IStepperHandler> CommandMapper = new(ViewCommandMapper)
 		{

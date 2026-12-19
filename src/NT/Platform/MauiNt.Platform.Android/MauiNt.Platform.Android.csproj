@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The NT platform backend for Android (docs/ANDROID.md): the dispatcher loop on a UI thread of its
+    own, the activity's SurfaceView as the screen (windows, dialogs and popups composited into it through ANativeWindow),
+    the soft keyboard, screens and settings from the display metrics, fonts from /system/fonts, and the device features
+    (MauiNt.Platform.IPlatformDevice: permissions, pickers, sharing, geolocation, notifications, ...) on Android's APIs.
+    HostActivity hosts an NT application in an Activity.
+
+    MAUI NT's port is toolkit-neutral: the soft keyboard follows MauiNt.Platform.Web.IPageToolkit (MAUI NT's host
+    implements it), touch is the mouse plus pans and flings as wheel steps. It is a plain SDK project
+    (Directory.Build.props next to it stops the repository's Arcade settings). Build it from the app that uses it
+    (samples/MauiNtGallery.Android).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <AssemblyName>MauiNt.Platform.Android</AssemblyName>
+    <RootNamespace>MauiNt.Platform.Android</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CA1416;CA1422;XA1006;CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MauiNt.Platform/MauiNt.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The links and MIME types of the device features (internal to MauiNt.Platform). -->
+    <Compile Include="../MauiNt.Platform/Devices/DeviceLinks.cs" Link="Device/DeviceLinks.cs" />
+  </ItemGroup>
+</Project>
