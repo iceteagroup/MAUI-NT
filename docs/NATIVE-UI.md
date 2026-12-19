@@ -23,6 +23,8 @@ Values are not case sensitive; an unknown value is the default.
 | `RemoteFiles` | `MauiNt.RemoteFiles` | `MAUINT_REMOTEFILES` | `Client`, `Server` | Remote backend: `Client` uploads from and downloads to the user's device; `Server` shows MAUI NT's dialogs over the server's file system, for trusted users of an internal tool ([REMOTE.md](REMOTE.md)) |
 | `McpNativeDialogs` | `MauiNt.Mcp.NativeDialogs` | `MAUINT_MCP_NATIVEDIALOGS` | `false`, `true` | While an MCP agent drives the application, or a script of its command line runs, the file dialogs and alerts are MAUI NT's own (an agent can't work a system dialog). `true` keeps the platform's ([MCP.md](MCP.md)) |
 
+Apps can show an open, save or folder dialog themselves with `await MauiNt.Essentials.NtFileDialogs.ShowAsync(new PlatformFileDialogRequest { Kind = ... })` (paths, none when cancelled): the platform's, else MAUI NT's drawn one. `window.GetNativeHandle()` (`MauiNt.NtWindowExtensions`) gives a shown window's HWND (Windows), NSWindow (macOS) or X11 window id (X11), else zero.
+
 In a project file:
 
 ```xml
