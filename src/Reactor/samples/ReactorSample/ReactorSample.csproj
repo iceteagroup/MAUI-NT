@@ -1,0 +1,17 @@
+<!-- Copyright (c) Ice Tea Group LLC. Licensed under the MIT license. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- NT Reactor on MAUI NT: an application written as components, no XAML (docs/REACTOR.md).
+       Run:  dotnet run
+       Test: MAUINT_PLATFORM=headless dotnet bin/Debug/net10.0/ReactorSample.dll -script smoke.mcs (the script option of every MAUI NT application) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="IceTeaGroup.MAUI-NT" Version="$(MauiNtPackageVersion)" />
+    <ProjectReference Include="../../MauiNt.Reactor/MauiNt.Reactor.csproj" />
+  </ItemGroup>
+
+</Project>
