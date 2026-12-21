@@ -49,6 +49,7 @@ own bridge from the container to the static facades keeps them (an application's
 | `Flashlight` | the camera's torch | not supported |
 | `Geocoding` | `Geocoder` (Android with Google Play), `CLGeocoder` | not supported (an application `Device.Geocoding.Provider` serves both) |
 | `AppActions` | dynamic shortcuts, home screen quick actions | not supported |
+| `Device.AI` (`IChatClient`) | Android: Gemini Nano through ML Kit, with `GeminiNanoChatClient` of Microsoft.Maui.Essentials.AI (API 26+, an AICore device; the model downloaded only by `DownloadModelAsync`); iOS 26+: Apple Intelligence through `Native/NTAI`, a Swift framework built by the `XcodeProject` item (text and streaming; tools, JSON schema and images throw); browser: not supported | not supported |
 | `MainThread` | MAUI NT's UI loop | MAUI NT's UI loop |
 
 ## The `Device` class

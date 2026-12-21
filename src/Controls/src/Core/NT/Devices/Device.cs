@@ -86,6 +86,7 @@ public static partial class Device
     private static DeviceFlashlight? s_flashlight;
     private static DeviceGeocoding? s_geocoding;
     private static DeviceAppShortcuts? s_appShortcuts;
+    private static DeviceAI? s_ai;
     static Device()
     {
         PlatformDeviceEvents.Attach(new EventSink());
@@ -195,6 +196,9 @@ public static partial class Device
     /// <summary>Gets the shortcuts of the application on the home screen.</summary>
     public static DeviceAppShortcuts AppShortcuts => s_appShortcuts ??= new();
 
+    /// <summary>Gets the on-device language model (Gemini Nano on Android, Apple Intelligence on iOS) as an <c>IChatClient</c>.</summary>
+    public static DeviceAI AI => s_ai ??= new();
+
     /// <summary>The device features of the current platform (in a web page, the page's), or <see langword="null"/>.</summary>
     internal static IPlatformDevice? Native => PlatformServices.Device;
 
@@ -273,6 +277,7 @@ public static partial class Device
         s_flashlight = null;
         s_geocoding = null;
         s_appShortcuts = null;
+        s_ai = null;
     }
 
     internal static PlatformNotSupportedException NotSupported(string module)

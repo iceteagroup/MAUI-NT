@@ -73,6 +73,8 @@ cat > "$work/IosCompileCheck.csproj" <<PROJ
     $extra
     <Reference Include="$cache/Microsoft.iOS.dll" />
     <Reference Include="$platform_dll" />
+    <!-- Device.AI (Device/IosAI.cs): IChatClient, which MauiNt.Platform references. -->
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.4.1" />
   </ItemGroup>
 </Project>
 PROJ

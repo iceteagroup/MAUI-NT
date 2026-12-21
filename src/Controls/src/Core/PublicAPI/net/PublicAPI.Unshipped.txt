@@ -1,4 +1,11 @@
 #nullable enable
+MauiNt.Devices.DeviceAI
+MauiNt.Devices.DeviceAI.AskAsync(string! prompt, string? instructions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+MauiNt.Devices.DeviceAI.ChatClient.get -> Microsoft.Extensions.AI.IChatClient!
+MauiNt.Devices.DeviceAI.DownloadModelAsync(System.IProgress<double>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MauiNt.Devices.DeviceAI.GetStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MauiNt.Devices.AIModelStatus!>!
+MauiNt.Devices.DeviceAI.IsSupported.get -> bool
+MauiNt.Devices.DeviceAI.ModelName.get -> string?
 MauiNt.Devices.DeviceAccelerometer
 MauiNt.Devices.DeviceAccelerometer.ShakeDetected -> System.EventHandler?
 MauiNt.Devices.DeviceAppLinks
@@ -221,6 +228,7 @@ MauiNt.Devices.DeviceVibration.Cancel() -> void
 MauiNt.Devices.DeviceVibration.IsSupported.get -> bool
 MauiNt.Devices.DeviceVibration.Vibrate(System.TimeSpan duration) -> void
 MauiNt.Devices.DeviceVibration.Vibrate(int milliseconds = 500) -> void
+static Microsoft.Maui.Controls.Device.AI.get -> MauiNt.Devices.DeviceAI!
 static Microsoft.Maui.Controls.Device.Accelerometer.get -> MauiNt.Devices.DeviceAccelerometer!
 static Microsoft.Maui.Controls.Device.AppLinks.get -> MauiNt.Devices.DeviceAppLinks!
 static Microsoft.Maui.Controls.Device.AppShortcuts.get -> MauiNt.Devices.DeviceAppShortcuts!
