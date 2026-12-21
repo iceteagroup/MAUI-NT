@@ -7,8 +7,9 @@
 # never to a private feed: without "nuget.org" the run uploads them as the run's artifact and pushes nothing. The
 # version is the version input (a release, e.g. 1.0.0-preview.1, as WinForms-NT and WPF-NT number theirs), else
 # <eng/NT/sdk/VERSION>-ci.<run number> (1.0.0-ci.1, 1.0.0-ci.2, ...): unique and increasing per run; a version is pushed
-# once: nuget.org refuses a version it has (409), and the push fails with its reason. The package carries the desktop,
-# remote, browser and iOS backends; the Android backend needs the android workload and is left out (--no-android).
+# once: nuget.org refuses a version it has (409), and the push fails with its reason. The package carries every backend,
+# as WinForms-NT's and WPF-NT's do: desktop, remote and browser; Android, built here with the android workload; and iOS,
+# built on macOS with the ios workload and Xcode by the job "iOS backend" (pack-sdk.sh --ios-dll).
 # A release runs no tests: eng/NT/sdk/test-package.sh and templates/test.sh run by hand.
 #
 # The runner, the .NET tool IceTeaGroup.MAUI-NT.Runner (command maui-nt, docs/RUNNER.md), is packed with the same version and
@@ -55,8 +56,45 @@ env:
   DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 1
 
 jobs:
+  # The iOS backend, built as an iOS app builds it: on macOS with Xcode and the ios workload (WinForms-NT and WPF-NT
+  # build theirs the same way). The package job packs it.
+  ios:
+    name: iOS backend
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.112
+
+      - name: Select Xcode
+        run: |
+          xcode=/Applications/Xcode_26.2.app
+          [ -d "$xcode" ] || xcode="$(ls -d /Applications/Xcode_26*.app | grep -iv beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - name: iOS workload
+        timeout-minutes: 20
+        run: dotnet workload install ios --source https://api.nuget.org/v3/index.json
+
+      - name: Build
+        run: |
+          dotnet build src/NT/Platform/MauiNt.Platform.iOS -c Release -v q -nologo -p:OutDir="$RUNNER_TEMP/ios-backend/"
+          mkdir -p artifacts/ios-backend
+          cp "$RUNNER_TEMP/ios-backend/MauiNt.Platform.iOS.dll" artifacts/ios-backend/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maui-nt-ios-backend
+          path: artifacts/ios-backend
+          retention-days: 3
+
   package:
     name: Build and pack
+    needs: ios
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     outputs:
@@ -66,7 +104,7 @@ jobs:
         run: |
           # The fork's Release build needs more than a runner has free: drop toolchains this job never uses.
           sudo rm -rf /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL \
-            /usr/local/lib/android /usr/share/miniconda /usr/local/share/powershell
+            "$ANDROID_HOME/ndk" /usr/share/miniconda /usr/local/share/powershell
           df -h /
 
       - uses: actions/checkout@v4
@@ -105,10 +143,22 @@ jobs:
           dotnet build samples/MauiNtGallery -c Release -v q -nologo
           dotnet build src/NT/Platform/MauiNt.Platform.Browser -c Release -v q -nologo
 
+      # The Android backend (pack-sdk.sh builds it when the android workload is installed), as maui-nt-android.yml
+      # sets it up: the workload, and the SDK platform of net10.0-android in the runner's Android SDK.
+      - name: Android workload and SDK platform
+        run: |
+          dotnet workload install android --source https://api.nuget.org/v3/index.json
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: maui-nt-ios-backend
+          path: artifacts/ios-backend
+
       - name: Pack
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: eng/NT/sdk/pack-sdk.sh --version "$VERSION" --no-android
+        run: eng/NT/sdk/pack-sdk.sh --version "$VERSION" --ios-dll artifacts/ios-backend/MauiNt.Platform.iOS.dll
 
       # IceTeaGroup.MAUI-NT.Templates (templates/README.md): the dotnet new templates, their projects referencing this run's
       # package.
@@ -144,7 +194,7 @@ jobs:
             else
               echo "Built from $GITHUB_SHA; not published (the artifact MAUI-NT-$VERSION only)."
             fi
-            echo "Backends: desktop, remote, browser, iOS (Android is left out: it needs the android workload)."
+            echo "Backends: desktop, remote, browser, Android, iOS (built on macOS)."
             echo
             echo '```xml'
             echo "<PackageReference Include=\"IceTeaGroup.MAUI-NT\" Version=\"$VERSION\" />"

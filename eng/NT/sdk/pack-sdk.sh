@@ -6,7 +6,7 @@
 # (./build.sh -c Release). Applications use it as their MSBuild project SDK (<Project Sdk="IceTeaGroup.MAUI-NT/<version>">);
 # libraries may reference it as a package (<PackageReference Include="IceTeaGroup.MAUI-NT" />).
 #
-#   eng/NT/sdk/pack-sdk.sh [--version <v>] [--out <dir>] [--no-android] [--no-ios]
+#   eng/NT/sdk/pack-sdk.sh [--version <v>] [--out <dir>] [--no-android] [--no-ios | --ios-dll <dll>]
 #
 # The version defaults to <base>-preview.<UTC timestamp>, the base being eng/NT/sdk/VERSION. CI packs
 # <base>-ci.<run number> as a run artifact, and releases for nuget.org (.github/workflows/publish.yml).
@@ -20,7 +20,8 @@
 #                            MAUI (Microsoft.Maui*, forked: drawn, no native platforms), MauiNt*, MauiNt.Platform and
 #                            the desktop and remote backends, for .NET 10
 #   backends/android/        MauiNt.Platform.Android.dll (built here when the android workload is installed)
-#   backends/ios/            MauiNt.Platform.iOS.dll, compiled against the iOS reference assembly (eng/NT/ios)
+#   backends/ios/            MauiNt.Platform.iOS.dll: --ios-dll, built on macOS with the ios workload (the publish
+#                            workflow's iOS job); else compiled against the iOS reference assembly (eng/NT/ios)
 #   backends/browser/        MauiNt.Platform.Browser.dll and its page script, native wait and build targets
 #
 # The NuGet dependencies (SDM, HarfBuzzSharp and its native assets, Clipper2, Microsoft.Extensions.*, and the WebView2
@@ -33,12 +34,14 @@ version=""
 out="$root/artifacts/packages/NT"
 android=1
 ios=1
+ios_dll=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) version="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --no-android) android=0; shift ;;
     --no-ios) ios=0; shift ;;
+    --ios-dll) ios_dll="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -107,8 +110,11 @@ if [ "$android" = 1 ]; then
   fi
 fi
 
-# iOS: compiled against the reference assembly (the macOS build gives the same IL).
-if [ "$ios" = 1 ]; then
+# iOS: the macOS build given with --ios-dll, else compiled against the reference assembly (the same IL).
+if [ "$ios" = 1 ] && [ -n "$ios_dll" ]; then
+  mkdir -p "$stage/backends/ios"
+  cp "$ios_dll" "$stage/backends/ios/"
+elif [ "$ios" = 1 ]; then
   ios_out="$(mktemp -d)"
   CONFIGURATION=Release IOS_COMPILE_OUT="$ios_out" "$root/eng/NT/ios/compile-check.sh" > /dev/null
   mkdir -p "$stage/backends/ios"
