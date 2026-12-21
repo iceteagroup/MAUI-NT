@@ -262,4 +262,16 @@ jobs:
       - name: Push
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+        run: |
+          for p in packages/*.nupkg; do
+            case "$(basename "$p")" in IceTeaGroup.MAUI-NT.AI.*|IceTeaGroup.MAUI-NT.Reactor.*) continue ;; esac
+            dotnet nuget push "$p" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
+          # The add-on packages last: one that nuget.org refuses (a new package ID the key may not create) is reported
+          # and does not stop the release.
+          for p in packages/IceTeaGroup.MAUI-NT.AI.*.nupkg packages/IceTeaGroup.MAUI-NT.Reactor.*.nupkg; do
+            if [ -f "$p" ]; then
+              dotnet nuget push "$p" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate \
+                || echo "::warning::nuget.org refused $(basename "$p")"
+            fi
+          done
