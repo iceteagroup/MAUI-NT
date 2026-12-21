@@ -12,6 +12,8 @@
   <ItemGroup>
     <PackageReference Include="IceTeaGroup.MAUI-NT" Version="$(MauiNtPackageVersion)" />
     <ProjectReference Include="../../MauiNt.Reactor/MauiNt.Reactor.csproj" />
+    <!-- The adapter keeps the core out of its package dependencies (it carries NT.Reactor.dll), so reference it here too. -->
+    <ProjectReference Include="$(NtReactorCoreProject)" />
   </ItemGroup>
 
 </Project>
