@@ -4,6 +4,7 @@ click Inc
 click Inc
 click Inc
 expect-text CounterLabel Counter: 3
+expect-text Stars Stars: 3
 set NameBox Luca
 expect-text Greeting Hello, Luca
 click Agree
@@ -23,4 +24,5 @@ shot $OUT/maui-reactor-details.png
 click Back
 click Reset
 expect-text CounterLabel Counter: 0
+expect-text Stars Stars: 0
 expect-text ChildLabel Child component: 1

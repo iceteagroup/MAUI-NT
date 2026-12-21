@@ -29,3 +29,6 @@ Every public element of MAUI NT and its modern controls has a factory (`Button()
 method per property (`.Text(...)`, `.IsEnabled(false)`), two per event (`.OnClicked(b => ...)`) and one per attached
 property (`.GridRow(1)`). `Navigator.PushAsync(component)` pushes a page rendered from a component. The same model
 is available for WinForms NT (`IceTeaGroup.WinForms-NT.Reactor`) and WPF NT (`IceTeaGroup.WPF-NT.Reactor`).
+
+Your own and third-party controls get the same methods from `[assembly: ReactorWrapper(typeof(MyControl))]`: the
+package includes a source generator that writes them at compile time.

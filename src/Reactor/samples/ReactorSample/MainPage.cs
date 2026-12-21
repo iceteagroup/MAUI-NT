@@ -26,6 +26,7 @@ public sealed class MainPage : ReactorComponent<MainState>
                     VerticalStackLayout().Spacing(8).Padding(new Thickness(20)).Children(
                         Label().Text("NT Reactor on MAUI NT").FontSize(24).AutomationId("Title"),
                         Label().Text($"Counter: {State.Count}").AutomationId("CounterLabel"),
+                        Badge().Caption("Stars").Count(State.Count).AutomationId("Stars"),
                         HorizontalStackLayout().Spacing(8).Children(
                             Button().Text("Increment").AutomationId("Inc").OnClicked(_ => SetState(s => s.Count++)),
                             Button().Text("Reset").AutomationId("Reset").OnClicked(_ => SetState(s => s.Count = 0))),
