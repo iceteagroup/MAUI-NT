@@ -49,7 +49,7 @@ own bridge from the container to the static facades keeps them (an application's
 | `Flashlight` | the camera's torch | not supported |
 | `Geocoding` | `Geocoder` (Android with Google Play), `CLGeocoder` | not supported (an application `Device.Geocoding.Provider` serves both) |
 | `AppActions` | dynamic shortcuts, home screen quick actions | not supported |
-| `Device.AI` (`IChatClient`) | Android: Gemini Nano through ML Kit, with `GeminiNanoChatClient` of Microsoft.Maui.Essentials.AI (API 26+, an AICore device; the model downloaded only by `DownloadModelAsync`); iOS 26+: Apple Intelligence through `Native/NTAI`, a Swift framework built by the `XcodeProject` item (text and streaming; tools, JSON schema and images throw); browser: not supported | not supported |
+| `Device.AI` (`IChatClient`; add-on package `IceTeaGroup.MAUI-NT.AI`, a C# 14 extension member, `DeviceAI.Current` in Visual Basic; [README](../src/NT/MauiNt.AI/README.md)) | Android: Gemini Nano through ML Kit's GenAI Prompt API 1.0.0, called by `Android/NTAIBridge.java`, a Java bridge compiled and bound with the project (API 26+, the application's minimum too, and an AICore device; the model downloaded only by `DownloadModelAsync`); iOS 26+: Apple Intelligence through `iOS/Native/NTAI`, a Swift framework built by the `XcodeProject` item; both: text and streaming (tools, JSON schema and images throw); browser: not supported | not supported |
 | `MainThread` | MAUI NT's UI loop | MAUI NT's UI loop |
 
 ## The `Device` class

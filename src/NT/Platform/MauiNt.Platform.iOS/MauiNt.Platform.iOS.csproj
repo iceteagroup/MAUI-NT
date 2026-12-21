@@ -31,15 +31,4 @@
     <!-- The links and MIME types of the device features (internal to MauiNt.Platform). -->
     <Compile Include="../MauiNt.Platform/Devices/DeviceLinks.cs" Link="Device/DeviceLinks.cs" />
   </ItemGroup>
-
-  <ItemGroup>
-    <!--
-      Device.AI: Apple's on-device model (Foundation Models) has a Swift-only API. Native/NTAI is a small Swift framework
-      that exposes it as Objective-C classes (Device/IosAI.cs calls them through the Objective-C runtime); Xcode builds
-      it with the project, and it ships with the assembly, as Microsoft.Maui.Essentials.AI ships its own bridge.
-    -->
-    <XcodeProject Include="Native/NTAI/NTAI.xcodeproj">
-      <SchemeName>NTAI</SchemeName>
-    </XcodeProject>
-  </ItemGroup>
 </Project>

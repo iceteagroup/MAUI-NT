@@ -3,14 +3,4 @@
   <ItemGroup>
     <PackageReference Include="IceTeaGroup.MAUI-NT" Version="$(MauiNtVersion)" IsImplicitlyDefined="true" />
   </ItemGroup>
-  <!--
-    Device.AI on Android: the Android backend (backends/android, a plain assembly reference) uses Gemini Nano through
-    Microsoft.Maui.Essentials.AI (dotnet/maui-labs, preview; no .NET MAUI dependency).
-  -->
-  <PropertyGroup>
-    <MauiNtEssentialsAIVersion Condition="'$(MauiNtEssentialsAIVersion)' == ''">11.0.0-preview.13.26618.3</MauiNtEssentialsAIVersion>
-  </PropertyGroup>
-  <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'android'">
-    <PackageReference Include="Microsoft.Maui.Essentials.AI" Version="$(MauiNtEssentialsAIVersion)" IsImplicitlyDefined="true" />
-  </ItemGroup>
 </Project>

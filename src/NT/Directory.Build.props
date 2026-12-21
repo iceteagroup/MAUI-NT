@@ -19,8 +19,6 @@
     <NoWarn>$(NoWarn);CS1591;CS1573;CS1574;CS1584;CS1658;CS0419;CS1734;CA1416;NU1603;NU1605</NoWarn>
     <!-- The NT packages float to their newest version (project convention: never pin them). -->
     <SystemDrawingNtVersion>*-*</SystemDrawingNtVersion>
-    <!-- Device.AI: IChatClient (MauiNt.Platform's IPlatformAI, Device.AI). -->
-    <MicrosoftExtensionsAIAbstractionsVersion>10.4.1</MicrosoftExtensionsAIAbstractionsVersion>
     <HarfBuzzSharpVersion>15.0.0.100</HarfBuzzSharpVersion>
     <Clipper2Version>1.5.4</Clipper2Version>
   </PropertyGroup>
