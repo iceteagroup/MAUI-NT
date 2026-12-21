@@ -421,7 +421,8 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 	}
 
 	// hybridwebview.js decodes what it gets (encodeURIComponent on the way out keeps NULs in WebView2).
-	public void SendRawMessage(string message) => View.PostWebMessage(JsonSerializer.Serialize(Uri.EscapeDataString(message)));
+	// The escaped text needs no JSON escapes; JsonSerializer has no reflection in a Native AOT application.
+	public void SendRawMessage(string message) => View.PostWebMessage("\"" + Uri.EscapeDataString(message) + "\"");
 
 	public async Task<string?> EvaluateAsync(string script)
 	{
@@ -460,7 +461,8 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 		string? message;
 		try
 		{
-			message = JsonSerializer.Deserialize<string>(json);
+			using var document = JsonDocument.Parse(json);
+			message = document.RootElement.ValueKind == JsonValueKind.String ? document.RootElement.GetString() : null;
 		}
 		catch (JsonException)
 		{
