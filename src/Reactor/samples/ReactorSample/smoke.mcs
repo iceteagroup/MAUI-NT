@@ -1,0 +1,28 @@
+# NT Reactor on MAUI NT: every interaction re-renders the component; the views are kept.
+expect-text CounterLabel Counter: 0
+click Inc
+click Inc
+click Inc
+expect-text CounterLabel Counter: 3
+expect-text Stars Stars: 3
+set NameBox Luca
+expect-text Greeting Hello, Luca
+click Agree
+expect-text AgreeLabel Agreed
+click Add
+click Add
+expect-text ItemCount Items: 5
+click ChildInc
+expect-text ChildLabel Child component: 1
+expect-text CounterLabel Counter: 3
+shot $OUT/maui-reactor.png
+click Open
+expect-text Passed Counter passed in: 3
+click Toggle
+expect-text ToggleLabel On
+shot $OUT/maui-reactor-details.png
+click Back
+click Reset
+expect-text CounterLabel Counter: 0
+expect-text Stars Stars: 0
+expect-text ChildLabel Child component: 1
