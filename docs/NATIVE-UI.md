@@ -25,6 +25,8 @@ Values are not case sensitive; an unknown value is the default.
 
 Apps can show an open, save or folder dialog themselves with `await MauiNt.Essentials.NtFileDialogs.ShowAsync(new PlatformFileDialogRequest { Kind = ... })` (paths, none when cancelled): the platform's, else MAUI NT's drawn one. `window.GetNativeHandle()` (`MauiNt.NtWindowExtensions`) gives a shown window's HWND (Windows), NSWindow (macOS) or X11 window id (X11), else zero.
 
+`HybridWebView` has the web view's own operations, so an application needs no reflection to reach the engine (Native AOT trims what only reflection uses): `AddUserScript(id, source)` and `RemoveUserScript(id)` (a script that runs in every frame before the page's own, from the next page load on), `Navigate(url)` (an absolute address, such as a local server's, instead of `DefaultFile`), `SetZoom(1.25)` and `SetBackgroundColor(Colors.Transparent)`. Called before the view is shown, they apply to its first page. A page of another origin can't call .NET; `MAUINT_HYBRIDWEBVIEW_ORIGINS` allows a development server's. Android's zoom scales the text only, Windows draws a partly transparent background opaque, and macOS only tells a transparent background from an opaque one.
+
 In a project file:
 
 ```xml

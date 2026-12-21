@@ -19,7 +19,7 @@ public static class NativeWebScripts
     /// returns that value as a JSON string ("null" for undefined, values without JSON form, and thrown exceptions).
     /// </summary>
     public static string JsonResult(string script)
-        => "(function(){try{var r=(0,eval)(" + JsonSerializer.Serialize(script) + ");if(r===undefined)return 'null';var j=JSON.stringify(r);return j===undefined?'null':j;}catch(e){return 'null';}})()";
+        => "(function(){try{var r=(0,eval)(" + JsonSerializer.Serialize(script, WebJson.Default.String) + ");if(r===undefined)return 'null';var j=JSON.stringify(r);return j===undefined?'null':j;}catch(e){return 'null';}})()";
 
     /// <summary>A MIME type from a URI's extension, or "application/octet-stream".</summary>
     public static string ContentTypeOf(string uri)
@@ -77,4 +77,10 @@ public static class NativeWebScripts
         {
         }
     }
+}
+
+/// <summary>JSON strings without reflection, which a Native AOT application's <see cref="JsonSerializer"/> does not have.</summary>
+[System.Text.Json.Serialization.JsonSerializable(typeof(string))]
+internal sealed partial class WebJson : System.Text.Json.Serialization.JsonSerializerContext
+{
 }

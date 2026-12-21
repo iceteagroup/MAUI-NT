@@ -107,7 +107,7 @@ public static class PlatformWeb
 
     /// <summary>The script that hands a posted message to the page (see <see cref="BridgeScript"/>).</summary>
     public static string DispatchScript(string json)
-        => "(function(){var w=window.chrome&&window.chrome.webview;if(w&&w.__dispatch)w.__dispatch(" + System.Text.Json.JsonSerializer.Serialize(json) + ");})();";
+        => "(function(){var w=window.chrome&&window.chrome.webview;if(w&&w.__dispatch)w.__dispatch(" + System.Text.Json.JsonSerializer.Serialize(json, WebJson.Default.String) + ");})();";
 }
 
 /// <summary>A web engine that cannot create anything: <see cref="IsAvailable"/> says why.</summary>

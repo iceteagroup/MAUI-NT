@@ -109,6 +109,11 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 		[nameof(IHybridWebView.EvaluateJavaScriptAsync)] = MapEvaluateJavaScriptAsync,
 		[nameof(IHybridWebView.InvokeJavaScriptAsync)] = MapInvokeJavaScriptAsync,
 		[nameof(IHybridWebView.SendRawMessage)] = MapSendRawMessage,
+		[nameof(HybridWebView.AddUserScript)] = MapAddUserScript,
+		[nameof(HybridWebView.RemoveUserScript)] = MapRemoveUserScript,
+		[nameof(HybridWebView.Navigate)] = MapNavigate,
+		[nameof(HybridWebView.SetZoom)] = MapSetZoom,
+		[nameof(HybridWebView.SetBackgroundColor)] = MapSetBackgroundColor,
 	};
 
 	public HybridWebViewHandler() : base(Mapper, CommandMapper)
@@ -131,6 +136,16 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 		{
 			web.RawMessageReceived += OnRawMessage;
 			web.InvokeDotNetRequested += OnInvokeDotNet;
+			// What the application set before now, ahead of the first page (MapSource).
+			if (VirtualView is HybridWebView view)
+			{
+				foreach (var script in view.UserScripts)
+					web.AddUserScript(script.Key, script.Value);
+				if (view.Zoom is { } zoom)
+					web.SetZoom(zoom);
+				if (view.PageBackgroundColor is { } color)
+					web.SetBackgroundColor(color);
+			}
 		}
 		platformView.Native = web;
 	}
@@ -162,15 +177,19 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 		handler._source = source;
 		if (handler._loaded.Task.IsCompleted)
 			handler._loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
-		_ = handler.LoadAsync(web, source);
+		_ = handler.LoadAsync((view as HybridWebView)?.TakePendingNavigation() is { } url ? web.NavigateAsync(url) : web.LoadAsync(source));
 	}
 
-	async Task LoadAsync(IMgHybridWebView web, string source)
+	async Task LoadAsync(Task load)
 	{
 		try
 		{
-			await web.LoadAsync(source);
+			await load;
 			_loaded.TrySetResult();
+		}
+		catch (OperationCanceledException)
+		{
+			// Another page replaced this one before it loaded: that one's load ends the wait.
 		}
 		catch (Exception ex)
 		{
@@ -238,6 +257,36 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 		{
 			MgDiagnostics.ReportUnhandled("HybridWebView.SendRawMessage", ex);
 		}
+	}
+
+	static void MapAddUserScript(HybridWebViewHandler handler, IHybridWebView view, object? args)
+	{
+		if (args is KeyValuePair<string, string> script)
+			handler.Web?.AddUserScript(script.Key, script.Value);
+	}
+
+	static void MapRemoveUserScript(HybridWebViewHandler handler, IHybridWebView view, object? args)
+	{
+		if (args is string id)
+			handler.Web?.RemoveUserScript(id);
+	}
+
+	static void MapNavigate(HybridWebViewHandler handler, IHybridWebView view, object? args)
+	{
+		if (args is string url && handler.Web is { } web)
+			_ = handler.LoadAsync(web.NavigateAsync(url));
+	}
+
+	static void MapSetZoom(HybridWebViewHandler handler, IHybridWebView view, object? args)
+	{
+		if (args is double zoom)
+			handler.Web?.SetZoom(zoom);
+	}
+
+	static void MapSetBackgroundColor(HybridWebViewHandler handler, IHybridWebView view, object? args)
+	{
+		if (args is Color color)
+			handler.Web?.SetBackgroundColor(color);
 	}
 
 	void OnRawMessage(object? sender, string message) => CurrentView?.RawMessageReceived(message);

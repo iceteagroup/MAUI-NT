@@ -210,9 +210,9 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 	}
 
 	public void OnNavigationCompleted(ulong navigationId, bool success, int httpStatusCode, PlatformWebError error)
-		=> OnUi(() => NavigationCompleted(success));
+		=> OnUi(() => NavigationCompleted(success, error));
 
-	protected abstract void NavigationCompleted(bool success);
+	protected abstract void NavigationCompleted(bool success, PlatformWebError error);
 
 	public void OnTitleChanged(string title)
 	{
@@ -341,7 +341,7 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 
 	protected override void SourceChanged(string uri) => _source = uri;
 
-	protected override void NavigationCompleted(bool success)
+	protected override void NavigationCompleted(bool success, PlatformWebError error)
 	{
 		if (success)
 			Navigated?.Invoke(this, _source);
@@ -361,6 +361,8 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 	readonly ConcurrentDictionary<string, Action<PlatformWebResponse?>> _invocations = new();
 	readonly Dictionary<string, TaskCompletionSource<string?>> _scripts = new();
 	TaskCompletionSource? _loading;
+	string _url = "";
+	int _replaced;
 	int _nextId;
 
 	internal NtHybridWebView(IPlatformWindow window) : base(window, true)
@@ -371,22 +373,43 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 
 	public event EventHandler<(string Id, string Body)>? InvokeDotNetRequested;
 
-	public Task LoadAsync(string pageUrl)
+	public Task LoadAsync(string pageUrl) => NavigateAsync(Origin + pageUrl.TrimStart('/'));
+
+	public Task NavigateAsync(string url)
 	{
-		_loading?.TrySetCanceled();
+		if (_loading?.TrySetCanceled() == true)
+			_replaced++;
+		_url = url;
 		var loading = _loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		View.Navigate(Origin + pageUrl.TrimStart('/'));
+		View.Navigate(url);
 		return loading.Task;
 	}
 
-	protected override void NavigationCompleted(bool success)
+	protected override void NavigationCompleted(bool success, PlatformWebError error)
 	{
+		// The end of a page this load replaced, not of this load.
+		if (_replaced > 0 && error == PlatformWebError.OperationCanceled)
+		{
+			_replaced--;
+			return;
+		}
 		// As on .NET MAUI's platforms, a page that fails (a missing file) still ends the load: the view shows the error.
 		if (!success && _loading is not null)
-			Console.Error.WriteLine("MAUI NT: the HybridWebView page did not load (is it in Resources/Raw?).");
+			Console.Error.WriteLine(_url.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)
+				? "MAUI NT: the HybridWebView page did not load (is it in Resources/Raw?)."
+				: $"MAUI NT: the HybridWebView page did not load ({error}).");
+		_replaced = 0;
 		_loading?.TrySetResult();
 		_loading = null;
 	}
+
+	public void AddUserScript(string id, string source) => View.AddUserScript(id, source);
+
+	public void RemoveUserScript(string id) => View.RemoveUserScript(id);
+
+	public void SetZoom(double zoom) => View.SetZoom(zoom);
+
+	public void SetBackgroundColor(Microsoft.Maui.Graphics.Color color) => View.SetBackgroundColor(color.ToUint());
 
 	public void InvokeResult(string id, string json)
 	{
@@ -398,7 +421,8 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 	}
 
 	// hybridwebview.js decodes what it gets (encodeURIComponent on the way out keeps NULs in WebView2).
-	public void SendRawMessage(string message) => View.PostWebMessage(JsonSerializer.Serialize(Uri.EscapeDataString(message)));
+	// The escaped text needs no JSON escapes; JsonSerializer has no reflection in a Native AOT application.
+	public void SendRawMessage(string message) => View.PostWebMessage("\"" + Uri.EscapeDataString(message) + "\"");
 
 	public async Task<string?> EvaluateAsync(string script)
 	{
@@ -437,7 +461,8 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 		string? message;
 		try
 		{
-			message = JsonSerializer.Deserialize<string>(json);
+			using var document = JsonDocument.Parse(json);
+			message = document.RootElement.ValueKind == JsonValueKind.String ? document.RootElement.GetString() : null;
 		}
 		catch (JsonException)
 		{
