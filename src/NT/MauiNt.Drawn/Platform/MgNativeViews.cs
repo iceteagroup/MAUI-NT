@@ -34,12 +34,23 @@ public interface IMgHybridWebView : IMgNativeView
 	/// <summary>window.HybridWebView.InvokeDotNet: a request id and its JSON body; answer with <see cref="InvokeResult"/>.</summary>
 	event EventHandler<(string Id, string Body)>? InvokeDotNetRequested;
 
+	/// <summary>Shows a page of the app's files; completes when it loaded or failed.</summary>
 	Task LoadAsync(string pageUrl);
+	/// <summary>Shows the page at an absolute address; completes when it loaded or failed.</summary>
+	Task NavigateAsync(string url);
 	void InvokeResult(string id, string json);
 	void SendRawMessage(string message);
 	/// <summary>The script's value as JSON, or null when it throws or has none (as .NET MAUI's native platforms report it).</summary>
 	Task<string?> EvaluateAsync(string script);
 	Task<string?> InvokeAsync(string methodName, string argumentsJson);
+
+	/// <summary>Adds (or replaces) a script that runs in every frame when its document is created.</summary>
+	void AddUserScript(string id, string source);
+	void RemoveUserScript(string id);
+	/// <summary>The page's zoom (1 is 100%).</summary>
+	void SetZoom(double zoom);
+	/// <summary>The color behind the page (alpha 0 is transparent).</summary>
+	void SetBackgroundColor(Color color);
 }
 
 /// <summary>

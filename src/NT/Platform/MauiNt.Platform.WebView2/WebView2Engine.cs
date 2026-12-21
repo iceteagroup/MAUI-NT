@@ -399,10 +399,11 @@ internal sealed class WebView2View : IPlatformWebView
 
     public void SetBackgroundColor(uint argb)
     {
-        _background = argb;
+        // WebView2 refuses a color that is neither opaque nor fully transparent.
+        _background = argb >> 24 == 0 ? argb : argb | 0xFF000000;
         if (_controller is { } controller)
         {
-            controller.DefaultBackgroundColor = System.Drawing.Color.FromArgb(unchecked((int)argb));
+            controller.DefaultBackgroundColor = System.Drawing.Color.FromArgb(unchecked((int)_background));
         }
     }
 

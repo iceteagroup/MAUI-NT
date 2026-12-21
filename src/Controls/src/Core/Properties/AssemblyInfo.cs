@@ -4,6 +4,7 @@ using Microsoft.Maui.Controls.Internals;
 
 [assembly: InternalsVisibleTo("Core.Benchmarks")]
 [assembly: InternalsVisibleTo("MauiNt")] // MAUI NT: its UI loop for Device's device modules (Device.UiLoop)
+[assembly: InternalsVisibleTo("MauiNt.Drawn")] // MAUI NT: its HybridWebView handler (what was set before it connected)
 [assembly: InternalsVisibleTo("Microsoft.AspNetCore.Components.WebView.Maui")]
 
 [assembly: InternalsVisibleTo("iOSUnitTests")]

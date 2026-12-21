@@ -256,4 +256,9 @@ static Microsoft.Maui.Controls.Device.Vibration.get -> MauiNt.Devices.DeviceVibr
 ~static Microsoft.Maui.Controls.ResourceDictionary.CreateMergedDictionary<T>(Microsoft.Maui.Controls.ResourceDictionary mergeTarget) -> T
 Microsoft.Maui.Controls.Application.ThemeMode.get -> string?
 Microsoft.Maui.Controls.Application.ThemeMode.set -> void
+Microsoft.Maui.Controls.HybridWebView.AddUserScript(string! id, string! source) -> void
+Microsoft.Maui.Controls.HybridWebView.Navigate(string! url) -> void
+Microsoft.Maui.Controls.HybridWebView.RemoveUserScript(string! id) -> void
+Microsoft.Maui.Controls.HybridWebView.SetBackgroundColor(Microsoft.Maui.Graphics.Color! color) -> void
+Microsoft.Maui.Controls.HybridWebView.SetZoom(double zoom) -> void
 static readonly Microsoft.Maui.Controls.Application.ThemeModeProperty -> Microsoft.Maui.Controls.BindableProperty!

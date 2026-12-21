@@ -1,10 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.Tasks;
+using Microsoft.Maui.Graphics;
 
 namespace Microsoft.Maui.Controls
 {
@@ -170,6 +172,101 @@ namespace Microsoft.Maui.Controls
 				{
 					Message = rawMessage,
 				});
+		}
+
+		// MAUI NT: the web view's own operations. The handler applies what was set before it connected, ahead of the
+		// first page, and applies it again when the view gets a new handler.
+		readonly Dictionary<string, string> _userScripts = new(StringComparer.Ordinal);
+		string? _pendingNavigation;
+
+		internal IReadOnlyDictionary<string, string> UserScripts => _userScripts;
+
+		internal double? Zoom { get; private set; }
+
+		internal Color? PageBackgroundColor { get; private set; }
+
+		// The address given to Navigate before there was a handler; the handler that connects takes it once.
+		internal string? TakePendingNavigation()
+		{
+			var url = _pendingNavigation;
+			_pendingNavigation = null;
+			return url;
+		}
+
+		/// <summary>
+		/// MAUI NT: adds a script that runs in every frame when its document is created, before the page's own scripts. It
+		/// runs from the next page load on, on every page the view shows, not only the application's. A script added with
+		/// the same <paramref name="id"/> is replaced.
+		/// </summary>
+		/// <param name="id">The name to remove or replace the script with.</param>
+		/// <param name="source">The JavaScript source.</param>
+		public void AddUserScript(string id, string source)
+		{
+			_ = id ?? throw new ArgumentNullException(nameof(id));
+			_ = source ?? throw new ArgumentNullException(nameof(source));
+
+			_userScripts[id] = source;
+			Handler?.Invoke(nameof(AddUserScript), new KeyValuePair<string, string>(id, source));
+		}
+
+		/// <summary>
+		/// MAUI NT: removes a script added with <see cref="AddUserScript"/>. The page shown now keeps what the script did.
+		/// </summary>
+		/// <param name="id">The script's name; an unknown one is ignored.</param>
+		public void RemoveUserScript(string id)
+		{
+			_ = id ?? throw new ArgumentNullException(nameof(id));
+
+			if (_userScripts.Remove(id))
+				Handler?.Invoke(nameof(RemoveUserScript), id);
+		}
+
+		/// <summary>
+		/// MAUI NT: shows the page at an absolute address, such as a local server's, instead of <see cref="DefaultFile"/>.
+		/// Called before the view has a handler, it is the first page shown. Only the application's own pages can send
+		/// messages to .NET and invoke its methods.
+		/// </summary>
+		/// <param name="url">The absolute address.</param>
+		/// <exception cref="ArgumentException"><paramref name="url"/> is not an absolute address.</exception>
+		public void Navigate(string url)
+		{
+			_ = url ?? throw new ArgumentNullException(nameof(url));
+			if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+				throw new ArgumentException("The address must be absolute.", nameof(url));
+
+			// Escaped: the system's web view on macOS takes no address with a space in it.
+			url = uri.AbsoluteUri;
+
+			if (Handler is { } handler)
+				handler.Invoke(nameof(Navigate), url);
+			else
+				_pendingNavigation = url;
+		}
+
+		/// <summary>MAUI NT: sets the zoom of the page (1 is 100%).</summary>
+		/// <param name="zoom">The zoom factor, more than 0.</param>
+		public void SetZoom(double zoom)
+		{
+			if (!(zoom > 0) || double.IsInfinity(zoom))
+				throw new ArgumentOutOfRangeException(nameof(zoom));
+
+			Zoom = zoom;
+			Handler?.Invoke(nameof(SetZoom), zoom);
+		}
+
+		/// <summary>
+		/// MAUI NT: sets the color the web view shows behind the page, where the page draws no background;
+		/// <see cref="Colors.Transparent"/> shows what is under the view. <see cref="VisualElement.BackgroundColor"/> is
+		/// the color under the web view.
+		/// </summary>
+		/// <remarks>
+		/// Windows draws a partly transparent color opaque; on macOS the web view only tells transparent from opaque.
+		/// </remarks>
+		/// <param name="color">The color.</param>
+		public void SetBackgroundColor(Color color)
+		{
+			PageBackgroundColor = color ?? throw new ArgumentNullException(nameof(color));
+			Handler?.Invoke(nameof(SetBackgroundColor), color);
 		}
 
 		// The empty summary lets ECMA inherit it after mdoc replaces the legacy unqualified inheritdoc.
