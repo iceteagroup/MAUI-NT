@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    MauiNt.AI is a plain SDK project, as the Android and iOS backends: this file replaces the repository's
+    Directory.Build.props (Arcade, the toolkit build settings), which do not support the android and ios target
+    frameworks.
+  -->
+  <PropertyGroup>
+    <MauiNtRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../'))</MauiNtRoot>
+    <BaseIntermediateOutputPath>$(MauiNtRoot)artifacts/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MauiNtRoot)artifacts/bin/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>
