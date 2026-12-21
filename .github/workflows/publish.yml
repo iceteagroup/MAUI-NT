@@ -181,6 +181,25 @@ jobs:
           rm -f artifacts/packages/runner/*.symbols.nupkg
           cp "artifacts/packages/runner/IceTeaGroup.MAUI-NT.Runner.$VERSION.nupkg" artifacts/packages/NT/
 
+      # IceTeaGroup.MAUI-NT.Reactor (docs/REACTOR.md): the NT Reactor adapter with the core from the src/Reactor/core
+      # submodule (iceteagroup/Reactor-NT.Core), as reactor.yml packs it, with the same version.
+      - name: Pack NT Reactor (IceTeaGroup.MAUI-NT.Reactor)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git submodule update --init --depth 1 src/Reactor/core
+          dotnet pack src/Reactor/MauiNt.Reactor -c Release -nologo -v q -o artifacts/packages/NT -p:ReactorVersion="$VERSION"
+
+      # IceTeaGroup.MAUI-NT.AI (src/NT/MauiNt.AI, Device.AI), with the same version: net10.0 and Android, built here
+      # against this run's Microsoft.Maui.Controls.dll (eng/NT/sdk/pack-ai.sh). iOS is not in it yet (it needs the Swift
+      # bridge built on macOS): iOS applications get the net10.0 assembly, where Device.AI.IsSupported is false.
+      - name: Pack Device.AI (IceTeaGroup.MAUI-NT.AI)
+        # First run of this step: a failure leaves the AI package out of this release instead of stopping it.
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: eng/NT/sdk/pack-ai.sh --version "$VERSION" --out artifacts/packages/NT
+
       - name: Summary
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -209,6 +228,8 @@ jobs:
           path: |
             artifacts/packages/NT/IceTeaGroup.MAUI-NT.${{ steps.version.outputs.version }}.nupkg
             artifacts/packages/NT/IceTeaGroup.MAUI-NT.Runner.${{ steps.version.outputs.version }}.nupkg
+            artifacts/packages/NT/IceTeaGroup.MAUI-NT.Reactor.${{ steps.version.outputs.version }}.nupkg
+            artifacts/packages/NT/IceTeaGroup.MAUI-NT.AI.${{ steps.version.outputs.version }}.nupkg
             artifacts/packages/NT/IceTeaGroup.MAUI-NT.Templates.*.nupkg
           retention-days: 14
 
