@@ -72,7 +72,7 @@ pkg="$work/package"
 mkdir -p "$pkg"
 for s in "${fromStages[@]}"; do cp -r "$s/." "$pkg/"; done
 cp "$project/README.md" "$pkg/README.md"
-cp "$root/eng/NT/sdk/nuget/iceteagroup-icon.png" "$pkg/iceteagroup-icon.png"
+cp "$root/eng/NT/sdk/nuget/maui-nt-icon.png" "$pkg/maui-nt-icon.png"
 
 # The dependencies of each target framework in the package (the Java libraries ML Kit needs: those of the project).
 python3 - "$project/MauiNt.AI.csproj" "$pkg" "$id" "$version" > "$work/$id.nuspec" <<'PY'
@@ -103,7 +103,7 @@ print(f'''<?xml version="1.0" encoding="utf-8"?>
     <projectUrl>https://github.com/iceteagroup/MAUI-NT</projectUrl>
     <repository type="git" url="https://github.com/iceteagroup/MAUI-NT" />
     <readme>README.md</readme>
-    <icon>iceteagroup-icon.png</icon>
+    <icon>maui-nt-icon.png</icon>
     <tags>MAUI MAUI-NT Android iOS AI LLM on-device Gemini-Nano Apple-Intelligence Foundation-Models Microsoft.Extensions.AI IChatClient</tags>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <dependencies>

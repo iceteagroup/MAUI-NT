@@ -46,8 +46,8 @@
     <Description>maui-nt, the MAUI NT runner: runs MAUI NT applications on any backend, inspects them (maui-nt check), drives them for AI agents and scripts (maui-nt mcp) and serves them to web browsers (maui-nt serve).</Description>
     <!-- The nuget.org page (README.md next to this file); Directory.Build.targets' generated README is then left out. -->
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- The Ice Tea Group icon, as on every NT package, not MAUI's (Directory.Build.props; Arcade packs this file). -->
-    <PackageIconFullPath>$(MSBuildThisFileDirectory)..\..\..\eng\NT\sdk\nuget\iceteagroup-icon.png</PackageIconFullPath>
+    <!-- The MAUI NT icon, as on every MAUI NT package, not MAUI's (Directory.Build.props; Arcade packs this file). -->
+    <PackageIconFullPath>$(MSBuildThisFileDirectory)..\..\..\eng\NT\sdk\nuget\maui-nt-icon.png</PackageIconFullPath>
   </PropertyGroup>
   <ItemGroup Condition="'$(MauiNtRunnerTool)' == 'true'">
     <None Include="README.md" Pack="true" PackagePath="\" />

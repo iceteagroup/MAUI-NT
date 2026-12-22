@@ -86,7 +86,7 @@ cp "$root/eng/NT/sdk/buildTransitive/"* "$stage/buildTransitive/"
 cp "$root/eng/NT/sdk/buildMultiTargeting/"* "$stage/buildMultiTargeting/"
 # The nuget.org page, with the version of this package.
 sed "s/@VERSION@/$version/g" "$root/eng/NT/sdk/nuget/README.md" > "$stage/README.md"
-cp "$root/eng/NT/sdk/nuget/iceteagroup-icon.png" "$stage/"
+cp "$root/eng/NT/sdk/nuget/maui-nt-icon.png" "$stage/"
 
 # Browser.
 browser_src="$root/src/NT/Platform/MauiNt.Platform.Browser"
@@ -155,7 +155,7 @@ cat > "$stage/MAUI-NT.nuspec" <<NUSPEC
     <description>.NET MAUI drawn on every platform: MAUI's controls and XAML rendered by MAUI NT (SDM), on the NT platform layer (X11, Wayland, Windows, macOS, SDL, headless, remote, browser, Android, iOS), with modern controls, themes, MCP automation and MAUI Essentials on NT's device layer. Use it as the project SDK: &lt;Project Sdk="IceTeaGroup.MAUI-NT/$version"&gt;.</description>
     <projectUrl>https://github.com/iceteagroup/MAUI-NT</projectUrl>
     <readme>README.md</readme>
-    <icon>iceteagroup-icon.png</icon>
+    <icon>maui-nt-icon.png</icon>
     <tags>maui maui-nt cross-platform drawn ui</tags>
     <packageTypes>
       <packageType name="MSBuildSdk" />
@@ -193,7 +193,7 @@ files = """  <files>
     <file src="buildTasks/**" target="buildTasks" />
     <file src="backends/**" target="backends" />
     <file src="README.md" target="" />
-    <file src="iceteagroup-icon.png" target="" />
+    <file src="maui-nt-icon.png" target="" />
   </files>
 </package>"""
 open(path, "w").write(text.replace("</package>", files))
