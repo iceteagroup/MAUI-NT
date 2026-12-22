@@ -603,7 +603,8 @@ public class MgView
 		if ((shadowFilter is not null && !backgroundCasts) || _opacity < 1)
 		{
 			var layerPaint = new RenderPaint { ImageFilter = backgroundCasts ? null : shadowFilter, Color = RenderColors.Black.WithAlpha((byte)(Math.Min(1, _opacity) * 255)) };
-			canvas.SaveLayer(layerPaint);
+			// (the layer is as large as what the node paints: without bounds it is as large as the window, for the smallest icon)
+			canvas.SaveLayer(PaintExtent(), layerPaint);
 		}
 
 		if (_clip is not null)
@@ -641,6 +642,33 @@ public class MgView
 		if (_root is { ShowFocusRings: true } root && root.FocusedView == this && DrawsDefaultFocusRing)
 			Controls.MgControlChrome.DrawFocusRing(canvas, Bounds, FocusRingRadius);
 		canvas.RestoreToCount(save);
+	}
+
+	/// <summary>
+	/// Where the node and its descendants can paint, in local coordinates: what <see cref="UpdatePaint"/> works out in
+	/// window units, for a canvas that need not be the window's (a snapshot, a designer's viewport).
+	/// </summary>
+	RenderRect PaintExtent()
+	{
+		var extent = PaintBounds.ToRenderRect();
+		if (_children.Count > 0)
+		{
+			var children = RenderRect.Empty;
+			foreach (var child in _children)
+			{
+				if (child._isVisible && child._opacity > 0 && child._frame is { Width: >= 0, Height: >= 0 })
+					children = MgDamage.Union(children, child.LocalTransform.MapRect(child.PaintExtent()));
+			}
+			if (!children.IsEmpty)
+				children.Offset((float)-_childrenOffset.X, (float)-_childrenOffset.Y);
+			extent = MgDamage.Union(extent, ChildClipBounds is { } clip ? MgDamage.Intersect(children, clip.ToRenderRect()) : children);
+		}
+		if (_shadow is not null)
+		{
+			var outset = MgDamage.ShadowExtent(_shadow);
+			extent.Inflate(outset, outset);
+		}
+		return extent;
 	}
 
 	/// <summary>Clips the children before they draw. Clips to the bounds when <see cref="ClipsToBounds"/> is set.</summary>
