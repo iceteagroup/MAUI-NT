@@ -246,7 +246,7 @@ jobs:
   ai:
     name: Device.AI (IceTeaGroup.MAUI-NT.AI)
     needs: package
-    runs-on: macos-15
+    runs-on: macos-15-intel  # macOS arm64 runners had no capacity on 2026-12-21/22; this image has Xcode 26 too
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
