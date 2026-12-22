@@ -111,8 +111,10 @@ public abstract class MgMauiApplication : IPlatformApplication
 
 	public void ActivateWindow(IWindow window)
 	{
-		if (_windows.TryGetValue(window, out var entry))
-			OnWindowActivated(entry.Root);
+		if (!_windows.TryGetValue(window, out var entry))
+			return;
+		(entry.Host as IMgActivatableWindowHost)?.Activate();
+		OnWindowActivated(entry.Root);
 	}
 
 	/// <summary>The host's platform window was closed (by the user or by <see cref="CloseWindow"/>).</summary>

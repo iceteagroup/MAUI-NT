@@ -16,22 +16,30 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 	public MgLabelView()
 	{
 		Semantics.Role = MgSemanticRole.Text;
+		// (before the gestures of the view, which take the press of a label that is tapped: a click taps it still, a drag selects)
+		PointerPressed += OnSelectionPressed;
+		PointerMoved += OnSelectionMoved;
+		PointerReleased += OnSelectionReleased;
 	}
 
 	/// <summary>Sets plain text in one style.</summary>
 	public void SetText(string? text, TextStyle style)
 	{
+		var before = Text;
 		_style = style;
 		_spans = [new TextSpan(text ?? "", style)];
 		Changed();
+		Root?.LabelSelection.TextChanged(this, before);
 	}
 
 	/// <summary>Sets formatted text: spans each with their own style.</summary>
 	public void SetSpans(IReadOnlyList<TextSpan> spans, TextStyle defaultStyle)
 	{
+		var before = Text;
 		_style = defaultStyle;
 		_spans = spans;
 		Changed();
+		Root?.LabelSelection.TextChanged(this, before);
 	}
 
 	public TextLayoutOptions Options
@@ -168,6 +176,120 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 		return layout.IndexAt(new Point(local.X - origin.X, local.Y - origin.Y), (float)TextWidth);
 	}
 
+	// ── Selection (MgText.IsSelectable) ─────────────────────────────────────
+
+	bool _selectable;
+	bool _selecting;
+	bool _dragged;
+	Point _pressed;
+
+	/// <summary>Whether the pointer selects this text (<see cref="MgText.IsSelectableProperty"/>).</summary>
+	public bool IsSelectable
+	{
+		get => _selectable;
+		set
+		{
+			if (_selectable == value)
+				return;
+			_selectable = value;
+			if (!value)
+				Root?.LabelSelection.Forget(this);
+			if (value && Cursor == MgCursor.Default)
+				Cursor = MgCursor.IBeam;
+			else if (!value && Cursor == MgCursor.IBeam)
+				Cursor = MgCursor.Default;
+		}
+	}
+
+	protected override bool HitTestSelf(Point point) => _selectable || base.HitTestSelf(point);
+
+	// (a label that was clicked has the keyboard for Ctrl+C: it is no field, so it has no ring)
+	protected internal override bool DrawsDefaultFocusRing => !_selectable || Semantics.Tap is not null;
+
+	protected internal override MgTextSelection? SemanticTextSelection
+		=> _selectable && Root?.LabelSelection.RangeOf(this) is { } range && range.End > range.Start ? new MgTextSelection(range.Start, range.End - range.Start) : null;
+
+	int IndexAt(MgPointerEventArgs e) => Math.Max(0, ((IMgSemanticText)this).GetOffsetAtPoint(e.WindowPosition));
+
+	void OnSelectionPressed(object? sender, MgPointerEventArgs e)
+	{
+		// A finger scrolls what the text stands in, and its long press is the context menu's.
+		if (!_selectable || e.Device == MgPointerDevice.Touch || Root is not { } root)
+			return;
+		if (e.Buttons.HasFlag(MgPointerButtons.Secondary))
+		{
+			var (start, end) = root.LabelSelection.RangeOf(this);
+			// what is not selected leaves the press to the menu of the view, or of one around it
+			e.Handled |= end > start;
+			return;
+		}
+		if (!e.Buttons.HasFlag(MgPointerButtons.Primary))
+			return;
+		_selecting = true;
+		_dragged = false;
+		_pressed = e.WindowPosition;
+		root.LabelSelection.Begin(this, IndexAt(e), e.ClickCount, e.Modifiers.HasFlag(MgKeyModifiers.Shift));
+		e.Handled = true;
+	}
+
+	void OnSelectionMoved(object? sender, MgPointerEventArgs e)
+	{
+		if (!_selecting || Root is not { } root)
+			return;
+		var (dx, dy) = (e.WindowPosition.X - _pressed.X, e.WindowPosition.Y - _pressed.Y);
+		// (a click's own jitter is no drag)
+		_dragged |= dx * dx + dy * dy >= 9;
+		if (_dragged)
+			root.LabelSelection.DragTo(e.WindowPosition);
+	}
+
+	void OnSelectionReleased(object? sender, MgPointerEventArgs e)
+	{
+		_selecting = false;
+		if (!_selectable || !e.Buttons.HasFlag(MgPointerButtons.Secondary) || Root is not { } root)
+			return;
+		var (start, end) = root.LabelSelection.RangeOf(this);
+		if (end <= start)
+			return;
+		var apple = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || MgPlatform.IsApple;
+		e.Handled = MgContextFlyouts.Show(root,
+		[
+			new MgMenuEntry { Text = "Copy", Shortcut = apple ? "\u2318C" : "Ctrl+C", Invoked = () => CopySelection(root) },
+			new MgMenuEntry { Text = "Select All", Shortcut = apple ? "\u2318A" : "Ctrl+A", Invoked = () => root.LabelSelection.SelectAll(this) },
+		], e.WindowPosition);
+	}
+
+	protected override void OnPointerCanceled(MgPointerEventArgs e)
+	{
+		_selecting = false;
+		base.OnPointerCanceled(e);
+	}
+
+	protected override void OnKeyDown(MgKeyEventArgs e)
+	{
+		if (!_selectable || Root is not { } root)
+			return;
+		var selection = root.LabelSelection;
+		if (e.Command && e.Key is "c" or "C" && !selection.IsEmpty)
+			CopySelection(root);
+		else if (e.Command && e.Key is "a" or "A")
+			selection.SelectAll(this);
+		else if (e.Key == "Escape" && !selection.IsEmpty)
+			selection.Clear();
+		else
+			return;
+		e.Handled = true;
+	}
+
+	static void CopySelection(MgRoot root) => _ = root.Host.Clipboard.SetTextAsync(root.LabelSelection.Text);
+
+	protected override void OnFocusChanged(bool focused)
+	{
+		base.OnFocusChanged(focused);
+		if (!focused && _selectable)
+			Root?.LabelSelection.Clear();
+	}
+
 	protected override void OnDraw(MgCanvas canvas)
 	{
 		var width = Width - _padding.HorizontalThickness;
@@ -177,6 +299,13 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 		var y = TextOrigin(layout).Y - _padding.Top;
 		var save = canvas.Save();
 		canvas.ClipRect(Bounds.ToRenderRect());
+		if (_selectable && Root?.LabelSelection.RangeOf(this) is { } selected && selected.End > selected.Start)
+		{
+			var fill = new RenderPaint { Color = MgTheme.Current.Primary.WithOpacity(0.3) };
+			var (left, top) = ((float)_padding.Left, (float)(_padding.Top + y));
+			foreach (var rect in layout.SelectionRects(selected.Start, selected.End, (float)width))
+				canvas.DrawRect(new RenderRect(left + (float)rect.Left, top + (float)rect.Top, left + (float)rect.Right, top + (float)rect.Bottom), fill);
+		}
 		layout.Draw(canvas, (float)_padding.Left, (float)(_padding.Top + y), (float)width, IsEffectivelyEnabled ? 1 : MgTheme.Current.DisabledOpacity);
 		canvas.RestoreToCount(save);
 	}

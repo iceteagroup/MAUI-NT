@@ -57,6 +57,27 @@ public sealed partial class MgRoot : MgView
 
 	public MgView? FocusedView { get; private set; }
 
+	/// <summary>What is selected in the window's selectable labels (<see cref="MgText"/>).</summary>
+	internal MgLabelSelection LabelSelection { get; } = new();
+
+	/// <summary>The text that is selected in the window's selectable labels, as Ctrl+C copies it; empty when nothing is.</summary>
+	public string SelectedText => LabelSelection.Text;
+
+	/// <summary>
+	/// Gives the keyboard to a selectable label that was pressed, for Ctrl+C. It isn't focusable otherwise (<see cref="MgView.IsFocusable"/>
+	/// would make it a stop for Tab and for a screen reader), so <see cref="Focus"/> doesn't take it.
+	/// </summary>
+	void FocusLabel(MgView label)
+	{
+		if (FocusedView == label)
+			return;
+		var old = FocusedView;
+		FocusedView = label;
+		old?.RaiseFocusChanged(false);
+		label.RaiseFocusChanged(true);
+		UpdateTextInputState();
+	}
+
 	/// <summary>True after keyboard navigation, false after a click: controls draw focus rings only when it is set.</summary>
 	public bool ShowFocusRings { get; private set; }
 
@@ -271,6 +292,8 @@ public sealed partial class MgRoot : MgView
 
 	internal void OnViewDetached(MgView view)
 	{
+		if (view is Controls.MgLabelView label)
+			LabelSelection.Forget(label);
 		if (FocusedView == view)
 			Focus(null);
 		foreach (var state in _pointers.Values.Where(s => s.Capture == view))
@@ -988,10 +1011,15 @@ public sealed partial class MgRoot : MgView
 
 		// Clicking moves focus to the nearest focusable ancestor; clicking elsewhere clears it.
 		var focusTarget = target;
-		while (focusTarget is not null && !focusTarget.IsFocusable)
+		while (focusTarget is not null && !focusTarget.IsFocusable && !SelectsText(focusTarget, device))
 			focusTarget = focusTarget.Parent;
 		if (button == MgPointerButtons.Primary || device != MgPointerDevice.Mouse)
-			Focus(focusTarget);
+		{
+			if (focusTarget is { IsFocusable: false, IsEffectivelyEnabled: true })
+				FocusLabel(focusTarget);
+			else
+				Focus(focusTarget);
+		}
 
 		// A touch or pen press may become a long press that opens a context flyout.
 		MgContextFlyouts.OnPointerPressed(this, id, target, e);
@@ -1025,6 +1053,8 @@ public sealed partial class MgRoot : MgView
 		}
 		return handler is not null;
 	}
+
+	static bool SelectsText(MgView view, MgPointerDevice device) => device != MgPointerDevice.Touch && view is Controls.MgLabelView { IsSelectable: true };
 
 	public bool OnPointerMoved(long id, Point position, MgPointerDevice device, MgPointerButtons buttons, MgKeyModifiers modifiers)
 	{

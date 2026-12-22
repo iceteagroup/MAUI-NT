@@ -27,7 +27,12 @@ public class LabelHandler : MgViewHandler<ILabel, MgLabelView>, Microsoft.Maui.H
 			[nameof(MauiControls.Label.LineBreakMode)] = MapOptions,
 			[nameof(ILabel.VerticalTextAlignment)] = MapVerticalTextAlignment,
 			[nameof(ILabel.Padding)] = MapPadding,
+			["IsSelectable"] = MapIsSelectable,
 		};
+
+	/// <summary>MgText.IsSelectable: the pointer selects the label's text.</summary>
+	public static void MapIsSelectable(LabelHandler handler, ILabel label)
+		=> handler.PlatformView.IsSelectable = label is MauiControls.BindableObject bindable && MgText.GetIsSelectable(bindable);
 
 	public LabelHandler() : base(Mapper)
 	{

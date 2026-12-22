@@ -63,6 +63,13 @@ public interface IMgPositionedWindowHost
 	void SetWindowFrame(Rect frame);
 }
 
+/// <summary>Implemented by hosts whose windows can be brought to the front (Application.ActivateWindow).</summary>
+public interface IMgActivatableWindowHost
+{
+	/// <summary>Shows the window, restores it when it is minimized, and gives it the keyboard.</summary>
+	void Activate();
+}
+
 /// <summary>
 /// Implemented by hosts that can show a window fullscreen: macOS (the window's own full-screen space), iOS (the status
 /// bar and home indicator hidden) and the web (the Fullscreen API on the page's host element). Controls with a drawn

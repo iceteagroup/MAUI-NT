@@ -86,6 +86,9 @@ static class HeadlessChecks
 			Check("hot reload rebuilds the page", rebuilt && main.Content is Grid && !ReferenceEquals(oldContent, main.Content) && main.BindingContext is CustomerViewModel);
 		}
 
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			WindowChecks.Run(app, Check);
+
 		using (var again = HeadlessApp.Start(Program.CreateMauiApp))
 			Check("Dispose closed the window; Start joins the running app", again.Windows.Count == 1);
 

@@ -262,3 +262,4 @@ Microsoft.Maui.Controls.HybridWebView.RemoveUserScript(string! id) -> void
 Microsoft.Maui.Controls.HybridWebView.SetBackgroundColor(Microsoft.Maui.Graphics.Color! color) -> void
 Microsoft.Maui.Controls.HybridWebView.SetZoom(double zoom) -> void
 static readonly Microsoft.Maui.Controls.Application.ThemeModeProperty -> Microsoft.Maui.Controls.BindableProperty!
+Microsoft.Maui.Controls.Window.Closing -> System.EventHandler<System.ComponentModel.CancelEventArgs!>?
