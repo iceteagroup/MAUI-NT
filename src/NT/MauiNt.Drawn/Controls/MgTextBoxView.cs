@@ -220,7 +220,8 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		var oneLine = new TextLayout("Xg", Style, new TextLayoutOptions()).Size.Height;
 		var width = Math.Max(Math.Max(text.Size.Width, placeholder.Size.Width), 100) + _padding.HorizontalThickness + 2;
 		var height = Math.Max(_isMultiline ? Math.Max(text.Size.Height, placeholder.Size.Height) : oneLine, oneLine) + _padding.VerticalThickness;
-		return new Size(width, Math.Max(height, MgTheme.Current.ControlHeight));
+		// Without a frame the text is part of another control, which decides the height.
+		return new Size(width, _showFrame ? Math.Max(height, MgTheme.Current.ControlHeight) : height);
 	}
 
 	protected override void OnSizeChanged()
@@ -944,6 +945,12 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		Replace(SelectionStart, SelectionEnd, "", coalesce: false);
 	}
 
+	/// <summary>Whether an input method is composing: its Enter confirms the text.</summary>
+	internal bool IsComposing => _composition.Length > 0;
+
+	/// <summary>Takes a paste in place of the text box (files, a picture); returns whether it did.</summary>
+	internal Func<IMgClipboard, Task<bool>>? PasteOverride { get; set; }
+
 	async Task PasteAsync(bool fromMenu = false)
 	{
 		if (_isReadOnly || Root?.Host.Clipboard is not { } clipboard)
@@ -951,6 +958,8 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		// A menu's Paste: no paste key told the browser to hand over the system clipboard, so it is read first.
 		if (fromMenu)
 			await clipboard.RefreshAsync();
+		if (PasteOverride is { } paste && await paste(clipboard))
+			return;
 		var text = await clipboard.GetTextAsync();
 		if (!string.IsNullOrEmpty(text))
 			OnTextInput(text);

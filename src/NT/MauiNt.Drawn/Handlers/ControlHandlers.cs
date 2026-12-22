@@ -475,7 +475,12 @@ public class GraphicsViewHandler : MgViewHandler<IGraphicsView, MgDrawableView>
 	{
 	}
 
-	protected override MgDrawableView CreatePlatformView() => new() { HandlesInput = true };
+	protected override MgDrawableView CreatePlatformView()
+	{
+		var node = (VirtualView as IMgDrawableViewSource)?.CreateDrawableView() ?? new MgDrawableView();
+		node.HandlesInput = true;
+		return node;
+	}
 
 	protected override void ConnectHandler(MgDrawableView platformView)
 	{

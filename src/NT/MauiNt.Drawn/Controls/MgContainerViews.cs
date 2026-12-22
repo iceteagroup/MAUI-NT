@@ -113,6 +113,12 @@ file static class RectExtensions
 	public static RenderRect Shrink(this RenderRect rect, float dx, float dy) => new(rect.Left + dx, rect.Top + dy, rect.Right - dx, rect.Bottom - dy);
 }
 
+/// <summary>A GraphicsView that brings its own node (keyboard focus, keys, accessible parts) in place of a plain <see cref="MgDrawableView"/>.</summary>
+internal interface IMgDrawableViewSource
+{
+	MgDrawableView CreateDrawableView();
+}
+
 /// <summary>Draws a MAUI <see cref="IDrawable"/> through Microsoft.Maui.Graphics' Mg canvas (GraphicsView, shapes).</summary>
 public class MgDrawableView : MgView
 {

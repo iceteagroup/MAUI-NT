@@ -13,6 +13,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MauiNt.Tests" />
   </ItemGroup>
+  <!-- System.Drawing.Markup: the text of MarkdownView, HtmlView and ChatBox. -->
+  <ItemGroup>
+    <PackageReference Include="IceTeaGroup.SystemDrawing-NT" Version="$(SystemDrawingNtVersion)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MauiNt.Drawn\MauiNt.Drawn.csproj" />
     <ProjectReference Include="..\MauiNt.Themes\MauiNt.Themes.csproj" />
