@@ -77,7 +77,7 @@ rolls forward to newer ones (`rollForward: latestFeature`). `eng/common/dotnet.s
 
 ### Visual Studio (Windows)
 
-Needs Visual Studio 2022 version 17.14 or later, or Visual Studio 2026 (the minimum MSBuild version of the .NET SDK). From the repository root,
+Needs Visual Studio 2026 (.NET 10 needs it) or later. From the repository root,
 in a Command Prompt or PowerShell:
 
 ```bat
