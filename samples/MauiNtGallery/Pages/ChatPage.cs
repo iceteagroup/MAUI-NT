@@ -84,7 +84,7 @@ public sealed class ChatPage : ContentView
 		var days = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split(' ')).ToArray();
 		return new ChartView
 		{
-			HeightRequest = 180, Categories = days.Select(d => d[0]).ToArray(),
+			WidthRequest = 420, HeightRequest = 180, HorizontalOptions = LayoutOptions.Start, Categories = days.Select(d => d[0]).ToArray(),
 			Series = { new ChartSeries { Name = "Outback Lager", Values = days.Select(d => double.Parse(d[1], CultureInfo.InvariantCulture)).ToArray() } },
 		};
 	}
