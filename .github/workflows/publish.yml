@@ -190,15 +190,23 @@ jobs:
           git submodule update --init --depth 1 src/Reactor/core
           dotnet pack src/Reactor/MauiNt.Reactor -c Release -nologo -v q -o artifacts/packages/NT -p:ReactorVersion="$VERSION"
 
-      # IceTeaGroup.MAUI-NT.AI (src/NT/MauiNt.AI, Device.AI), with the same version: net10.0 and Android, built here
-      # against this run's Microsoft.Maui.Controls.dll (eng/NT/sdk/pack-ai.sh). iOS is not in it yet (it needs the Swift
-      # bridge built on macOS): iOS applications get the net10.0 assembly, where Device.AI.IsSupported is false.
-      - name: Pack Device.AI (IceTeaGroup.MAUI-NT.AI)
-        # First run of this step: a failure leaves the AI package out of this release instead of stopping it.
+      # IceTeaGroup.MAUI-NT.AI (src/NT/MauiNt.AI, Device.AI): net10.0 and Android are built here against this run's
+      # Microsoft.Maui.Controls.dll and staged (eng/NT/sdk/pack-ai.sh --stage-only); the job "Device.AI" builds iOS on
+      # macOS against the same dll and packs both. A failure leaves the AI package out of this release instead of stopping it.
+      - name: Stage Device.AI (net10.0 and Android)
+        id: ai
         continue-on-error: true
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: eng/NT/sdk/pack-ai.sh --version "$VERSION" --out artifacts/packages/NT
+        run: |
+          eng/NT/sdk/pack-ai.sh --stage artifacts/ai/stage-android --stage-only
+          mkdir -p artifacts/ai/controls
+          cp artifacts/bin/Controls.Core/Release/net10.0/Microsoft.Maui.Controls.dll artifacts/ai/controls/
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.ai.outcome == 'success' }}
+        with:
+          name: maui-nt-ai-stage
+          path: artifacts/ai
+          retention-days: 3
 
       - name: Summary
         env:
@@ -229,14 +237,63 @@ jobs:
             artifacts/packages/NT/IceTeaGroup.MAUI-NT.${{ steps.version.outputs.version }}.nupkg
             artifacts/packages/NT/IceTeaGroup.MAUI-NT.Runner.${{ steps.version.outputs.version }}.nupkg
             artifacts/packages/NT/IceTeaGroup.MAUI-NT.Reactor.${{ steps.version.outputs.version }}.nupkg
-            artifacts/packages/NT/IceTeaGroup.MAUI-NT.AI.${{ steps.version.outputs.version }}.nupkg
             artifacts/packages/NT/IceTeaGroup.MAUI-NT.Templates.*.nupkg
+          retention-days: 14
+
+  # IceTeaGroup.MAUI-NT.AI with iOS: the Swift bridge (iOS/Native/NTAI) is built by Xcode with the iOS assembly, against
+  # the Microsoft.Maui.Controls.dll of the package job, then packed with the package job's net10.0 and Android stage.
+  # If iOS does not build, the package is packed without it (iOS applications then get the net10.0 assembly).
+  ai:
+    name: Device.AI (IceTeaGroup.MAUI-NT.AI)
+    needs: package
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: maui-nt-ai-stage
+          path: artifacts/ai
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.112
+
+      - name: Select Xcode
+        run: |
+          xcode=/Applications/Xcode_26.2.app
+          [ -d "$xcode" ] || xcode="$(ls -d /Applications/Xcode_26*.app | grep -iv beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - name: iOS workload
+        timeout-minutes: 20
+        run: dotnet workload install ios --source https://api.nuget.org/v3/index.json
+
+      - name: Pack
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          stages=(--from-stage artifacts/ai/stage-android)
+          if eng/NT/sdk/pack-ai.sh --controls artifacts/ai/controls --ios --no-android --stage artifacts/ai/stage-ios --stage-only; then
+            stages+=(--from-stage artifacts/ai/stage-ios)
+          else
+            echo "::warning::IceTeaGroup.MAUI-NT.AI $VERSION: iOS did not build; packed without iOS"
+          fi
+          eng/NT/sdk/pack-ai.sh "${stages[@]}" --version "$VERSION" --out artifacts/packages/NT
+          unzip -l "artifacts/packages/NT/IceTeaGroup.MAUI-NT.AI.$VERSION.nupkg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MAUI-NT-AI-${{ needs.package.outputs.version }}
+          path: artifacts/packages/NT/IceTeaGroup.MAUI-NT.AI.${{ needs.package.outputs.version }}.nupkg
           retention-days: 14
 
   push:
     name: Push to nuget.org
-    needs: package
-    if: ${{ github.event_name == 'push' || inputs.nuget-org }}
+    needs: [package, ai]
+    if: ${{ !cancelled() && needs.package.result == 'success' && (github.event_name == 'push' || inputs.nuget-org) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: nuget
@@ -247,6 +304,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: MAUI-NT-${{ needs.package.outputs.version }}
+          path: packages
+
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.ai.result == 'success' }}
+        with:
+          name: MAUI-NT-AI-${{ needs.package.outputs.version }}
           path: packages
 
       - uses: actions/setup-dotnet@v4
