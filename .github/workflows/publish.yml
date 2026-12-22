@@ -60,7 +60,7 @@ jobs:
   # build theirs the same way). The package job packs it.
   ios:
     name: iOS backend
-    runs-on: macos-15
+    runs-on: macos-15-intel  # macOS arm64 runners had no capacity on 2026-12-21/22; this image has Xcode 26 too
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
