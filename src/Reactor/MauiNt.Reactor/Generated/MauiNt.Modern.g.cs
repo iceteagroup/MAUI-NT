@@ -377,6 +377,238 @@ public static class ChartViewReactor
     { node.SetHandler(s_PointClickedEvent, (global::System.Action<global::MauiNt.Modern.ChartView, global::MauiNt.Modern.ChartPointEventArgs>)((c, e) => handler((T)c, e))); return node; }
 }
 
+/// <summary>NT Reactor methods of <see cref="global::MauiNt.Modern.ChatBox"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class ChatBoxReactor
+{
+    internal static readonly global::NT.Reactor.PropertyKey s_AllowedExtensionsProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string[]>(global::MauiNt.Modern.ChatBox.AllowedExtensionsProperty, "AllowedExtensions");
+    internal static readonly global::NT.Reactor.PropertyKey s_BubbleRadiusProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, double>(global::MauiNt.Modern.ChatBox.BubbleRadiusProperty, "BubbleRadius");
+    internal static readonly global::NT.Reactor.PropertyKey s_CanAttachProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, bool>(global::MauiNt.Modern.ChatBox.CanAttachProperty, "CanAttach");
+    internal static readonly global::NT.Reactor.PropertyKey s_CornerRadiusProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::Microsoft.Maui.CornerRadius>(global::MauiNt.Modern.ChatBox.CornerRadiusProperty, "CornerRadius");
+    internal static readonly global::NT.Reactor.PropertyKey s_EmptyViewProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, object>(global::MauiNt.Modern.ChatBox.EmptyViewProperty, "EmptyView");
+    internal static readonly global::NT.Reactor.PropertyKey s_EmptyViewTemplateProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::Microsoft.Maui.Controls.DataTemplate>(global::MauiNt.Modern.ChatBox.EmptyViewTemplateProperty, "EmptyViewTemplate");
+    internal static readonly global::NT.Reactor.PropertyKey s_FontFamilyProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string>(global::MauiNt.Modern.ChatBox.FontFamilyProperty, "FontFamily");
+    internal static readonly global::NT.Reactor.PropertyKey s_FontSizeProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, double>(global::MauiNt.Modern.ChatBox.FontSizeProperty, "FontSize");
+    internal static readonly global::NT.Reactor.PropertyKey s_HeaderProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, object>(global::MauiNt.Modern.ChatBox.HeaderProperty, "Header");
+    internal static readonly global::NT.Reactor.PropertyKey s_HeaderTemplateProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::Microsoft.Maui.Controls.DataTemplate>(global::MauiNt.Modern.ChatBox.HeaderTemplateProperty, "HeaderTemplate");
+    internal static readonly global::NT.Reactor.PropertyKey s_InputAreaProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, object>(global::MauiNt.Modern.ChatBox.InputAreaProperty, "InputArea");
+    internal static readonly global::NT.Reactor.PropertyKey s_InputAreaTemplateProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::Microsoft.Maui.Controls.DataTemplate>(global::MauiNt.Modern.ChatBox.InputAreaTemplateProperty, "InputAreaTemplate");
+    internal static readonly global::NT.Reactor.PropertyKey s_InputFormatProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxTextFormat>(global::MauiNt.Modern.ChatBox.InputFormatProperty, "InputFormat");
+    internal static readonly global::NT.Reactor.PropertyKey s_InputTextProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string>(global::MauiNt.Modern.ChatBox.InputTextProperty, "InputText");
+    internal static readonly global::NT.Reactor.PropertyKey s_IsBusyProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, bool>(global::MauiNt.Modern.ChatBox.IsBusyProperty, "IsBusy");
+    internal static readonly global::NT.Reactor.PropertyKey s_IsReadOnlyProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, bool>(global::MauiNt.Modern.ChatBox.IsReadOnlyProperty, "IsReadOnly");
+    internal static readonly global::NT.Reactor.PropertyKey s_MessagesProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxMessageCollection>(global::MauiNt.Modern.ChatBox.MessagesProperty, "Messages");
+    internal static readonly global::NT.Reactor.PropertyKey s_PlaceholderProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string>(global::MauiNt.Modern.ChatBox.PlaceholderProperty, "Placeholder");
+    internal static readonly global::NT.Reactor.PropertyKey s_SendOnEnterProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, bool>(global::MauiNt.Modern.ChatBox.SendOnEnterProperty, "SendOnEnter");
+    internal static readonly global::NT.Reactor.PropertyKey s_ShowAvatarsProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, bool>(global::MauiNt.Modern.ChatBox.ShowAvatarsProperty, "ShowAvatars");
+    internal static readonly global::NT.Reactor.PropertyKey s_ShowDaysProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, bool>(global::MauiNt.Modern.ChatBox.ShowDaysProperty, "ShowDays");
+    internal static readonly global::NT.Reactor.PropertyKey s_StyleSheetProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string>(global::MauiNt.Modern.ChatBox.StyleSheetProperty, "StyleSheet");
+    internal static readonly global::NT.Reactor.PropertyKey s_SubtitleProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string>(global::MauiNt.Modern.ChatBox.SubtitleProperty, "Subtitle");
+    internal static readonly global::NT.Reactor.PropertyKey s_SuggestionsProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::System.Collections.ObjectModel.ObservableCollection<string>>(global::MauiNt.Modern.ChatBox.SuggestionsProperty, "Suggestions");
+    internal static readonly global::NT.Reactor.PropertyKey s_TextColorProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::Microsoft.Maui.Graphics.Color>(global::MauiNt.Modern.ChatBox.TextColorProperty, "TextColor");
+    internal static readonly global::NT.Reactor.PropertyKey s_TimeFormatProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string>(global::MauiNt.Modern.ChatBox.TimeFormatProperty, "TimeFormat");
+    internal static readonly global::NT.Reactor.PropertyKey s_TitleProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, string>(global::MauiNt.Modern.ChatBox.TitleProperty, "Title");
+    internal static readonly global::NT.Reactor.PropertyKey s_TypingUsersProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::System.Collections.ObjectModel.ObservableCollection<global::MauiNt.Modern.ChatBoxUser>>(global::MauiNt.Modern.ChatBox.TypingUsersProperty, "TypingUsers");
+    internal static readonly global::NT.Reactor.PropertyKey s_UserProperty = MauiKeys.Property<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxUser>(global::MauiNt.Modern.ChatBox.UserProperty, "User");
+    internal static readonly global::NT.Reactor.EventKey s_AttachmentAddingEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler<global::MauiNt.Modern.ChatBoxAttachmentAddingEventArgs>>("AttachmentAdding", static (c, h) => c.AttachmentAdding += h, static (c, h) => c.AttachmentAdding -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxAttachmentAddingEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_AttachmentClickEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler<global::MauiNt.Modern.ChatBoxAttachmentEventArgs>>("AttachmentClick", static (c, h) => c.AttachmentClick += h, static (c, h) => c.AttachmentClick -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxAttachmentEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_ImageLoadingEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler<global::MauiNt.Modern.MarkupImageEventArgs>>("ImageLoading", static (c, h) => c.ImageLoading += h, static (c, h) => c.ImageLoading -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.MarkupImageEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_LinkClickEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler<global::MauiNt.Modern.MarkupLinkEventArgs>>("LinkClick", static (c, h) => c.LinkClick += h, static (c, h) => c.LinkClick -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.MarkupLinkEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_LoadOlderEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler>("LoadOlder", static (c, h) => c.LoadOlder += h, static (c, h) => c.LoadOlder -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::System.EventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_MessageSendingEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler<global::MauiNt.Modern.ChatBoxMessageSendingEventArgs>>("MessageSending", static (c, h) => c.MessageSending += h, static (c, h) => c.MessageSending -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxMessageSendingEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_MessageSentEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler<global::MauiNt.Modern.ChatBoxMessageEventArgs>>("MessageSent", static (c, h) => c.MessageSent += h, static (c, h) => c.MessageSent -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxMessageEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_StopClickEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler>("StopClick", static (c, h) => c.StopClick += h, static (c, h) => c.StopClick -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::System.EventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_ToolClickEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.ChatBox, global::System.EventHandler<global::MauiNt.Modern.ChatBoxToolEventArgs>>("ToolClick", static (c, h) => c.ToolClick += h, static (c, h) => c.ToolClick -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxToolEventArgs>?)sink.Handler)?.Invoke(c, e));
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.AllowedExtensions"/>.</summary>
+    public static Node<T> AllowedExtensions<T>(this Node<T> node, string[] value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_AllowedExtensionsProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.BubbleRadius"/>.</summary>
+    public static Node<T> BubbleRadius<T>(this Node<T> node, double value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_BubbleRadiusProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.CanAttach"/>.</summary>
+    public static Node<T> CanAttach<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_CanAttachProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.CornerRadius"/>.</summary>
+    public static Node<T> CornerRadius<T>(this Node<T> node, global::Microsoft.Maui.CornerRadius value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_CornerRadiusProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.EmptyView"/>.</summary>
+    public static Node<T> EmptyView<T>(this Node<T> node, object value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_EmptyViewProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.EmptyViewTemplate"/>.</summary>
+    public static Node<T> EmptyViewTemplate<T>(this Node<T> node, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_EmptyViewTemplateProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.FontFamily"/>.</summary>
+    public static Node<T> FontFamily<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_FontFamilyProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.FontSize"/>.</summary>
+    public static Node<T> FontSize<T>(this Node<T> node, double value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_FontSizeProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Header"/>.</summary>
+    public static Node<T> Header<T>(this Node<T> node, object value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_HeaderProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.HeaderTemplate"/>.</summary>
+    public static Node<T> HeaderTemplate<T>(this Node<T> node, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_HeaderTemplateProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputArea"/>.</summary>
+    public static Node<T> InputArea<T>(this Node<T> node, object value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_InputAreaProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputAreaTemplate"/>.</summary>
+    public static Node<T> InputAreaTemplate<T>(this Node<T> node, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_InputAreaTemplateProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputFormat"/>.</summary>
+    public static Node<T> InputFormat<T>(this Node<T> node, global::MauiNt.Modern.ChatBoxTextFormat value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_InputFormatProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputText"/>.</summary>
+    public static Node<T> InputText<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_InputTextProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.IsBusy"/>.</summary>
+    public static Node<T> IsBusy<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_IsBusyProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.IsReadOnly"/>.</summary>
+    public static Node<T> IsReadOnly<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_IsReadOnlyProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Messages"/>.</summary>
+    public static Node<T> Messages<T>(this Node<T> node, global::MauiNt.Modern.ChatBoxMessageCollection value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_MessagesProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Placeholder"/>.</summary>
+    public static Node<T> Placeholder<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_PlaceholderProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.SendOnEnter"/>.</summary>
+    public static Node<T> SendOnEnter<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_SendOnEnterProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.ShowAvatars"/>.</summary>
+    public static Node<T> ShowAvatars<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_ShowAvatarsProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.ShowDays"/>.</summary>
+    public static Node<T> ShowDays<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_ShowDaysProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.StyleSheet"/>.</summary>
+    public static Node<T> StyleSheet<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_StyleSheetProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Subtitle"/>.</summary>
+    public static Node<T> Subtitle<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_SubtitleProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Suggestions"/>.</summary>
+    public static Node<T> Suggestions<T>(this Node<T> node, global::System.Collections.ObjectModel.ObservableCollection<string> value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_SuggestionsProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.TextColor"/>.</summary>
+    public static Node<T> TextColor<T>(this Node<T> node, global::Microsoft.Maui.Graphics.Color value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_TextColorProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.TimeFormat"/>.</summary>
+    public static Node<T> TimeFormat<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_TimeFormatProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Title"/>.</summary>
+    public static Node<T> Title<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_TitleProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.TypingUsers"/>.</summary>
+    public static Node<T> TypingUsers<T>(this Node<T> node, global::System.Collections.ObjectModel.ObservableCollection<global::MauiNt.Modern.ChatBoxUser> value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_TypingUsersProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.User"/>.</summary>
+    public static Node<T> User<T>(this Node<T> node, global::MauiNt.Modern.ChatBoxUser value) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetProperty(s_UserProperty, value); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentAdding"/>.</summary>
+    public static Node<T> OnAttachmentAdding<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_AttachmentAddingEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxAttachmentAddingEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentAdding"/>.</summary>
+    public static Node<T> OnAttachmentAdding<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.ChatBoxAttachmentAddingEventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_AttachmentAddingEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxAttachmentAddingEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentClick"/>.</summary>
+    public static Node<T> OnAttachmentClick<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_AttachmentClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxAttachmentEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentClick"/>.</summary>
+    public static Node<T> OnAttachmentClick<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.ChatBoxAttachmentEventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_AttachmentClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxAttachmentEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ImageLoading"/>.</summary>
+    public static Node<T> OnImageLoading<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_ImageLoadingEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.MarkupImageEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ImageLoading"/>.</summary>
+    public static Node<T> OnImageLoading<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.MarkupImageEventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_ImageLoadingEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.MarkupImageEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.LinkClick"/>.</summary>
+    public static Node<T> OnLinkClick<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_LinkClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.MarkupLinkEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.LinkClick"/>.</summary>
+    public static Node<T> OnLinkClick<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.MarkupLinkEventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_LinkClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.MarkupLinkEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.LoadOlder"/>.</summary>
+    public static Node<T> OnLoadOlder<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_LoadOlderEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::System.EventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.LoadOlder"/>.</summary>
+    public static Node<T> OnLoadOlder<T>(this Node<T> node, global::System.Action<T, global::System.EventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_LoadOlderEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::System.EventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSending"/>.</summary>
+    public static Node<T> OnMessageSending<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_MessageSendingEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxMessageSendingEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSending"/>.</summary>
+    public static Node<T> OnMessageSending<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.ChatBoxMessageSendingEventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_MessageSendingEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxMessageSendingEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSent"/>.</summary>
+    public static Node<T> OnMessageSent<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_MessageSentEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxMessageEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSent"/>.</summary>
+    public static Node<T> OnMessageSent<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.ChatBoxMessageEventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_MessageSentEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxMessageEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.StopClick"/>.</summary>
+    public static Node<T> OnStopClick<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_StopClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::System.EventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.StopClick"/>.</summary>
+    public static Node<T> OnStopClick<T>(this Node<T> node, global::System.Action<T, global::System.EventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_StopClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::System.EventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ToolClick"/>.</summary>
+    public static Node<T> OnToolClick<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_ToolClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxToolEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ToolClick"/>.</summary>
+    public static Node<T> OnToolClick<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.ChatBoxToolEventArgs> handler) where T : global::MauiNt.Modern.ChatBox, new()
+    { node.SetHandler(s_ToolClickEvent, (global::System.Action<global::MauiNt.Modern.ChatBox, global::MauiNt.Modern.ChatBoxToolEventArgs>)((c, e) => handler((T)c, e))); return node; }
+}
+
 /// <summary>NT Reactor methods of <see cref="global::MauiNt.Modern.ChipGroup"/> (generated).</summary>
 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 public static class ChipGroupReactor
@@ -825,6 +1057,17 @@ public static class HeatmapCalendarReactor
     { node.SetHandler(s_DayClickedEvent, (global::System.Action<global::MauiNt.Modern.HeatmapCalendar, global::MauiNt.Modern.HeatmapDayEventArgs>)((c, e) => handler((T)c, e))); return node; }
 }
 
+/// <summary>NT Reactor methods of <see cref="global::MauiNt.Modern.HtmlView"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class HtmlViewReactor
+{
+    internal static readonly global::NT.Reactor.PropertyKey s_HtmlProperty = MauiKeys.Property<global::MauiNt.Modern.HtmlView, string>(global::MauiNt.Modern.HtmlView.HtmlProperty, "Html");
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.HtmlView.Html"/>.</summary>
+    public static Node<T> Html<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.HtmlView, new()
+    { node.SetProperty(s_HtmlProperty, value); return node; }
+}
+
 /// <summary>NT Reactor methods of <see cref="global::MauiNt.Modern.InfoBar"/> (generated).</summary>
 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 public static class InfoBarReactor
@@ -1040,6 +1283,80 @@ public static class MapViewReactor
     /// <summary>Handles <see cref="global::MauiNt.Modern.MapView.ViewChanged"/>.</summary>
     public static Node<T> OnViewChanged<T>(this Node<T> node, global::System.Action<T, global::System.EventArgs> handler) where T : global::MauiNt.Modern.MapView, new()
     { node.SetHandler(s_ViewChangedEvent, (global::System.Action<global::MauiNt.Modern.MapView, global::System.EventArgs>)((c, e) => handler((T)c, e))); return node; }
+}
+
+/// <summary>NT Reactor methods of <see cref="global::MauiNt.Modern.MarkdownView"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class MarkdownViewReactor
+{
+    internal static readonly global::NT.Reactor.PropertyKey s_ShowCopyButtonProperty = MauiKeys.Property<global::MauiNt.Modern.MarkdownView, bool>(global::MauiNt.Modern.MarkdownView.ShowCopyButtonProperty, "ShowCopyButton");
+    internal static readonly global::NT.Reactor.PropertyKey s_TextProperty = MauiKeys.Property<global::MauiNt.Modern.MarkdownView, string>(global::MauiNt.Modern.MarkdownView.TextProperty, "Text");
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkdownView.ShowCopyButton"/>.</summary>
+    public static Node<T> ShowCopyButton<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.MarkdownView, new()
+    { node.SetProperty(s_ShowCopyButtonProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkdownView.Text"/>.</summary>
+    public static Node<T> Text<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.MarkdownView, new()
+    { node.SetProperty(s_TextProperty, value); return node; }
+}
+
+/// <summary>NT Reactor methods of <see cref="global::MauiNt.Modern.MarkupControl"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class MarkupControlReactor
+{
+    internal static readonly global::NT.Reactor.PropertyKey s_FontFamilyProperty = MauiKeys.Property<global::MauiNt.Modern.MarkupControl, string>(global::MauiNt.Modern.MarkupControl.FontFamilyProperty, "FontFamily");
+    internal static readonly global::NT.Reactor.PropertyKey s_FontSizeProperty = MauiKeys.Property<global::MauiNt.Modern.MarkupControl, double>(global::MauiNt.Modern.MarkupControl.FontSizeProperty, "FontSize");
+    internal static readonly global::NT.Reactor.PropertyKey s_IsTextSelectionEnabledProperty = MauiKeys.Property<global::MauiNt.Modern.MarkupControl, bool>(global::MauiNt.Modern.MarkupControl.IsTextSelectionEnabledProperty, "IsTextSelectionEnabled");
+    internal static readonly global::NT.Reactor.PropertyKey s_StyleSheetProperty = MauiKeys.Property<global::MauiNt.Modern.MarkupControl, string>(global::MauiNt.Modern.MarkupControl.StyleSheetProperty, "StyleSheet");
+    internal static readonly global::NT.Reactor.PropertyKey s_TextColorProperty = MauiKeys.Property<global::MauiNt.Modern.MarkupControl, global::Microsoft.Maui.Graphics.Color>(global::MauiNt.Modern.MarkupControl.TextColorProperty, "TextColor");
+    internal static readonly global::NT.Reactor.EventKey s_ImageLoadingEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.MarkupControl, global::System.EventHandler<global::MauiNt.Modern.MarkupImageEventArgs>>("ImageLoading", static (c, h) => c.ImageLoading += h, static (c, h) => c.ImageLoading -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.MarkupControl, global::MauiNt.Modern.MarkupImageEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_LinkClickEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.MarkupControl, global::System.EventHandler<global::MauiNt.Modern.MarkupLinkEventArgs>>("LinkClick", static (c, h) => c.LinkClick += h, static (c, h) => c.LinkClick -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.MarkupControl, global::MauiNt.Modern.MarkupLinkEventArgs>?)sink.Handler)?.Invoke(c, e));
+    internal static readonly global::NT.Reactor.EventKey s_SelectionChangedEvent = new global::NT.Reactor.EventKey<global::MauiNt.Modern.MarkupControl, global::System.EventHandler>("SelectionChanged", static (c, h) => c.SelectionChanged += h, static (c, h) => c.SelectionChanged -= h, static (c, sink) => (_, e) => ((global::System.Action<global::MauiNt.Modern.MarkupControl, global::System.EventArgs>?)sink.Handler)?.Invoke(c, e));
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.FontFamily"/>.</summary>
+    public static Node<T> FontFamily<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetProperty(s_FontFamilyProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.FontSize"/>.</summary>
+    public static Node<T> FontSize<T>(this Node<T> node, double value) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetProperty(s_FontSizeProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.IsTextSelectionEnabled"/>.</summary>
+    public static Node<T> IsTextSelectionEnabled<T>(this Node<T> node, bool value = true) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetProperty(s_IsTextSelectionEnabledProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.StyleSheet"/>.</summary>
+    public static Node<T> StyleSheet<T>(this Node<T> node, string value) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetProperty(s_StyleSheetProperty, value); return node; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.TextColor"/>.</summary>
+    public static Node<T> TextColor<T>(this Node<T> node, global::Microsoft.Maui.Graphics.Color value) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetProperty(s_TextColorProperty, value); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.ImageLoading"/>.</summary>
+    public static Node<T> OnImageLoading<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetHandler(s_ImageLoadingEvent, (global::System.Action<global::MauiNt.Modern.MarkupControl, global::MauiNt.Modern.MarkupImageEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.ImageLoading"/>.</summary>
+    public static Node<T> OnImageLoading<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.MarkupImageEventArgs> handler) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetHandler(s_ImageLoadingEvent, (global::System.Action<global::MauiNt.Modern.MarkupControl, global::MauiNt.Modern.MarkupImageEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.LinkClick"/>.</summary>
+    public static Node<T> OnLinkClick<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetHandler(s_LinkClickEvent, (global::System.Action<global::MauiNt.Modern.MarkupControl, global::MauiNt.Modern.MarkupLinkEventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.LinkClick"/>.</summary>
+    public static Node<T> OnLinkClick<T>(this Node<T> node, global::System.Action<T, global::MauiNt.Modern.MarkupLinkEventArgs> handler) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetHandler(s_LinkClickEvent, (global::System.Action<global::MauiNt.Modern.MarkupControl, global::MauiNt.Modern.MarkupLinkEventArgs>)((c, e) => handler((T)c, e))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.SelectionChanged"/>.</summary>
+    public static Node<T> OnSelectionChanged<T>(this Node<T> node, global::System.Action<T> handler) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetHandler(s_SelectionChangedEvent, (global::System.Action<global::MauiNt.Modern.MarkupControl, global::System.EventArgs>)((c, _) => handler((T)c))); return node; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.SelectionChanged"/>.</summary>
+    public static Node<T> OnSelectionChanged<T>(this Node<T> node, global::System.Action<T, global::System.EventArgs> handler) where T : global::MauiNt.Modern.MarkupControl, new()
+    { node.SetHandler(s_SelectionChangedEvent, (global::System.Action<global::MauiNt.Modern.MarkupControl, global::System.EventArgs>)((c, e) => handler((T)c, e))); return node; }
 }
 
 /// <summary>NT Reactor methods of <see cref="global::MauiNt.Modern.MeterBar"/> (generated).</summary>

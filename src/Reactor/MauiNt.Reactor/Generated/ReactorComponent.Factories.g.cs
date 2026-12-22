@@ -31,6 +31,9 @@ public abstract partial class ReactorComponent
     /// <summary>A node for a new <see cref="global::MauiNt.Modern.ChartView"/>.</summary>
     public static Node<global::MauiNt.Modern.ChartView> ChartView() => new();
 
+    /// <summary>A node for a new <see cref="global::MauiNt.Modern.ChatBox"/>.</summary>
+    public static Node<global::MauiNt.Modern.ChatBox> ChatBox() => new();
+
     /// <summary>A node for a new <see cref="global::MauiNt.Modern.ChipGroup"/>.</summary>
     public static Node<global::MauiNt.Modern.ChipGroup> ChipGroup() => new();
 
@@ -55,6 +58,9 @@ public abstract partial class ReactorComponent
     /// <summary>A node for a new <see cref="global::MauiNt.Modern.HeatmapCalendar"/>.</summary>
     public static Node<global::MauiNt.Modern.HeatmapCalendar> HeatmapCalendar() => new();
 
+    /// <summary>A node for a new <see cref="global::MauiNt.Modern.HtmlView"/>.</summary>
+    public static Node<global::MauiNt.Modern.HtmlView> HtmlView() => new();
+
     /// <summary>A node for a new <see cref="global::MauiNt.Modern.InfoBar"/>.</summary>
     public static Node<global::MauiNt.Modern.InfoBar> InfoBar() => new();
 
@@ -66,6 +72,9 @@ public abstract partial class ReactorComponent
 
     /// <summary>A node for a new <see cref="global::MauiNt.Modern.MapView"/>.</summary>
     public static Node<global::MauiNt.Modern.MapView> MapView() => new();
+
+    /// <summary>A node for a new <see cref="global::MauiNt.Modern.MarkdownView"/>.</summary>
+    public static Node<global::MauiNt.Modern.MarkdownView> MarkdownView() => new();
 
     /// <summary>A node for a new <see cref="global::MauiNt.Modern.MeterBar"/>.</summary>
     public static Node<global::MauiNt.Modern.MeterBar> MeterBar() => new();
