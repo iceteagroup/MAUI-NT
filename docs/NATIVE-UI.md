@@ -77,7 +77,7 @@ browser then asks with its own words. The end of a Windows session is not asked 
 | `State` | `Normal`, `Minimized` or `Maximized`. It follows the user (`Window.PropertyChanged` says when) and moves the window when it is set |
 | `TitleBarView` | A view of the window's page that is its title bar: the page has the whole window, and the system drags, maximizes and snaps it by that view. What takes a press in the view keeps it: a view that is focusable, has a gesture or handles the pointer itself |
 | `MaximizeButton` | The view in the title bar that Windows 11 shows its snap layouts over |
-| `HasTitleBar(window)` | Whether the platform gave the title bar over: not in a browser or on a phone, where the application leaves its window buttons out |
+| `HasTitleBar` | Whether the platform gave the title bar over (read-only; `Window.PropertyChanged` says when): not in a browser or on a phone, where the application leaves its window buttons out |
 | `RequestClose(window)` | Closes as the close button does, so `Window.Closing` can call it off |
 | `Hide(window)`, `Show(window)` | Off the screen and the taskbar while the application goes on, and back (a tray icon) |
 

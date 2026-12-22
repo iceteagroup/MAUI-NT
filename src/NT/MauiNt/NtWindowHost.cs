@@ -474,7 +474,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		{
 			if (HasTitleBar)
 				_window.SetChrome(null);
-			HasTitleBar = false;
+			SetHasTitleBar(window, false);
 			return;
 		}
 
@@ -483,13 +483,19 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		if (height == _captionHeight)
 			return;
 		_captionHeight = height;
-		HasTitleBar = _window.SetChrome(new PlatformWindowChrome
+		SetHasTitleBar(window, _window.SetChrome(new PlatformWindowChrome
 		{
 			CaptionHeight = height,
 			// Windows keeps its invisible resize border and the shadow at three sides: a web view at the window's edge is a window of its own and
 			// would take the press that resizes. The other platforms ignore it.
 			NonClientFrameEdges = PlatformFrameEdges.Left | PlatformFrameEdges.Right | PlatformFrameEdges.Bottom,
-		});
+		}));
+	}
+
+	void SetHasTitleBar(MauiWindow window, bool value)
+	{
+		HasTitleBar = value;
+		window.SetValue(NtWindow.HasTitleBarPropertyKey, value);
 	}
 
 	void OnTitleBarResized(object? sender, EventArgs e) => ApplyTitleBar();

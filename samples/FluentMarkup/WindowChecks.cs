@@ -54,14 +54,14 @@ static class WindowChecks
 		var page = new ContentPage { Content = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, Children = { bar, new Entry().Row(1).Top() } } };
 		var window = app.Show(page);
 		var native = Newest();
-		check("a window has the system's title bar at first", native.Chrome is null && !NtWindow.HasTitleBar(window) && native.HitTest(300, 20) == PlatformHitTest.Client);
+		check("a window has the system's title bar at first", native.Chrome is null && !NtWindow.GetHasTitleBar(window) && native.HitTest(300, 20) == PlatformHitTest.Client);
 
 		NtWindow.SetTitleBarView(window, bar);
 		NtWindow.SetMaximizeButton(window, maximize);
 		app.DoEvents();
 		var (width, height) = (native.ClientSize.Width / native.Scale, native.ClientSize.Height / native.Scale);
 		PlatformHitTest At(double x, double y) => native.HitTest(x * native.Scale, y * native.Scale);
-		check("the title bar is the page's view", NtWindow.HasTitleBar(window) && native.Chrome is { CaptionHeight: 40 });
+		check("the title bar is the page's view", NtWindow.GetHasTitleBar(window) && native.Chrome is { CaptionHeight: 40 });
 		check("the bar is the caption", At(width / 2, 20) == PlatformHitTest.Caption);
 		check("a button in it takes its press", At(40, 20) == PlatformHitTest.Client);
 		check("the maximize button is told apart", At(width - 40, 20) == PlatformHitTest.MaximizeButton);
@@ -72,6 +72,16 @@ static class WindowChecks
 			check("the window's top edge resizes it", At(width / 2, 1) == PlatformHitTest.Top && At(1, 1) == PlatformHitTest.TopLeft);
 		if (OperatingSystem.IsLinux())
 			check("so do the other edges where the frame is gone", At(1, height / 2) == PlatformHitTest.Left && At(width - 1, height - 1) == PlatformHitTest.BottomRight);
+
+		// a window that has it from the start: its page is told, whatever it was built before
+		var other = new Window(new ContentPage { Content = new Grid { HeightRequest = 40, VerticalOptions = LayoutOptions.Start } });
+		var told = 0;
+		other.PropertyChanged += (_, e) => told += e.PropertyName == "HasTitleBar" ? 1 : 0;
+		NtWindow.SetTitleBarView(other, ((ContentPage)other.Page!).Content);
+		app.Application.OpenWindow(other);
+		app.DoEvents();
+		check("a new window says that it has the title bar", NtWindow.GetHasTitleBar(other) && told == 1);
+		app.Application.CloseWindow(other);
 
 		var changes = 0;
 		window.PropertyChanged += (_, e) => changes += e.PropertyName == "State" ? 1 : 0;
@@ -88,7 +98,7 @@ static class WindowChecks
 		check("a window is hidden and shown again", hidden && native.IsVisible && app.Windows.Contains(window));
 
 		NtWindow.SetTitleBarView(window, null);
-		check("the system's title bar comes back", native.Chrome is null && !NtWindow.HasTitleBar(window));
+		check("the system's title bar comes back", native.Chrome is null && !NtWindow.GetHasTitleBar(window));
 	}
 
 	static void Selection(HeadlessApp app, Action<string, bool> check)

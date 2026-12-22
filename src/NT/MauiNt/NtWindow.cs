@@ -37,6 +37,8 @@ public static class NtWindow
 	public static readonly BindableProperty TitleBarViewProperty = BindableProperty.CreateAttached("TitleBarView", typeof(View), typeof(NtWindow), null,
 		propertyChanged: static (window, _, _) => HostOf(window)?.ApplyTitleBar());
 
+	internal static readonly BindablePropertyKey HasTitleBarPropertyKey = BindableProperty.CreateAttachedReadOnly("HasTitleBar", typeof(bool), typeof(NtWindow), false);
+
 	/// <summary>The view in the title bar that maximizes and restores: Windows 11 shows its snap layouts over it. It takes its own press.</summary>
 	public static readonly BindableProperty MaximizeButtonProperty = BindableProperty.CreateAttached("MaximizeButton", typeof(View), typeof(NtWindow), null);
 
@@ -48,10 +50,13 @@ public static class NtWindow
 	public static void SetMaximizeButton(BindableObject window, View? value) => window.SetValue(MaximizeButtonProperty, value);
 
 	/// <summary>
-	/// Whether the shown window's title bar is the application's (<see cref="TitleBarViewProperty"/>). False where the platform keeps its own frame or
-	/// has none (a browser, a phone): the application leaves its window buttons out there.
+	/// Whether the title bar is the application's (<see cref="TitleBarViewProperty"/>): known once the window has its platform window, and the window's
+	/// <c>PropertyChanged</c> says when it changed. False where the platform keeps its own frame or has none (a browser, a phone): the application
+	/// leaves its window buttons out there.
 	/// </summary>
-	public static bool HasTitleBar(MauiWindow window) => HostOf(window)?.HasTitleBar == true;
+	public static readonly BindableProperty HasTitleBarProperty = HasTitleBarPropertyKey.BindableProperty;
+
+	public static bool GetHasTitleBar(BindableObject window) => (bool)window.GetValue(HasTitleBarProperty);
 
 	/// <summary>Closes the window as its close button does: <c>Window.Closing</c> may call it off. Returns whether it closed.</summary>
 	public static bool RequestClose(MauiWindow window) => HostOf(window)?.RequestClose() == true;
