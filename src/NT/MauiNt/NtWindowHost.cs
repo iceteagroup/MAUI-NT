@@ -692,7 +692,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	}
 }
 
-/// <summary>The platform's clipboard (text).</summary>
+/// <summary>The platform's clipboard (text, and files and pictures to paste).</summary>
 sealed class NtClipboard(IPlatformClipboard clipboard) : IMgClipboard
 {
 	public Task<string?> GetTextAsync()
@@ -711,6 +711,26 @@ sealed class NtClipboard(IPlatformClipboard clipboard) : IMgClipboard
 	{
 		clipboard.SetText(text);
 		return Task.CompletedTask;
+	}
+
+	public Task<(IReadOnlyList<string> Files, byte[]? Png)> GetFilesAsync()
+	{
+		try
+		{
+			// A peek tells the formats without reading them, where reading asks the user.
+			if (clipboard.PeekContent() is not { Files: null, Png: null } && clipboard.GetContent() is { } content)
+			{
+				if (content.Files is { Count: > 0 } files)
+					return Task.FromResult<(IReadOnlyList<string>, byte[]?)>((files, null));
+				if (content.Png is { Length: > 0 } png && string.IsNullOrEmpty(content.Text))
+					return Task.FromResult<(IReadOnlyList<string>, byte[]?)>(([], png));
+			}
+		}
+		catch (Exception)
+		{
+			// Another application holds the clipboard.
+		}
+		return Task.FromResult<(IReadOnlyList<string>, byte[]?)>(([], null));
 	}
 
 	public Task RefreshAsync()

@@ -102,6 +102,12 @@ public interface IMgClipboard
 	/// The default does nothing.
 	/// </summary>
 	Task RefreshAsync() => Task.CompletedTask;
+
+	/// <summary>
+	/// Gets the paths of the files on the clipboard, or its picture (PNG) when it holds one and no text: a table of a
+	/// spreadsheet has both and is text. The default has neither.
+	/// </summary>
+	Task<(IReadOnlyList<string> Files, byte[]? Png)> GetFilesAsync() => Task.FromResult<(IReadOnlyList<string>, byte[]?)>(([], null));
 }
 
 /// <summary>A clipboard that lives only in this process, for hosts without one.</summary>

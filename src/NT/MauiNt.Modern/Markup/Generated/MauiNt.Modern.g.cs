@@ -434,6 +434,319 @@ public static class ChartViewMarkup
     { target.PointClicked += (_, e) => handler(target, e); return target; }
 }
 
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.ChatBox"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class ChatBoxMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.AllowedExtensions"/> and returns <paramref name="target"/>.</summary>
+    public static T AllowedExtensions<T>(this T target, string[] value) where T : global::MauiNt.Modern.ChatBox
+    { target.AllowedExtensions = value; return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.ChatBox.Attachments"/> and returns <paramref name="target"/>.</summary>
+    public static T Attachments<T>(this T target, params global::MauiNt.Modern.ChatBoxAttachmentPart[] items) where T : global::MauiNt.Modern.ChatBox
+    { var collection = target.Attachments; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.ChatBox.BlockTemplates"/> and returns <paramref name="target"/>.</summary>
+    public static T BlockTemplates<T>(this T target, params global::MauiNt.Modern.MarkupTemplate[] items) where T : global::MauiNt.Modern.ChatBox
+    { var collection = target.BlockTemplates; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.BubbleRadius"/> and returns <paramref name="target"/>.</summary>
+    public static T BubbleRadius<T>(this T target, double value) where T : global::MauiNt.Modern.ChatBox
+    { target.BubbleRadius = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.CanAttach"/> and returns <paramref name="target"/>.</summary>
+    public static T CanAttach<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBox
+    { target.CanAttach = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.CornerRadius"/> and returns <paramref name="target"/>.</summary>
+    public static T CornerRadius<T>(this T target, global::Microsoft.Maui.CornerRadius value) where T : global::MauiNt.Modern.ChatBox
+    { target.CornerRadius = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.EmptyView"/> and returns <paramref name="target"/>.</summary>
+    public static T EmptyView<T>(this T target, object value) where T : global::MauiNt.Modern.ChatBox
+    { target.EmptyView = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.EmptyViewTemplate"/> and returns <paramref name="target"/>.</summary>
+    public static T EmptyViewTemplate<T>(this T target, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.ChatBox
+    { target.EmptyViewTemplate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.FontFamily"/> and returns <paramref name="target"/>.</summary>
+    public static T FontFamily<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBox
+    { target.FontFamily = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.FontSize"/> and returns <paramref name="target"/>.</summary>
+    public static T FontSize<T>(this T target, double value) where T : global::MauiNt.Modern.ChatBox
+    { target.FontSize = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Header"/> and returns <paramref name="target"/>.</summary>
+    public static T Header<T>(this T target, object value) where T : global::MauiNt.Modern.ChatBox
+    { target.Header = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.HeaderTemplate"/> and returns <paramref name="target"/>.</summary>
+    public static T HeaderTemplate<T>(this T target, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.ChatBox
+    { target.HeaderTemplate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputArea"/> and returns <paramref name="target"/>.</summary>
+    public static T InputArea<T>(this T target, object value) where T : global::MauiNt.Modern.ChatBox
+    { target.InputArea = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputAreaTemplate"/> and returns <paramref name="target"/>.</summary>
+    public static T InputAreaTemplate<T>(this T target, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.ChatBox
+    { target.InputAreaTemplate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputFormat"/> and returns <paramref name="target"/>.</summary>
+    public static T InputFormat<T>(this T target, global::MauiNt.Modern.ChatBoxTextFormat value) where T : global::MauiNt.Modern.ChatBox
+    { target.InputFormat = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.InputText"/> and returns <paramref name="target"/>.</summary>
+    public static T InputText<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBox
+    { target.InputText = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.IsBusy"/> and returns <paramref name="target"/>.</summary>
+    public static T IsBusy<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBox
+    { target.IsBusy = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.IsReadOnly"/> and returns <paramref name="target"/>.</summary>
+    public static T IsReadOnly<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBox
+    { target.IsReadOnly = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Messages"/> and returns <paramref name="target"/>.</summary>
+    public static T Messages<T>(this T target, global::MauiNt.Modern.ChatBoxMessageCollection value) where T : global::MauiNt.Modern.ChatBox
+    { target.Messages = value; return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.ChatBox.PartTemplates"/> and returns <paramref name="target"/>.</summary>
+    public static T PartTemplates<T>(this T target, params global::MauiNt.Modern.ChatBoxPartTemplate[] items) where T : global::MauiNt.Modern.ChatBox
+    { var collection = target.PartTemplates; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Placeholder"/> and returns <paramref name="target"/>.</summary>
+    public static T Placeholder<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBox
+    { target.Placeholder = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.SendOnEnter"/> and returns <paramref name="target"/>.</summary>
+    public static T SendOnEnter<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBox
+    { target.SendOnEnter = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.ShowAvatars"/> and returns <paramref name="target"/>.</summary>
+    public static T ShowAvatars<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBox
+    { target.ShowAvatars = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.ShowDays"/> and returns <paramref name="target"/>.</summary>
+    public static T ShowDays<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBox
+    { target.ShowDays = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.StyleSheet"/> and returns <paramref name="target"/>.</summary>
+    public static T StyleSheet<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBox
+    { target.StyleSheet = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Subtitle"/> and returns <paramref name="target"/>.</summary>
+    public static T Subtitle<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBox
+    { target.Subtitle = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Suggestions"/> and returns <paramref name="target"/>.</summary>
+    public static T Suggestions<T>(this T target, global::System.Collections.ObjectModel.ObservableCollection<string> value) where T : global::MauiNt.Modern.ChatBox
+    { target.Suggestions = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.TextColor"/> and returns <paramref name="target"/>.</summary>
+    public static T TextColor<T>(this T target, global::Microsoft.Maui.Graphics.Color value) where T : global::MauiNt.Modern.ChatBox
+    { target.TextColor = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.TimeFormat"/> and returns <paramref name="target"/>.</summary>
+    public static T TimeFormat<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBox
+    { target.TimeFormat = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Title"/> and returns <paramref name="target"/>.</summary>
+    public static T Title<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBox
+    { target.Title = value; return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.ChatBox.Tools"/> and returns <paramref name="target"/>.</summary>
+    public static T Tools<T>(this T target, params global::MauiNt.Modern.ChatBoxTool[] items) where T : global::MauiNt.Modern.ChatBox
+    { var collection = target.Tools; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.TypingUsers"/> and returns <paramref name="target"/>.</summary>
+    public static T TypingUsers<T>(this T target, global::System.Collections.ObjectModel.ObservableCollection<global::MauiNt.Modern.ChatBoxUser> value) where T : global::MauiNt.Modern.ChatBox
+    { target.TypingUsers = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.User"/> and returns <paramref name="target"/>.</summary>
+    public static T User<T>(this T target, global::MauiNt.Modern.ChatBoxUser value) where T : global::MauiNt.Modern.ChatBox
+    { target.User = value; return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentAdding"/> and returns <paramref name="target"/>.</summary>
+    public static T OnAttachmentAdding<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.AttachmentAdding += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentAdding"/> and returns <paramref name="target"/>.</summary>
+    public static T OnAttachmentAdding<T>(this T target, global::System.Action<T, global::MauiNt.Modern.ChatBoxAttachmentAddingEventArgs> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.AttachmentAdding += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnAttachmentClick<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.AttachmentClick += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.AttachmentClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnAttachmentClick<T>(this T target, global::System.Action<T, global::MauiNt.Modern.ChatBoxAttachmentEventArgs> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.AttachmentClick += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ImageLoading"/> and returns <paramref name="target"/>.</summary>
+    public static T OnImageLoading<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.ImageLoading += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ImageLoading"/> and returns <paramref name="target"/>.</summary>
+    public static T OnImageLoading<T>(this T target, global::System.Action<T, global::MauiNt.Modern.MarkupImageEventArgs> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.ImageLoading += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.LinkClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnLinkClick<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.LinkClick += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.LinkClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnLinkClick<T>(this T target, global::System.Action<T, global::MauiNt.Modern.MarkupLinkEventArgs> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.LinkClick += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.LoadOlder"/> and returns <paramref name="target"/>.</summary>
+    public static T OnLoadOlder<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.LoadOlder += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSending"/> and returns <paramref name="target"/>.</summary>
+    public static T OnMessageSending<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.MessageSending += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSending"/> and returns <paramref name="target"/>.</summary>
+    public static T OnMessageSending<T>(this T target, global::System.Action<T, global::MauiNt.Modern.ChatBoxMessageSendingEventArgs> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.MessageSending += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSent"/> and returns <paramref name="target"/>.</summary>
+    public static T OnMessageSent<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.MessageSent += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.MessageSent"/> and returns <paramref name="target"/>.</summary>
+    public static T OnMessageSent<T>(this T target, global::System.Action<T, global::MauiNt.Modern.ChatBoxMessageEventArgs> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.MessageSent += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.StopClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnStopClick<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.StopClick += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ToolClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnToolClick<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.ToolClick += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.ChatBox.ToolClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnToolClick<T>(this T target, global::System.Action<T, global::MauiNt.Modern.ChatBoxToolEventArgs> handler) where T : global::MauiNt.Modern.ChatBox
+    { target.ToolClick += (_, e) => handler(target, e); return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.ChatBoxMessage"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class ChatBoxMessageMarkup
+{
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.ChatBoxMessage.CheckedTools"/> and returns <paramref name="target"/>.</summary>
+    public static T CheckedTools<T>(this T target, params string[] items) where T : global::MauiNt.Modern.ChatBoxMessage
+    { var collection = target.CheckedTools; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxMessage.Id"/> and returns <paramref name="target"/>.</summary>
+    public static T Id<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxMessage
+    { target.Id = value; return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.ChatBoxMessage.Parts"/> and returns <paramref name="target"/>.</summary>
+    public static T Parts<T>(this T target, params global::MauiNt.Modern.ChatBoxPart[] items) where T : global::MauiNt.Modern.ChatBoxMessage
+    { var collection = target.Parts; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxMessage.Sender"/> and returns <paramref name="target"/>.</summary>
+    public static T Sender<T>(this T target, global::MauiNt.Modern.ChatBoxUser value) where T : global::MauiNt.Modern.ChatBoxMessage
+    { target.Sender = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxMessage.Status"/> and returns <paramref name="target"/>.</summary>
+    public static T Status<T>(this T target, global::MauiNt.Modern.ChatBoxMessageStatus value) where T : global::MauiNt.Modern.ChatBoxMessage
+    { target.Status = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxMessage.Tag"/> and returns <paramref name="target"/>.</summary>
+    public static T Tag<T>(this T target, object value) where T : global::MauiNt.Modern.ChatBoxMessage
+    { target.Tag = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxMessage.Text"/> and returns <paramref name="target"/>.</summary>
+    public static T Text<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxMessage
+    { target.Text = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxMessage.Time"/> and returns <paramref name="target"/>.</summary>
+    public static T Time<T>(this T target, global::System.DateTime value) where T : global::MauiNt.Modern.ChatBoxMessage
+    { target.Time = value; return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.ChatBoxPartTemplate"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class ChatBoxPartTemplateMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxPartTemplate.ContentTemplate"/> and returns <paramref name="target"/>.</summary>
+    public static T ContentTemplate<T>(this T target, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.ChatBoxPartTemplate
+    { target.ContentTemplate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxPartTemplate.Type"/> and returns <paramref name="target"/>.</summary>
+    public static T Type<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxPartTemplate
+    { target.Type = value; return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.ChatBoxTool"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class ChatBoxToolMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.Icon"/> and returns <paramref name="target"/>.</summary>
+    public static T Icon<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.Icon = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.IsChecked"/> and returns <paramref name="target"/>.</summary>
+    public static T IsChecked<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.IsChecked = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.IsEnabled"/> and returns <paramref name="target"/>.</summary>
+    public static T IsEnabled<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.IsEnabled = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.IsVisible"/> and returns <paramref name="target"/>.</summary>
+    public static T IsVisible<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.IsVisible = value; return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.ChatBoxTool.Items"/> and returns <paramref name="target"/>.</summary>
+    public static T Items<T>(this T target, params global::MauiNt.Modern.ChatBoxTool[] items) where T : global::MauiNt.Modern.ChatBoxTool
+    { var collection = target.Items; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.Kind"/> and returns <paramref name="target"/>.</summary>
+    public static T Kind<T>(this T target, global::MauiNt.Modern.ChatBoxToolKind value) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.Kind = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.Name"/> and returns <paramref name="target"/>.</summary>
+    public static T Name<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.Name = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.Placement"/> and returns <paramref name="target"/>.</summary>
+    public static T Placement<T>(this T target, global::MauiNt.Modern.ChatBoxToolPlacement value) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.Placement = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.Tag"/> and returns <paramref name="target"/>.</summary>
+    public static T Tag<T>(this T target, object value) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.Tag = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxTool.Text"/> and returns <paramref name="target"/>.</summary>
+    public static T Text<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxTool
+    { target.Text = value; return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.ChatBoxUser"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class ChatBoxUserMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxUser.Id"/> and returns <paramref name="target"/>.</summary>
+    public static T Id<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxUser
+    { target.Id = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxUser.ImageSource"/> and returns <paramref name="target"/>.</summary>
+    public static T ImageSource<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxUser
+    { target.ImageSource = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBoxUser.Name"/> and returns <paramref name="target"/>.</summary>
+    public static T Name<T>(this T target, string value) where T : global::MauiNt.Modern.ChatBoxUser
+    { target.Name = value; return target; }
+}
+
 /// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.ChipGroup"/> (generated).</summary>
 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 public static class ChipGroupMarkup
@@ -919,6 +1232,15 @@ public static class HeatmapCalendarMarkup
     { target.DayClicked += (_, e) => handler(target, e); return target; }
 }
 
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.HtmlView"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class HtmlViewMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.HtmlView.Html"/> and returns <paramref name="target"/>.</summary>
+    public static T Html<T>(this T target, string value) where T : global::MauiNt.Modern.HtmlView
+    { target.Html = value; return target; }
+}
+
 /// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.InfoBar"/> (generated).</summary>
 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 public static class InfoBarMarkup
@@ -1172,6 +1494,81 @@ public static class MapViewMarkup
     /// <summary>Handles <see cref="global::MauiNt.Modern.MapView.ViewChanged"/> and returns <paramref name="target"/>.</summary>
     public static T OnViewChanged<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.MapView
     { target.ViewChanged += (_, _) => handler(target); return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.MarkdownView"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class MarkdownViewMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkdownView.ShowCopyButton"/> and returns <paramref name="target"/>.</summary>
+    public static T ShowCopyButton<T>(this T target, bool value = true) where T : global::MauiNt.Modern.MarkdownView
+    { target.ShowCopyButton = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkdownView.Text"/> and returns <paramref name="target"/>.</summary>
+    public static T Text<T>(this T target, string value) where T : global::MauiNt.Modern.MarkdownView
+    { target.Text = value; return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.MarkupControl"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class MarkupControlMarkup
+{
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.MarkupControl.BlockTemplates"/> and returns <paramref name="target"/>.</summary>
+    public static T BlockTemplates<T>(this T target, params global::MauiNt.Modern.MarkupTemplate[] items) where T : global::MauiNt.Modern.MarkupControl
+    { var collection = target.BlockTemplates; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.FontFamily"/> and returns <paramref name="target"/>.</summary>
+    public static T FontFamily<T>(this T target, string value) where T : global::MauiNt.Modern.MarkupControl
+    { target.FontFamily = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.FontSize"/> and returns <paramref name="target"/>.</summary>
+    public static T FontSize<T>(this T target, double value) where T : global::MauiNt.Modern.MarkupControl
+    { target.FontSize = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.IsTextSelectionEnabled"/> and returns <paramref name="target"/>.</summary>
+    public static T IsTextSelectionEnabled<T>(this T target, bool value = true) where T : global::MauiNt.Modern.MarkupControl
+    { target.IsTextSelectionEnabled = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.StyleSheet"/> and returns <paramref name="target"/>.</summary>
+    public static T StyleSheet<T>(this T target, string value) where T : global::MauiNt.Modern.MarkupControl
+    { target.StyleSheet = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupControl.TextColor"/> and returns <paramref name="target"/>.</summary>
+    public static T TextColor<T>(this T target, global::Microsoft.Maui.Graphics.Color value) where T : global::MauiNt.Modern.MarkupControl
+    { target.TextColor = value; return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.ImageLoading"/> and returns <paramref name="target"/>.</summary>
+    public static T OnImageLoading<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.MarkupControl
+    { target.ImageLoading += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.ImageLoading"/> and returns <paramref name="target"/>.</summary>
+    public static T OnImageLoading<T>(this T target, global::System.Action<T, global::MauiNt.Modern.MarkupImageEventArgs> handler) where T : global::MauiNt.Modern.MarkupControl
+    { target.ImageLoading += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.LinkClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnLinkClick<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.MarkupControl
+    { target.LinkClick += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.LinkClick"/> and returns <paramref name="target"/>.</summary>
+    public static T OnLinkClick<T>(this T target, global::System.Action<T, global::MauiNt.Modern.MarkupLinkEventArgs> handler) where T : global::MauiNt.Modern.MarkupControl
+    { target.LinkClick += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.MarkupControl.SelectionChanged"/> and returns <paramref name="target"/>.</summary>
+    public static T OnSelectionChanged<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.MarkupControl
+    { target.SelectionChanged += (_, _) => handler(target); return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.MarkupTemplate"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class MarkupTemplateMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupTemplate.ContentTemplate"/> and returns <paramref name="target"/>.</summary>
+    public static T ContentTemplate<T>(this T target, global::Microsoft.Maui.Controls.DataTemplate value) where T : global::MauiNt.Modern.MarkupTemplate
+    { target.ContentTemplate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.MarkupTemplate.Name"/> and returns <paramref name="target"/>.</summary>
+    public static T Name<T>(this T target, string value) where T : global::MauiNt.Modern.MarkupTemplate
+    { target.Name = value; return target; }
 }
 
 /// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.MeterBar"/> (generated).</summary>
