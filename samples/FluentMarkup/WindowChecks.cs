@@ -11,8 +11,8 @@ using Microsoft.Maui.Platform.MauiGraphics;
 namespace FluentMarkup;
 
 /// <summary>
-/// The desktop window's own checks (part of <c>--headless-test</c>): a close that is called off, a title bar that is a view of the page, and
-/// text that is selected in labels (docs/NATIVE-UI.md, "The desktop window" and "Selectable text").
+/// The desktop window's own checks (part of <c>--headless-test</c>): a close that is called off, a title bar that is a view of the page, text
+/// that is selected in labels, and the Tab key of a web page (docs/NATIVE-UI.md, "The desktop window", "Selectable text" and the web view).
 /// </summary>
 static class WindowChecks
 {
@@ -21,6 +21,7 @@ static class WindowChecks
 		Closing(app, check);
 		TitleBar(app, check);
 		Selection(app, check);
+		PageKeys(app, check);
 	}
 
 	static HeadlessWindow Newest() => ((HeadlessWindowing)PlatformServices.Current.Windowing!).Windows.Last(w => w.Kind == PlatformWindowKind.TopLevel);
@@ -171,5 +172,41 @@ static class WindowChecks
 		check("a drag on it selects and doesn't tap", tapped == 1 && Selected() == "A link");
 		app.Press("Escape");
 		check("Escape lets go", Selected() == "");
+	}
+
+	static void PageKeys(HeadlessApp app, Action<string, bool> check)
+	{
+		var web = new WebView { HeightRequest = 200 };
+		var after = new Entry();
+		app.Show(new ContentPage { Content = new VerticalStackLayout { Children = { web, after } } });
+		var page = new Page();
+		var host = (MgNativeViewHost)web.Handler!.PlatformView!;
+		host.Native = page;
+		app.DoEvents();
+
+		app.Click(web);
+		app.Press("Tab");
+		check("Tab moves on from a page that is drawn into the window", page.Keys.Count == 0 && after.IsFocused);
+		host.AcceptsTab = true;
+		app.Click(web);
+		app.Press("Tab");
+		app.Press("Shift+Tab");
+		check("a page that takes Tab gets it, and keeps the focus (" + string.Join(" ", page.Keys) + ")", page.Keys.Count(key => key == "Tab") == 2 && !after.IsFocused);
+	}
+
+	/// <summary>A page as an engine draws it into the window: it only writes down the keys it gets.</summary>
+	sealed class Page : IMgFramedNativeView
+	{
+		public List<string> Keys { get; } = [];
+		public MgNativeViewHost? Host { get; set; }
+		public Microsoft.Maui.Platform.MauiGraphics.RenderImage? Frame => null;
+		public MgCursor Cursor => MgCursor.Default;
+		public event EventHandler? Changed { add { } remove { } }
+		public void OnPointer(MgNativePointerKind kind, MgPointerEventArgs e, Point position) { }
+		public void OnKey(MgKeyEventArgs e, bool down) { if (down) Keys.Add(e.Key); }
+		public void OnText(string text) { }
+		public void OnFocusChanged(bool focused) { }
+		public void Place(Rect bounds, Rect clip, bool visible) { }
+		public void Dispose() { }
 	}
 }
