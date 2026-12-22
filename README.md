@@ -5,11 +5,11 @@
 .NET MAUI "New Technology": the .NET Multi-platform App UI drawing every control itself, on Linux, macOS, Windows,
 iOS, Android and in web browsers. It is built from the MIT sources of [dotnet/maui](https://github.com/dotnet/maui)
 with the native handlers and renderers removed (WinUI, UIKit, Android views, Tizen and the Xamarin.Forms
-compatibility renderers). MAUI NT draws with [System.Drawing.Managed](https://github.com/iceteagrouplab/System.Drawing.Managed) (SDM) and runs
+compatibility renderers). MAUI NT draws with [System.Drawing.Managed](https://github.com/iceteagroup/System.Drawing.Managed) (SDM) and runs
 on the NT platform backends, like its siblings [WinForms-NT](https://winforms-nt.org) and [WPF-NT](https://wpf-nt.org),
 with which it shares the fluent markup methods and the device modules behind MAUI's `Device` class.
 
-Status: in development, not yet released. The plan and progress: [docs/PLAN.md](docs/PLAN.md).
+Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/packages/IceTeaGroup.MAUI-NT). The plan and progress: [docs/PLAN.md](docs/PLAN.md).
 
 ![The gallery's business controls](docs/images/modern/business.png)
 
@@ -56,7 +56,8 @@ samples/HelloMauiNt on Linux (X11): a XAML page with MAUI's own controls, drawn 
 ## Designer
 
 MAUI-NT has its own visual XAML designer, built from the WPF-NT designer, for **Visual Studio**, **VS Code** and
-**Rider**. It is in development (it renders and selects; editing comes next); the source is at
+**Rider**. It is in preview: it renders and edits MAUI XAML. The extensions are in the
+[releases](https://github.com/iceteagroup/MAUI-NT-Designer/releases); the source is at
 [iceteagroup/MAUI-NT-Designer](https://github.com/iceteagroup/MAUI-NT-Designer) (MIT license).
 
 ## Building
@@ -105,7 +106,7 @@ dotnet artifacts/bin/MauiNt.Runner/Debug/net10.0/maui-nt.dll run artifacts/bin/M
 
 | Project | What it is | Website | Source |
 |---|---|---|---|
-| SystemDrawing-NT | System.Drawing, fully managed: the drawing engine under the other three | [system-drawing.org](https://system-drawing.org) | [iceteagrouplab/System.Drawing.Managed](https://github.com/iceteagrouplab/System.Drawing.Managed) |
+| SystemDrawing-NT | System.Drawing, fully managed: the drawing engine under the other three | [systemdrawing-nt.org](https://systemdrawing-nt.org) | [iceteagroup/System.Drawing.Managed](https://github.com/iceteagroup/System.Drawing.Managed) |
 | WinForms-NT | Windows Forms on every platform | [winforms-nt.org](https://winforms-nt.org) | [iceteagroup/WinForms-NT](https://github.com/iceteagroup/WinForms-NT) |
 | WPF-NT | WPF on every platform | [wpf-nt.org](https://wpf-nt.org) | [iceteagroup/WPF-NT](https://github.com/iceteagroup/WPF-NT) |
 | **MAUI-NT** (this repository) | .NET MAUI on every platform, every control drawn | [maui-nt.org](https://maui-nt.org) | [iceteagroup/MAUI-NT](https://github.com/iceteagroup/MAUI-NT) |

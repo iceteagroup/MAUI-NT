@@ -6,7 +6,7 @@
 
 ```sh
 dotnet new install IceTeaGroup.MAUI-NT.Templates            # latest
-dotnet new install IceTeaGroup.MAUI-NT.Templates::1.0.0-preview.1
+dotnet new install IceTeaGroup.MAUI-NT.Templates::1.0.0-preview.18
 dotnet new uninstall IceTeaGroup.MAUI-NT.Templates
 ```
 
@@ -72,12 +72,12 @@ dotnet new maui-nt-page -lang VB -n CustomerPage
 
 ## Versioning
 
-The pack version follows its own line, starting at 1.0.0-preview.1, and is released with MAUI NT. Each pack is stamped at build time with the MAUI NT version it was tested against, which becomes the default of `--nt-version`, so a new project restores a known-good version. Pass `--nt-version float` to follow the newest prerelease instead.
+The pack is released with MAUI NT, under the same version number. Each pack is stamped at build time with the MAUI NT version it was tested against, which becomes the default of `--nt-version`, so a new project restores a known-good version. Pass `--nt-version float` to follow the newest prerelease instead.
 
 ## Build and test
 
 ```sh
-dotnet pack templates/MAUI-NT.Templates.csproj -c Release -p:Version=1.0.0-preview.1 -p:NtVersion=<MAUI NT version>
+dotnet pack templates/MAUI-NT.Templates.csproj -c Release -p:Version=<pack version> -p:NtVersion=<MAUI NT version>
 templates/test.sh [--quick] [--source <local package feed>] [--nt-version <version>]
 ```
 
