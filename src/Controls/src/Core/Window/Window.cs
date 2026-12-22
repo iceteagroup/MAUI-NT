@@ -99,6 +99,22 @@ namespace Microsoft.Maui.Controls
 
 		public event EventHandler? SizeChanged;
 
+		/// <summary>
+		/// MAUI NT: raised when the user or the system asks to close the window (its close button, Alt+F4, the taskbar), before it closes: set
+		/// <see cref="System.ComponentModel.CancelEventArgs.Cancel"/> to keep it open, for a question about unsaved work, say, and close it with
+		/// <see cref="Application.CloseWindow"/> after the answer. The application's own <see cref="Application.CloseWindow"/> and
+		/// <see cref="Application.Quit"/> don't raise it. A web page that is left raises it too and can only have the browser ask.
+		/// </summary>
+		public event EventHandler<System.ComponentModel.CancelEventArgs>? Closing;
+
+		// MAUI NT: the host asks whether the window may close.
+		internal bool SendClosing()
+		{
+			var args = new System.ComponentModel.CancelEventArgs();
+			Closing?.Invoke(this, args);
+			return !args.Cancel;
+		}
+
 		public IReadOnlyCollection<IWindowOverlay> Overlays => _overlays.ToList().AsReadOnly();
 
 		public IVisualDiagnosticsOverlay VisualDiagnosticsOverlay { get; }

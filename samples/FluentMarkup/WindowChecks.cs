@@ -1,0 +1,175 @@
+// Copyright (c) Ice Tea Group LLC.
+// Licensed under the MIT license.
+
+using MauiNt;
+using MauiNt.Platform;
+using MauiNt.Platform.Headless;
+using MauiNt.Platform.Windowing;
+using MauiNt.Testing;
+using Microsoft.Maui.Platform.MauiGraphics;
+
+namespace FluentMarkup;
+
+/// <summary>
+/// The desktop window's own checks (part of <c>--headless-test</c>): a close that is called off, a title bar that is a view of the page, and
+/// text that is selected in labels (docs/NATIVE-UI.md, "The desktop window" and "Selectable text").
+/// </summary>
+static class WindowChecks
+{
+	public static void Run(HeadlessApp app, Action<string, bool> check)
+	{
+		Closing(app, check);
+		TitleBar(app, check);
+		Selection(app, check);
+	}
+
+	static HeadlessWindow Newest() => ((HeadlessWindowing)PlatformServices.Current.Windowing!).Windows.Last(w => w.Kind == PlatformWindowKind.TopLevel);
+
+	static void Closing(HeadlessApp app, Action<string, bool> check)
+	{
+		var window = app.Show(new ContentPage());
+		var native = Newest();
+		var (asked, hold, destroyed) = (0, true, false);
+		window.Closing += (_, e) => { asked++; e.Cancel = hold; };
+		window.Destroying += (_, _) => destroyed = true;
+		check("a close that is called off keeps the window", !native.RequestClose() && asked == 1 && !destroyed && app.Windows.Contains(window));
+		check("NtWindow.RequestClose asks as the close button does", !NtWindow.RequestClose(window) && asked == 2 && !destroyed);
+		hold = false;
+		check("a close that is let through closes it", native.RequestClose() && asked == 3 && destroyed && !app.Windows.Contains(window));
+
+		var other = app.Show(new ContentPage());
+		other.Closing += (_, e) => e.Cancel = true;
+		app.Application.CloseWindow(other);
+		app.DoEvents();
+		check("Application.CloseWindow isn't asked about", !app.Windows.Contains(other));
+	}
+
+	static void TitleBar(HeadlessApp app, Action<string, bool> check)
+	{
+		var pressed = 0;
+		var button = new Button { Text = "File", WidthRequest = 80, HeightRequest = 30, HorizontalOptions = LayoutOptions.Start };
+		button.Clicked += (_, _) => pressed++;
+		var maximize = new Button { Text = "Max", WidthRequest = 60, HeightRequest = 30, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(0, 0, 10, 0) };
+		var bar = new Grid { HeightRequest = 40, BackgroundColor = Colors.Gray, Children = { button, maximize } };
+		var page = new ContentPage { Content = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, Children = { bar, new Entry().Row(1).Top() } } };
+		var window = app.Show(page);
+		var native = Newest();
+		check("a window has the system's title bar at first", native.Chrome is null && !NtWindow.GetHasTitleBar(window) && native.HitTest(300, 20) == PlatformHitTest.Client);
+
+		NtWindow.SetTitleBarView(window, bar);
+		NtWindow.SetMaximizeButton(window, maximize);
+		app.DoEvents();
+		var (width, height) = (native.ClientSize.Width / native.Scale, native.ClientSize.Height / native.Scale);
+		PlatformHitTest At(double x, double y) => native.HitTest(x * native.Scale, y * native.Scale);
+		check("the title bar is the page's view", NtWindow.GetHasTitleBar(window) && native.Chrome is { CaptionHeight: 40 });
+		check("the bar is the caption", At(width / 2, 20) == PlatformHitTest.Caption);
+		check("a button in it takes its press", At(40, 20) == PlatformHitTest.Client);
+		check("the maximize button is told apart", At(width - 40, 20) == PlatformHitTest.MaximizeButton);
+		check("the page under it is the page", At(width / 2, 120) == PlatformHitTest.Client);
+		app.Click(button);
+		check("the button in the bar is pressed", pressed == 1);
+		if (!OperatingSystem.IsMacOS())
+			check("the window's top edge resizes it", At(width / 2, 1) == PlatformHitTest.Top && At(1, 1) == PlatformHitTest.TopLeft);
+		if (OperatingSystem.IsLinux())
+			check("so do the other edges where the frame is gone", At(1, height / 2) == PlatformHitTest.Left && At(width - 1, height - 1) == PlatformHitTest.BottomRight);
+
+		// a window that has it from the start: its page is told, whatever it was built before
+		var other = new Window(new ContentPage { Content = new Grid { HeightRequest = 40, VerticalOptions = LayoutOptions.Start } });
+		var told = 0;
+		other.PropertyChanged += (_, e) => told += e.PropertyName == "HasTitleBar" ? 1 : 0;
+		NtWindow.SetTitleBarView(other, ((ContentPage)other.Page!).Content);
+		app.Application.OpenWindow(other);
+		app.DoEvents();
+		check("a new window says that it has the title bar", NtWindow.GetHasTitleBar(other) && told == 1);
+		app.Application.CloseWindow(other);
+
+		var changes = 0;
+		window.PropertyChanged += (_, e) => changes += e.PropertyName == "State" ? 1 : 0;
+		native.UserSetState(PlatformWindowState.Maximized, new PixelRect(0, 0, 1200, 800));
+		app.DoEvents();
+		check("NtWindow.State follows the user", NtWindow.GetState(window) == PlatformWindowState.Maximized && changes == 1);
+		check("a maximized window has no edges to resize", At(600, 1) == PlatformHitTest.Caption);
+		NtWindow.SetState(window, PlatformWindowState.Minimized);
+		app.Application.ActivateWindow(window);
+		check("ActivateWindow restores a minimized window", NtWindow.GetState(window) == PlatformWindowState.Normal);
+		NtWindow.Hide(window);
+		var hidden = !native.IsVisible;
+		NtWindow.Show(window);
+		check("a window is hidden and shown again", hidden && native.IsVisible && app.Windows.Contains(window));
+
+		NtWindow.SetTitleBarView(window, null);
+		check("the system's title bar comes back", native.Chrome is null && !NtWindow.GetHasTitleBar(window));
+	}
+
+	static void Selection(HeadlessApp app, Action<string, bool> check)
+	{
+		static Label Selectable(string text)
+		{
+			var label = new Label { Text = text, LineBreakMode = LineBreakMode.NoWrap, HorizontalOptions = LayoutOptions.Start };
+			MgText.SetIsSelectable(label, true);
+			return label;
+		}
+
+		var first = Selectable("The kettle is on.");
+		var spans = Selectable("");
+		spans.FormattedText = new FormattedString { Spans = { new Span { Text = "Two " }, new Span { Text = "styles", FontAttributes = FontAttributes.Bold, BackgroundColor = Colors.Yellow } } };
+		var plain = new Label { Text = "not selectable" };
+		var tapped = 0;
+		var link = Selectable("A link");
+		link.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => tapped++) });
+		var field = new Editor { HeightRequest = 80 };
+		var stack = new VerticalStackLayout { Spacing = 8, Padding = 20, Children = { first, plain, spans, link, field } };
+		MgText.SetIsSelectionScope(stack, true);
+		app.Show(new ContentPage { Content = stack });
+		var native = Newest();
+		(double X, double Y) At(Label label, double across) => ((stack.X + label.X + label.Width * across) * native.Scale, (stack.Y + label.Y + label.Height / 2) * native.Scale);
+		void Drag((double X, double Y) from, (double X, double Y) to)
+		{
+			native.MouseMove(from.X, from.Y);
+			native.MouseDown(from.X, from.Y);
+			native.MouseMove((from.X + to.X) / 2, (from.Y + to.Y) / 2);
+			native.MouseMove(to.X, to.Y);
+			native.MouseUp(to.X, to.Y);
+			app.DoEvents();
+		}
+		string Selected() => ((MgView)first.Handler!.PlatformView!).Root!.SelectedText;
+
+		Drag(At(first, 0), At(first, 1.2));
+		check("a drag selects a label's text", Selected() == "The kettle is on.");
+		Drag(At(first, 0), At(spans, 1.2));
+		check("a drag runs over several labels, spans and all, and leaves out the one that is not selectable", Selected() == "The kettle is on.\nTwo styles");
+		Drag(At(spans, 0.99), At(first, 0));
+		check("and upwards", Selected() == "The kettle is on.\nTwo styles");
+		Thread.Sleep(600); // (the next press is not the third of a triple click)
+		app.DoubleClick(first);
+		check("a double click selects a word", Selected().Trim() is "kettle" or "is");
+		app.Press("Ctrl+A");
+		check("Ctrl+A selects the scope", Selected() == "The kettle is on.\nTwo styles\nA link");
+		app.DoEvents();
+		// (the last pixels of the span, over its yellow: no letter reaches them)
+		var (atX, atY) = ((int)((stack.X + spans.X + spans.Width - 1) * native.Scale) - 1, (int)((stack.Y + spans.Y + 2) * native.Scale));
+		((MauiNt.Platform.Windowing.IPlatformWindowClient)native.Client).RenderNow();
+		var frame = native.GetFrame()!.Value;
+		var pixel = frame.Pixels.AsSpan((atY * frame.Width + atX) * 4, 4).ToArray();
+		check("the selection is seen over a span's own background (" + string.Join(",", pixel) + ")", pixel[2] < 250 && pixel[1] < 250);
+		app.Press("Ctrl+C");
+		app.Click(field);
+		app.Press("Ctrl+V");
+		check("Ctrl+C copies it", field.Text == "The kettle is on.\nTwo styles\nA link");
+		check("a press elsewhere lets go", Selected() == "");
+		Thread.Sleep(600);
+		app.DoubleClick(first);
+		first.Text += " Tea soon.";
+		check("text that is written on keeps the selection", Selected().Trim() is "kettle" or "is");
+		first.Text = "Another text";
+		check("another text lets go of it", Selected() == "");
+		Thread.Sleep(600);
+		app.Click(link);
+		check("a click on a selectable link still taps it", tapped == 1);
+		Thread.Sleep(600);
+		Drag(At(link, 0), At(link, 1.5));
+		check("a drag on it selects and doesn't tap", tapped == 1 && Selected() == "A link");
+		app.Press("Escape");
+		check("Escape lets go", Selected() == "");
+	}
+}

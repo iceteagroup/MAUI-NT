@@ -11,6 +11,8 @@ using MauiNt.Platform.Windowing;
 using MauiPoint = Microsoft.Maui.Graphics.Point;
 using MauiRect = Microsoft.Maui.Graphics.Rect;
 using MauiSize = Microsoft.Maui.Graphics.Size;
+using MauiWindow = Microsoft.Maui.Controls.Window;
+using View = Microsoft.Maui.Controls.View;
 
 namespace MauiNt;
 
@@ -19,7 +21,7 @@ namespace MauiNt;
 /// retained bitmap (only the damage is repainted) and presented to the platform window's surface; the platform's
 /// pointer, wheel, key, text and composition events go to the scene in device-independent units.
 /// </summary>
-internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IMgContextMenu, IPlatformWindowClient
+internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgActivatableWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IMgContextMenu, IPlatformWindowClient
 {
 	readonly NtMauiApplication _application;
 	readonly IPlatformWindow _window;
@@ -166,11 +168,15 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	public void Attach(MgRoot root)
 	{
 		_root = root;
+		// (before it is shown, so the system's title bar is never seen)
+		ApplyTitleBar();
 		root.OnHostResized();
 		if (!_shown)
 		{
 			_shown = true;
 			_window.Show();
+			if (root.VirtualWindow is MauiWindow window && NtWindow.GetState(window) is var state && state != PlatformWindowState.Normal)
+				ApplyState(state);
 		}
 		RequestFrame();
 	}
@@ -381,7 +387,175 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		}
 	}
 
-	bool IPlatformWindowClient.OnCloseRequested() => true;
+	bool IPlatformWindowClient.OnCloseRequested() => MayClose();
+
+	bool IPlatformWindowClient.OnCloseQuery() => MayClose();
+
+	// Window.Closing. A handler that throws doesn't hold the window open.
+	bool MayClose()
+	{
+		try
+		{
+			return _root?.VirtualWindow is not MauiWindow window || window.SendClosing();
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("window closing", ex);
+			return true;
+		}
+	}
+
+	/// <summary>Closes the window as its close button does; false when the application called it off.</summary>
+	public bool RequestClose()
+	{
+		if (_closed || !MayClose())
+			return false;
+		Close();
+		return true;
+	}
+
+	// ── The window's state and its own title bar (NtWindow) ─────────────────
+
+	// how far from a window's edge the pointer resizes it, where the system's frame is gone
+	const double ResizeBorder = 5;
+
+	PlatformWindowState _state;
+	double _captionHeight = -1;
+	View? _titleBar;
+
+	/// <summary>Gets whether the title bar is the application's.</summary>
+	public bool HasTitleBar { get; private set; }
+
+	/// <summary>Brings the window to the state <see cref="NtWindow.StateProperty"/> was set to.</summary>
+	internal void ApplyState(PlatformWindowState state)
+	{
+		if (_closed || !_shown || state == _state)
+			return;
+		_state = state;
+		_window.SetState(state);
+	}
+
+	void IPlatformWindowClient.OnStateChanged(PlatformWindowState state)
+	{
+		_state = state;
+		if (!_closed && _root?.VirtualWindow is MauiWindow window)
+			NtWindow.SetState(window, state);
+	}
+
+	public void Activate()
+	{
+		if (_closed)
+			return;
+		if (_state == PlatformWindowState.Minimized)
+		{
+			_window.SetState(PlatformWindowState.Normal);
+			((IPlatformWindowClient)this).OnStateChanged(PlatformWindowState.Normal);
+		}
+		_window.Show(activate: true);
+	}
+
+	/// <summary>Gives the window the title bar <see cref="NtWindow.TitleBarViewProperty"/> names, or the system's back.</summary>
+	internal void ApplyTitleBar()
+	{
+		if (_closed || _root?.VirtualWindow is not MauiWindow window)
+			return;
+		var titleBar = NtWindow.GetTitleBarView(window);
+		if (_titleBar != titleBar)
+		{
+			if (_titleBar is not null)
+				_titleBar.SizeChanged -= OnTitleBarResized;
+			_titleBar = titleBar;
+			_captionHeight = -1;
+			if (titleBar is not null)
+				titleBar.SizeChanged += OnTitleBarResized;
+		}
+
+		if (titleBar is null)
+		{
+			if (HasTitleBar)
+				_window.SetChrome(null);
+			SetHasTitleBar(window, false);
+			return;
+		}
+
+		// (macOS centers its window buttons in the caption, so its height is told when it changes)
+		var height = titleBar.Height > 0 ? titleBar.Height : titleBar.HeightRequest > 0 ? titleBar.HeightRequest : 32;
+		if (height == _captionHeight)
+			return;
+		_captionHeight = height;
+		SetHasTitleBar(window, _window.SetChrome(new PlatformWindowChrome
+		{
+			CaptionHeight = height,
+			// Windows keeps its invisible resize border and the shadow at three sides: a web view at the window's edge is a window of its own and
+			// would take the press that resizes. The other platforms ignore it.
+			NonClientFrameEdges = PlatformFrameEdges.Left | PlatformFrameEdges.Right | PlatformFrameEdges.Bottom,
+		}));
+	}
+
+	void SetHasTitleBar(MauiWindow window, bool value)
+	{
+		HasTitleBar = value;
+		window.SetValue(NtWindow.HasTitleBarPropertyKey, value);
+	}
+
+	void OnTitleBarResized(object? sender, EventArgs e) => ApplyTitleBar();
+
+	PlatformHitTest IPlatformWindowClient.HitTest(double x, double y)
+	{
+		if (!HasTitleBar || _root is not { } root || _titleBar is not { } titleBar)
+			return PlatformHitTest.Client;
+		var scale = Scale;
+		var position = new MauiPoint(x / scale, y / scale);
+
+		if (_state == PlatformWindowState.Normal && Border(position) is { } border)
+			return border;
+		if (titleBar.Handler?.PlatformView is not MgView caption || caption.Root != root || !caption.BoundsInRoot().Contains(position))
+			return PlatformHitTest.Client;
+
+		// What is over the bar (a menu, a dialog) isn't the caption, and neither is what takes a press in it.
+		var hit = root.HitTestWindow(position);
+		if (hit is not null && !hit.IsAncestorOf(caption))
+		{
+			var maximize = (_root.VirtualWindow is MauiWindow window ? NtWindow.GetMaximizeButton(window) : null)?.Handler?.PlatformView as MgView;
+			for (var view = hit; view != caption; view = view.Parent)
+			{
+				if (view is null)
+					return PlatformHitTest.Client;
+				if (view == maximize)
+					return PlatformHitTest.MaximizeButton;
+				if (view.IsFocusable || view.HandlesInput || view.HandlesPointerNatively)
+					return PlatformHitTest.Client;
+			}
+		}
+		else if (hit is null && root.IsCovered(caption))
+			return PlatformHitTest.Client;
+		return PlatformHitTest.Caption;
+	}
+
+	PlatformHitTest? Border(MauiPoint position)
+	{
+		// AppKit resizes its windows itself; Windows does at the three sides that kept their frame.
+		if (OperatingSystem.IsMacOS())
+			return null;
+		var size = Size;
+		var sides = !OperatingSystem.IsWindows();
+		var top = position.Y < ResizeBorder;
+		var bottom = sides && position.Y >= size.Height - ResizeBorder;
+		var left = (sides || top) && position.X < ResizeBorder;
+		var right = (sides || top) && position.X >= size.Width - ResizeBorder;
+		return (top, bottom, left, right) switch
+		{
+			(true, _, true, _) => PlatformHitTest.TopLeft,
+			(true, _, _, true) => PlatformHitTest.TopRight,
+			(_, true, true, _) => PlatformHitTest.BottomLeft,
+			(_, true, _, true) => PlatformHitTest.BottomRight,
+			(true, _, _, _) => PlatformHitTest.Top,
+			(_, true, _, _) => PlatformHitTest.Bottom,
+			(_, _, true, _) => PlatformHitTest.Left,
+			(_, _, _, true) => PlatformHitTest.Right,
+			_ => null,
+		};
+	}
 
 	void IPlatformWindowClient.OnClosed()
 	{

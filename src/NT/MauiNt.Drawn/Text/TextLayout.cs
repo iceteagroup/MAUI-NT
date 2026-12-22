@@ -1059,6 +1059,10 @@ public sealed class TextLayout
 	/// glyphs (emoji) keep their own colors, which tinting a layer with a color filter would flatten.
 	/// </summary>
 	public void Draw(MgCanvas canvas, float x, float y, float boxWidth, RenderColor? color, float opacity = 1)
+		=> Draw(canvas, x, y, boxWidth, color, opacity, null);
+
+	/// <summary>As above, with what is drawn over the runs' backgrounds and under the text (a selection).</summary>
+	internal void Draw(MgCanvas canvas, float x, float y, float boxWidth, RenderColor? color, float opacity, Action? underText)
 	{
 		var paint = new RenderPaint { IsAntialias = true };
 		foreach (var line in _lines)
@@ -1066,14 +1070,20 @@ public sealed class TextLayout
 			var lineX = x + LineOffset(line, boxWidth);
 			foreach (var run in line.Runs)
 			{
+				if (run.Style.BackgroundColor is not { } background)
+					continue;
+				paint.Color = background.WithOpacity(opacity);
+				canvas.DrawRect(lineX + run.X, y + line.Top, run.Width, line.Height, paint);
+			}
+		}
+		underText?.Invoke();
+		foreach (var line in _lines)
+		{
+			var lineX = x + LineOffset(line, boxWidth);
+			foreach (var run in line.Runs)
+			{
 				var runX = lineX + run.X;
 				var runColor = (color ?? run.Style.Color).WithOpacity(opacity);
-
-				if (run.Style.BackgroundColor is { } background)
-				{
-					paint.Color = background.WithOpacity(opacity);
-					canvas.DrawRect(runX, y + line.Top, run.Width, line.Height, paint);
-				}
 
 				paint.Color = runColor;
 				DrawRun(canvas, run, runX, y + line.Baseline, paint);

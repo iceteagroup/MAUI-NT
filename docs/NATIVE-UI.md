@@ -27,6 +27,8 @@ Apps can show an open, save or folder dialog themselves with `await MauiNt.Essen
 
 `HybridWebView` has the web view's own operations, so an application needs no reflection to reach the engine (Native AOT trims what only reflection uses): `AddUserScript(id, source)` and `RemoveUserScript(id)` (a script that runs in every frame before the page's own, from the next page load on), `Navigate(url)` (an absolute address, such as a local server's, instead of `DefaultFile`), `SetZoom(1.25)` and `SetBackgroundColor(Colors.Transparent)`. Called before the view is shown, they apply to its first page. A page of another origin can't call .NET; `MAUINT_HYBRIDWEBVIEW_ORIGINS` allows a development server's. Android's zoom scales the text only, Windows draws a partly transparent background opaque, and macOS only tells a transparent background from an opaque one.
 
+See also [the desktop window](#the-desktop-window) and [selectable text](#selectable-text) below.
+
 In a project file:
 
 ```xml
@@ -60,3 +62,49 @@ open none. Like .NET MAUI: the MSBuild property `MauiEnableMobileContextFlyouts`
 iOS and Android and the text menu items on Apple and Android; the AppContext switch
 `Microsoft.Maui.RuntimeFeature.IsAndroidContextFlyoutKeyTrackingEnabled` set to `false` stops held keys from opening
 them on Android.
+
+## The desktop window
+
+`Window.Closing` is raised when the user or the system asks to close a window (its close button, Alt+F4, the taskbar), before it closes. A
+handler that sets `Cancel` keeps it open: ask about unsaved work, and close it with `Application.CloseWindow` after the answer.
+`Application.CloseWindow` and `Application.Quit` are the application's own and don't raise it. A web page that is left raises it too, and the
+browser then asks with its own words. The end of a Windows session is not asked about.
+
+`MauiNt.NtWindow` has the rest of a desktop window, as attached properties of `Window` and a few methods:
+
+| Member | What it does |
+| --- | --- |
+| `State` | `Normal`, `Minimized` or `Maximized`. It follows the user (`Window.PropertyChanged` says when) and moves the window when it is set |
+| `TitleBarView` | A view of the window's page that is its title bar: the page has the whole window, and the system drags, maximizes and snaps it by that view. What takes a press in the view keeps it: a view that is focusable, has a gesture or handles the pointer itself |
+| `MaximizeButton` | The view in the title bar that Windows 11 shows its snap layouts over |
+| `HasTitleBar` | Whether the platform gave the title bar over (read-only; `Window.PropertyChanged` says when): not in a browser or on a phone, where the application leaves its window buttons out |
+| `RequestClose(window)` | Closes as the close button does, so `Window.Closing` can call it off |
+| `Hide(window)`, `Show(window)` | Off the screen and the taskbar while the application goes on, and back (a tray icon) |
+
+```csharp
+NtWindow.SetTitleBarView(window, bar);
+NtWindow.SetMaximizeButton(window, maximize);
+close.Clicked += (_, _) => NtWindow.RequestClose(window);
+window.Closing += (_, e) => e.Cancel = document.IsDirty && !confirmed;
+```
+
+macOS keeps its three window buttons over the left end of the title bar; leave them about 78 units. Elsewhere the application draws its own.
+Windows keeps the invisible resize border and the shadow at the left, right and bottom; on Linux the window is resized by 5 units inside its
+edges. `Application.ActivateWindow` brings a window to the front and restores a minimized one. .NET MAUI's own `Window.TitleBar` (a templated
+control beside the page) is not drawn yet.
+
+## Selectable text
+
+`MgText.IsSelectable` (attached, on a `Label`, with one style or with spans) lets the mouse or a pen select the label's text;
+`MgText.IsSelectionScope` on a view around several of them lets one selection run over all of them in reading order.
+
+| | |
+| --- | --- |
+| Drag, double click, triple click | by character, by word, the whole label; a drag after a double or triple click goes on in that unit |
+| Shift and a click | extends |
+| Ctrl+C, Ctrl+A, Escape (⌘ on Apple platforms) | copies, selects the scope, lets go |
+| Secondary click on what is selected | Copy and Select All |
+
+Labels one under another are copied as lines, and labels side by side with a tab between them. A label with a tap gesture is still tapped by a
+click. Text that is only written on (an answer that is streamed) keeps its selection; any other change of a selected label lets go of it, and
+so does a list that takes a selected row out of the window. A touch scrolls, as before. `MgRoot.SelectedText` is the selected text.
