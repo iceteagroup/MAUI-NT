@@ -299,14 +299,18 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 		var y = TextOrigin(layout).Y - _padding.Top;
 		var save = canvas.Save();
 		canvas.ClipRect(Bounds.ToRenderRect());
+		var (left, top) = ((float)_padding.Left, (float)(_padding.Top + y));
+		Action? selection = null;
 		if (_selectable && Root?.LabelSelection.RangeOf(this) is { } selected && selected.End > selected.Start)
 		{
-			var fill = new RenderPaint { Color = MgTheme.Current.Primary.WithOpacity(0.3) };
-			var (left, top) = ((float)_padding.Left, (float)(_padding.Top + y));
-			foreach (var rect in layout.SelectionRects(selected.Start, selected.End, (float)width))
-				canvas.DrawRect(new RenderRect(left + (float)rect.Left, top + (float)rect.Top, left + (float)rect.Right, top + (float)rect.Bottom), fill);
+			selection = () =>
+			{
+				var fill = new RenderPaint { Color = MgTheme.Current.Primary.WithOpacity(0.3) };
+				foreach (var rect in layout.SelectionRects(selected.Start, selected.End, (float)width))
+					canvas.DrawRect(new RenderRect(left + (float)rect.Left, top + (float)rect.Top, left + (float)rect.Right, top + (float)rect.Bottom), fill);
+			};
 		}
-		layout.Draw(canvas, (float)_padding.Left, (float)(_padding.Top + y), (float)width, IsEffectivelyEnabled ? 1 : MgTheme.Current.DisabledOpacity);
+		layout.Draw(canvas, left, top, (float)width, null, IsEffectivelyEnabled ? 1 : MgTheme.Current.DisabledOpacity, selection);
 		canvas.RestoreToCount(save);
 	}
 }

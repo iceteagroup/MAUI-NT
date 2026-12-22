@@ -112,7 +112,7 @@ static class WindowChecks
 
 		var first = Selectable("The kettle is on.");
 		var spans = Selectable("");
-		spans.FormattedText = new FormattedString { Spans = { new Span { Text = "Two " }, new Span { Text = "styles", FontAttributes = FontAttributes.Bold } } };
+		spans.FormattedText = new FormattedString { Spans = { new Span { Text = "Two " }, new Span { Text = "styles", FontAttributes = FontAttributes.Bold, BackgroundColor = Colors.Yellow } } };
 		var plain = new Label { Text = "not selectable" };
 		var tapped = 0;
 		var link = Selectable("A link");
@@ -145,6 +145,13 @@ static class WindowChecks
 		check("a double click selects a word", Selected().Trim() is "kettle" or "is");
 		app.Press("Ctrl+A");
 		check("Ctrl+A selects the scope", Selected() == "The kettle is on.\nTwo styles\nA link");
+		app.DoEvents();
+		// (the last pixels of the span, over its yellow: no letter reaches them)
+		var (atX, atY) = ((int)((stack.X + spans.X + spans.Width - 1) * native.Scale) - 1, (int)((stack.Y + spans.Y + 2) * native.Scale));
+		((MauiNt.Platform.Windowing.IPlatformWindowClient)native.Client).RenderNow();
+		var frame = native.GetFrame()!.Value;
+		var pixel = frame.Pixels.AsSpan((atY * frame.Width + atX) * 4, 4).ToArray();
+		check("the selection is seen over a span's own background (" + string.Join(",", pixel) + ")", pixel[2] < 250 && pixel[1] < 250);
 		app.Press("Ctrl+C");
 		app.Click(field);
 		app.Press("Ctrl+V");
