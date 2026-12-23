@@ -76,6 +76,7 @@ static class HeadlessChecks
 			// Hot reload rebuilds the shown IMarkupView (the main page) and keeps its view model.
 			var main = (MainPage)app.Windows[0].Page!;
 			var oldContent = main.Content;
+			ViewCaptureChecks.Run(app, Check);
 			var rebuilt = false;
 			Action<Type[]?> onUpdated = _ => rebuilt = true;
 			MauiNt.Markup.MarkupHotReload.Updated += onUpdated;

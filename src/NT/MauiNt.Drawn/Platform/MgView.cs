@@ -578,6 +578,26 @@ public class MgView
 		return canvas.EndRecording();
 	}
 
+	/// <summary>
+	/// Draws the node and its children into a bitmap at the window's scale, whatever the transforms of the node and its
+	/// ancestors; null when the host has no offscreen renderer.
+	/// </summary>
+	public RenderBitmap? Capture()
+	{
+		if (MgGraphics.Rasterizer is not { } rasterize || Root is not { } root || Width < 1 || Height < 1 || !LocalTransform.TryInvert(out var inverse))
+			return null;
+		root.UpdateLayout();
+		var scale = root.Host.Scale;
+		var width = (int)Math.Ceiling(Width * scale);
+		var height = (int)Math.Ceiling(Height * scale);
+		using var canvas = new MgCanvas(RenderRect.Create(width, height));
+		canvas.Scale((float)scale);
+		canvas.Concat(inverse);
+		Render(canvas);
+		using var picture = canvas.EndRecording();
+		return rasterize(picture, width, height);
+	}
+
 	internal void Render(MgCanvas canvas) => Render(canvas, null);
 
 	/// <summary>
