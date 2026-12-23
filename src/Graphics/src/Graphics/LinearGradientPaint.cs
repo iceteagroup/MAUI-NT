@@ -20,7 +20,16 @@
 		/// <param name="gradientPaint">The gradient paint to copy properties from.</param>
 		public LinearGradientPaint(GradientPaint gradientPaint) : base(gradientPaint)
 		{
-
+			if (gradientPaint is LinearGradientPaint linearGradientPaint)
+			{
+				StartPoint = linearGradientPaint.StartPoint;
+				EndPoint = linearGradientPaint.EndPoint;
+			}
+			else
+			{
+				StartPoint = new Point(0, 0);
+				EndPoint = new Point(1, 1);
+			}
 		}
 
 		/// <summary>
