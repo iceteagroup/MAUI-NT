@@ -542,8 +542,11 @@ namespace Microsoft.Maui.Controls
 			if (IsCreated)
 				throw new InvalidOperationException("Window was already created");
 
+			var reopened = IsDestroyed;
 			IsCreated = true;
 			IsDestroyed = false;
+			if (reopened && Page is not null)
+				UpdateLoaded(Page);
 
 			Created?.Invoke(this, EventArgs.Empty);
 			OnCreated();
@@ -593,10 +596,25 @@ namespace Microsoft.Maui.Controls
 			Application?.RemoveWindow(this);
 
 			var mauiContext = Handler?.MauiContext as MauiContext;
+
+			// The pages leave the screen with the window: Unloaded, then no handler that could use the disposed services
+			var pages = Page is null ? [] : new List<Page>(Navigation.ModalStack) { Page };
+			foreach (var page in pages)
+			{
+				UpdateLoaded(page);
+				page.DisconnectHandlers();
+			}
 			Handler?.DisconnectHandler();
 
 			// On Android, preserve window scope to enable reuse when Activity is recreated
 			mauiContext?.DisposeWindowScope();
+		}
+
+		static void UpdateLoaded(IVisualTreeElement element)
+		{
+			(element as VisualElement)?.UpdateLoaded();
+			foreach (var child in new List<IVisualTreeElement>(element.GetVisualChildren()))
+				UpdateLoaded(child);
 		}
 
 		void IWindow.Resumed()
