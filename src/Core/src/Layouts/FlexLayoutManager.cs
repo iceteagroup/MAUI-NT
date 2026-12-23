@@ -4,6 +4,12 @@ using Microsoft.Maui.Graphics;
 
 namespace Microsoft.Maui.Layouts
 {
+	/// <summary>A flex layout whose item frames can leave out the margins, which the bounds of an arranged view contain.</summary>
+	internal interface IFlexLayoutItemBounds
+	{
+		Rect GetItemBounds(IView view, Rect frame);
+	}
+
 	public class FlexLayoutManager : ILayoutManager
 	{
 		IFlexLayout FlexLayout { get; }
@@ -33,7 +39,7 @@ namespace Microsoft.Maui.Layouts
 					|| double.IsNaN(frame.Height))
 					throw new Exception("something is deeply wrong");
 
-				frame = frame.Offset(left, top);
+				frame = GetItemBounds(child, frame).Offset(left, top);
 				child.Arrange(frame);
 			}
 
@@ -59,7 +65,7 @@ namespace Microsoft.Maui.Layouts
 					continue;
 				}
 
-				var frame = FlexLayout.GetFlexFrame(child);
+				var frame = GetItemBounds(child, FlexLayout.GetFlexFrame(child));
 				measuredHeight = Math.Max(measuredHeight, frame.Bottom);
 				measuredWidth = Math.Max(measuredWidth, frame.Right);
 			}
@@ -72,5 +78,8 @@ namespace Microsoft.Maui.Layouts
 
 			return new Size(finalWidth, finalHeight);
 		}
+
+		Rect GetItemBounds(IView child, Rect frame) =>
+			FlexLayout is IFlexLayoutItemBounds itemBounds ? itemBounds.GetItemBounds(child, frame) : frame;
 	}
 }

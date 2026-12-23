@@ -117,6 +117,8 @@ namespace Microsoft.Maui.Controls.Core.UnitTests.Layouts
 			var flexLayout = controlsFlexLayout as IFlexLayout;
 
 			var view = Substitute.For<IView>();
+			view.Width.Returns(Primitives.Dimension.Unset);
+			view.Height.Returns(Primitives.Dimension.Unset);
 			var size = new Size(100, 100);
 			view.Measure(Arg.Any<double>(), Arg.Any<double>()).Returns(size);
 
