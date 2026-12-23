@@ -74,6 +74,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Controls/tests/Xaml.Benchmarks` | deleted | does not build without the upstream SDK's preview features |
 | `src/Graphics/tests/Graphics.Tests/{Graphics.Tests.csproj,SkiaCanvasTests.cs,SkiaSharpScenarioTests.cs,ImageAssert.cs,TestImages}` | no SkiaSharp; the Skia canvas tests deleted | Graphics.Skia removed (MAUI NT draws with System.Drawing.Managed) |
 | `src/Essentials/src/AssemblyInfo/AssemblyInfo.shared.cs` | `InternalsVisibleTo("MauiNt")` | MAUI NT's host sets the Essentials implementations (`SetDefault`, `SetCurrent`, docs/DEVICE.md) |
+| `src/Controls/src/Core/Toolbar/Toolbar.cs` | a collected toolbar unsubscribes from its `BarBackground` brush | dotnet/maui#42118: a shared brush kept a handler for each; upstream has it after 11.0.20 (dotnet/maui#42152) |
 | `src/Essentials/src/FileSystem/FileSystem.netstandard.cs` | managed folders (XDG data and cache, the user's local application data), packaged files next to the application, content types from the extension, `FileBase` read from its path | the implementation without a native platform is MAUI NT's; `FileResult.OpenReadAsync` threw |
 | `src/Essentials/src/Permissions/Permissions.netstandard.cs` | `Permissions.NtStatus` hook; granted without one, `EnsureDeclared` does nothing, no rationale | the platform's permissions (Android, iOS, the browser), a desktop's otherwise |
 | `src/Essentials/src/FilePicker/FilePicker.netstandard.watchos.tvos.cs` | the standard file types are extensions | the static file types threw when the type loaded |
