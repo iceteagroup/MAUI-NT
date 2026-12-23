@@ -1,3 +1,7 @@
+[![MAUI-NT: the MAUI you know, on New Technology. Run the live demo in your browser, no install.](https://raw.githubusercontent.com/iceteagroup/MAUI-NT/main/docs/images/banner/banner-dark.svg)](https://maui-nt.org)
+
+[Live demo](https://maui-nt.org) · [Gallery](https://maui-nt.org/gallery) · [Docs](https://maui-nt.org/docs/) · [Designer](https://maui-nt.org/designer)
+
 # MAUI-NT AI
 
 `IceTeaGroup.MAUI-NT.AI` adds **`Device.AI`** to [MAUI-NT](https://github.com/iceteagroup/MAUI-NT): the language model that
