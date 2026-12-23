@@ -245,6 +245,15 @@ public class MgSwipeView : MgView
 
 	public event EventHandler<bool>? OpenChanged;
 
+	/// <summary>A drag of the content began, in its direction.</summary>
+	public event Action<SwipeDirection>? DragStarted;
+
+	/// <summary>The drag moved the content to an offset.</summary>
+	public event Action<SwipeDirection, double>? DragMoved;
+
+	/// <summary>The drag ended; the flag says whether it leaves the items open, or ran the first one (Execute mode).</summary>
+	public event Action<SwipeDirection, bool>? DragEnded;
+
 	/// <summary>How far the content is moved: positive reveals the left items.</summary>
 	public double Offset
 	{
@@ -287,11 +296,10 @@ public class MgSwipeView : MgView
 
 	void AnimateTo(double target, bool animated)
 	{
-		var wasOpen = _offset != 0;
 		if (!animated || Root is null || MgAccessibilitySettings.ReduceMotion)
 		{
 			Offset = target;
-			NotifyOpen(wasOpen);
+			NotifyOpen();
 			return;
 		}
 		_animationFrom = _offset;
@@ -308,15 +316,20 @@ public class MgSwipeView : MgView
 			if (t < 1)
 				RequestAnimationFrame(Step);
 			else
-				NotifyOpen(wasOpen);
+				NotifyOpen();
 		}
 	}
 
-	void NotifyOpen(bool wasOpen)
+	// The offset before an animation doesn't tell whether the items were open: a drag has moved it already.
+	bool _open;
+
+	void NotifyOpen()
 	{
 		var open = _offset != 0;
-		if (open != wasOpen)
-			OpenChanged?.Invoke(this, open);
+		if (open == _open)
+			return;
+		_open = open;
+		OpenChanged?.Invoke(this, open);
 	}
 
 	protected internal override void OnPreviewPointerPressed(MgPointerEventArgs e)
@@ -335,8 +348,15 @@ public class MgSwipeView : MgView
 		var wants = Math.Abs(dx) > Slop && Math.Abs(dx) > Math.Abs(dy) * 1.5
 			&& ((dx > 0 && (LeftItems.Count > 0 || _offset < 0)) || (dx < 0 && (RightItems.Count > 0 || _offset > 0)));
 		_dragging = wants;
+		if (wants)
+		{
+			_direction = dx > 0 ? SwipeDirection.Right : SwipeDirection.Left;
+			DragStarted?.Invoke(_direction);
+		}
 		return wants;
 	}
+
+	SwipeDirection _direction;
 
 	protected override void OnPointerMoved(MgPointerEventArgs e)
 	{
@@ -345,7 +365,11 @@ public class MgSwipeView : MgView
 		var dx = e.WindowPosition.X - _start.X;
 		var max = LeftItems.Count > 0 ? (LeftExecutes ? Width : LeftWidth * 1.2) : 0;
 		var min = RightItems.Count > 0 ? -(RightExecutes ? Width : RightWidth * 1.2) : 0;
-		Offset = Math.Clamp(_startOffset + dx, min, max);
+		var offset = Math.Clamp(_startOffset + dx, min, max);
+		if (offset == _offset)
+			return;
+		Offset = offset;
+		DragMoved?.Invoke(_direction, offset);
 	}
 
 	protected override void OnPointerReleased(MgPointerEventArgs e)
@@ -364,11 +388,12 @@ public class MgSwipeView : MgView
 			if (LeftExecutes && _offset >= threshold && LeftItems.Count > 0)
 			{
 				Close();
+				DragEnded?.Invoke(_direction, true);
 				LeftItems[0].Invoke();
 			}
 			else
 			{
-				AnimateTo(_offset > LeftWidth / 2 ? LeftWidth : 0, true);
+				EndDrag(_offset > LeftWidth / 2 ? LeftWidth : 0);
 			}
 		}
 		else if (_offset < 0)
@@ -376,19 +401,34 @@ public class MgSwipeView : MgView
 			if (RightExecutes && -_offset >= threshold && RightItems.Count > 0)
 			{
 				Close();
+				DragEnded?.Invoke(_direction, true);
 				RightItems[0].Invoke();
 			}
 			else
 			{
-				AnimateTo(-_offset > RightWidth / 2 ? -RightWidth : 0, true);
+				EndDrag(-_offset > RightWidth / 2 ? -RightWidth : 0);
 			}
+		}
+		else
+		{
+			EndDrag(0);
 		}
 	}
 
 	protected override void OnPointerCanceled(MgPointerEventArgs e)
 	{
+		var dragging = _dragging;
 		_dragging = false;
-		AnimateTo(0, true);
+		if (dragging)
+			EndDrag(0);
+		else
+			AnimateTo(0, true);
+	}
+
+	void EndDrag(double target)
+	{
+		AnimateTo(target, true);
+		DragEnded?.Invoke(_direction, target != 0);
 	}
 
 	protected override void OnPointerPressed(MgPointerEventArgs e)
@@ -517,13 +557,25 @@ public class SwipeViewHandler : MgViewHandler<ISwipeView, MgSwipeView>
 	{
 		base.ConnectHandler(platformView);
 		platformView.OpenChanged += OnOpenChanged;
+		platformView.DragStarted += OnDragStarted;
+		platformView.DragMoved += OnDragMoved;
+		platformView.DragEnded += OnDragEnded;
 	}
 
 	protected override void DisconnectHandler(MgSwipeView platformView)
 	{
 		platformView.OpenChanged -= OnOpenChanged;
+		platformView.DragStarted -= OnDragStarted;
+		platformView.DragMoved -= OnDragMoved;
+		platformView.DragEnded -= OnDragEnded;
 		base.DisconnectHandler(platformView);
 	}
+
+	void OnDragStarted(SwipeDirection direction) => CurrentView?.SwipeStarted(new SwipeViewSwipeStarted(direction));
+
+	void OnDragMoved(SwipeDirection direction, double offset) => CurrentView?.SwipeChanging(new SwipeViewSwipeChanging(direction, offset));
+
+	void OnDragEnded(SwipeDirection direction, bool open) => CurrentView?.SwipeEnded(new SwipeViewSwipeEnded(direction, open));
 
 	void OnOpenChanged(object? sender, bool open)
 	{

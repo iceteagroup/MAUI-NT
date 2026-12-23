@@ -35,6 +35,7 @@ static class HeadlessChecks
 
 			app.Type("NameEntry", "Linus");
 			Check("Type types into the entry", app.Find<Entry>("NameEntry").Text == "Linus");
+			SwipeEventChecks.Run(app, Check);
 			app.Click("OkButton");
 			Check("Click runs the handler", app.Find<Label>("Status").Text == "Hello, Linus");
 
