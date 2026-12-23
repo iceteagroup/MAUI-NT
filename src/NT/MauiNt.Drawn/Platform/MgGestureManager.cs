@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.MauiGraphics.Handlers;
 
 namespace Microsoft.Maui.Platform.MauiGraphics;
 
@@ -340,8 +341,23 @@ internal sealed class MgGestureManager : IDisposable
 		var taps = Recognizers.OfType<TapGestureRecognizer>()
 			.Where(t => t.Buttons.HasFlag(button) && e.ClickCount % Math.Max(1, t.NumberOfTapsRequired) == 0)
 			.ToList();
+		// The press was taken from the CollectionView item around the view, which is still selected by the tap.
+		var item = ClaimsPress && button == ButtonsMask.Primary ? ItemAround() : null;
 		foreach (var tap in taps)
 			tap.SendTapped(_view, MgGesturePositions.From(e.WindowPosition));
+		// The tap may have removed the item
+		if (item?.Parent is not null)
+			item.Select();
+	}
+
+	MgItemContainer? ItemAround()
+	{
+		for (var node = _node.Parent; node is not null; node = node.Parent)
+		{
+			if (node is MgItemContainer item)
+				return item is { IsSelectable: true, Parent: MgItemsView } ? item : null;
+		}
+		return null;
 	}
 
 	void OnCanceled(object? sender, MgPointerEventArgs e)

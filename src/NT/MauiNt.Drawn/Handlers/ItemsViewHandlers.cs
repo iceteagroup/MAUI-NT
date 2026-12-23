@@ -96,7 +96,7 @@ public class MgItemContainer : MgView
 		_column = column;
 	}
 
-	bool Select()
+	internal bool Select()
 	{
 		Tapped?.Invoke(this, EventArgs.Empty);
 		return true;
