@@ -168,6 +168,9 @@ namespace Microsoft.Maui.Controls
 
 		internal abstract BindingBase Clone();
 
+		/// <summary>Writes the value the target has back, after this binding set it from <paramref name="read" /> (see <see cref="SourceRead" />).</summary>
+		internal virtual void ApplyBack(SourceRead read) => Apply(true);
+
 		internal virtual object GetSourceValue(object value, Type targetPropertyType)
 		{
 			// A converter returning Binding.DoNothing means "leave the target untouched" (#11740)

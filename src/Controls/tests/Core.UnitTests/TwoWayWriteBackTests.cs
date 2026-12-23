@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using Xunit;
 
 namespace Microsoft.Maui.Controls.Core.UnitTests
@@ -51,12 +52,27 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			}
 		}
 
-		static void BindName(BindableObject target, bool compiled)
+		static void BindName(BindableObject target, bool compiled, IValueConverter converter = null, string stringFormat = null, object targetNullValue = null)
 		{
 			if (compiled)
-				target.SetBinding(Entry.TextProperty, Binding.Create(static (ViewModel vm) => vm.Name, BindingMode.TwoWay));
+				target.SetBinding(Entry.TextProperty, Binding.Create(static (ViewModel vm) => vm.Name, BindingMode.TwoWay, converter, stringFormat: stringFormat, targetNullValue: targetNullValue));
 			else
-				target.SetBinding(Entry.TextProperty, new Binding(nameof(ViewModel.Name), BindingMode.TwoWay));
+				target.SetBinding(Entry.TextProperty, new Binding(nameof(ViewModel.Name), BindingMode.TwoWay, converter, stringFormat: stringFormat) { TargetNullValue = targetNullValue });
+		}
+
+		class UpperCase : IValueConverter
+		{
+			public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => ((string)value)?.ToUpperInvariant();
+
+			public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => value;
+		}
+
+		// Shows the name in brackets
+		class Brackets : IValueConverter
+		{
+			public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => $"[{value}]";
+
+			public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => ((string)value).Trim('[', ']');
 		}
 
 		static void BindAmount(BindableObject target, BindableProperty property, bool compiled)
@@ -90,17 +106,127 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			Assert.Equal(new object[] { "third" }, vm.Writes);
 		}
 
-		[Fact]
-		public void AFormattedValueIsNotWrittenBack()
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void AConvertedValueIsWrittenBack(bool compiled)
 		{
-			var vm = new ViewModel { Name = "x" };
+			var vm = new ViewModel { Name = "first" };
 			var entry = new Entry();
-			entry.SetBinding(Entry.TextProperty, new Binding(nameof(ViewModel.Name), BindingMode.TwoWay, stringFormat: "<{0}>"));
+			BindName(entry, compiled, new UpperCase());
+
+			entry.BindingContext = vm;
+			Assert.Equal("FIRST", entry.Text);
+			Assert.Equal("FIRST", vm.Name);
+
+			vm.Name = "second";
+			Assert.Equal("SECOND", entry.Text);
+			Assert.Equal("SECOND", vm.Name);
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void AConvertedValueThatConvertsBackToTheSourcesIsNotWrittenBack(bool compiled)
+		{
+			var vm = new ViewModel { Name = "first" };
+			var entry = new Entry();
+			BindName(entry, compiled, new Brackets());
+			vm.Writes.Clear();
+
+			entry.BindingContext = vm;
+			Assert.Equal("[first]", entry.Text);
+			Assert.Empty(vm.Writes);
+
+			entry.Text = "[second]";
+			Assert.Equal(new object[] { "second" }, vm.Writes);
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void ATargetNullValueIsWrittenBack(bool compiled)
+		{
+			var vm = new ViewModel();
+			var entry = new Entry();
+			BindName(entry, compiled, targetNullValue: "Untitled");
 
 			entry.BindingContext = vm;
 
-			Assert.Equal("<x>", entry.Text);
-			Assert.Equal("x", vm.Name);
+			Assert.Equal("Untitled", entry.Text);
+			Assert.Equal("Untitled", vm.Name);
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void AFormattedValueIsWrittenBack(bool compiled)
+		{
+			var vm = new ViewModel { Name = "x" };
+			var entry = new Entry();
+			BindName(entry, compiled, stringFormat: "<{0}>");
+
+			entry.BindingContext = vm;
+
+			Assert.Equal("<x>", vm.Name);
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void AConvertedValueIsNotWrittenToTheNextBindingContext(bool compiled)
+		{
+			var first = new ViewModel { Name = "FIRST" };
+			var second = new ViewModel { Name = "SECOND" };
+			var entry = new Entry();
+			BindName(entry, compiled, new UpperCase());
+			entry.BindingContext = first;
+			var replaced = false;
+			entry.TextChanged += (_, _) =>
+			{
+				if (replaced)
+					return;
+				replaced = true;
+				first.Name = "queued";
+				entry.BindingContext = second;
+			};
+			second.Writes.Clear();
+
+			first.Name = "changed";
+
+			Assert.Empty(second.Writes);
+			Assert.Equal("SECOND", entry.Text);
+		}
+
+		[Theory]
+		[InlineData(false, false)]
+		[InlineData(true, false)]
+		[InlineData(false, true)]
+		[InlineData(true, true)]
+		public void AValueIsNotWrittenToASourceSetWhileItChanges(bool compiled, bool newBinding)
+		{
+			var first = new ViewModel { Name = "first" };
+			var second = new ViewModel { Name = "second" };
+			var entry = new Entry();
+			BindName(entry, compiled);
+			entry.BindingContext = first;
+			var replaced = false;
+			entry.PropertyChanging += (_, e) =>
+			{
+				if (replaced || e.PropertyName != nameof(Entry.Text))
+					return;
+				replaced = true;
+				if (newBinding)
+					entry.SetBinding(Entry.TextProperty, new Binding(nameof(ViewModel.Name), BindingMode.TwoWay, source: second));
+				else
+					entry.BindingContext = second;
+			};
+			second.Writes.Clear();
+
+			first.Name = "changed";
+
+			Assert.Empty(second.Writes);
+			Assert.Equal("second", entry.Text);
 		}
 
 		[Theory]

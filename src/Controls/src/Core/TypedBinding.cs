@@ -187,6 +187,30 @@ namespace Microsoft.Maui.Controls.Internals
 				ApplyCore(source, target, _targetProperty, fromTarget, _specificity);
 		}
 
+		internal override void ApplyBack(SourceRead read)
+		{
+			base.Apply(true);
+
+			if (_weakTarget.TryGetTarget(out var target) && target != null && _weakSource.TryGetTarget(out var source) && source != null)
+				ApplyCore(source, target, _targetProperty, true, _specificity, read);
+		}
+
+		bool TryRead(TSource source, out object value)
+		{
+			try
+			{
+				(var retval, bool success) = _getter(source);
+				value = retval;
+				return success;
+			}
+			catch (Exception)
+			{
+				// Reported when the target is set
+				value = null;
+				return false;
+			}
+		}
+
 		// Applies the binding to a new source or target.
 		internal override void Apply(object context, BindableObject bindObj, BindableProperty targetProperty, bool fromBindingContextChanged, SetterSpecificity specificity)
 		{
@@ -319,7 +343,7 @@ namespace Microsoft.Maui.Controls.Internals
 		// ApplyCore is as slim as it should be:
 		// Setting  100000 values						: 17ms.
 		// ApplyCore  100000 (w/o INPC, w/o unnapply)	: 20ms.
-		internal void ApplyCore(object sourceObject, BindableObject target, BindableProperty property, bool fromTarget, SetterSpecificity specificity)
+		internal void ApplyCore(object sourceObject, BindableObject target, BindableProperty property, bool fromTarget, SetterSpecificity specificity, SourceRead read = null)
 		{
 			var isTSource = sourceObject is TSource;
 			if (!isTSource && sourceObject is not null)
@@ -377,13 +401,22 @@ namespace Microsoft.Maui.Controls.Internals
 					_hasDefaultValue = true;
 				}
 
+				bool found = false;
+				object sourceValue = null;
 				if (isTSource)
 				{
 					try
 					{
 						(var retval, bool success) = _getter((TSource)sourceObject);
 						if (success) //if the getter failed, return the FallbackValue
+						{
+							if (mode == BindingMode.TwoWay)
+							{
+								found = true;
+								sourceValue = retval;
+							}
 							value = GetSourceValue(retval, property.ReturnType);
+						}
 					}
 					catch (Exception ex) when (ex is NullReferenceException || ex is KeyNotFoundException || ex is IndexOutOfRangeException || ex is ArgumentOutOfRangeException)
 					{
@@ -403,13 +436,17 @@ namespace Microsoft.Maui.Controls.Internals
 					BindingDiagnostics.SendBindingFailure(this, sourceObject, target, property, "Binding", BindingExpression.CannotConvertTypeErrorMessage, value, property.ReturnType);
 					return;
 				}
-				target.SetValueCore(property, value, SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.FromBinding | BindableObject.SetValuePrivateFlags.Converted, specificity);
+				target.SetValueCore(property, value, SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.Default | BindableObject.SetValuePrivateFlags.Converted, specificity,
+					mode == BindingMode.TwoWay ? new SourceRead(this, found, sourceValue) : null);
 				return;
 			}
 
 			var needsSetter = (mode == BindingMode.TwoWay && fromTarget) || mode == BindingMode.OneWayToSource;
 			if (needsSetter && _setter != null && isTSource)
 			{
+				if (read != null && !read.IsCurrent(TryRead((TSource)sourceObject, out var sourceValue), sourceValue))
+					return;
+
 				var value = GetTargetValue(target.GetValue(property), typeof(TProperty));
 
 				// The converter returned Binding.DoNothing: don't update the source
@@ -421,6 +458,9 @@ namespace Microsoft.Maui.Controls.Internals
 					BindingDiagnostics.SendBindingFailure(this, sourceObject, target, property, "Binding", BindingExpression.CannotConvertTypeErrorMessage, value, typeof(TProperty));
 					return;
 				}
+
+				if (read != null && read.IsSourceValue(value))
+					return;
 
 				try
 				{
