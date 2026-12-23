@@ -104,6 +104,9 @@ static class HeadlessChecks
 		using (var again = HeadlessApp.Start(Program.CreateMauiApp))
 			Check("Dispose closed the window; Start joins the running app", again.Windows.Count == 1);
 
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			ItemBindingContextChecks.Run(app, Check);
+
 		Console.WriteLine(failed == 0 ? "Headless checks: OK" : $"Headless checks: {failed} FAILED");
 		return failed == 0 ? 0 : 1;
 	}

@@ -191,6 +191,7 @@ public class ItemsViewHandler<TItemsView> : MgViewHandler<TItemsView, MgItemsVie
 		base.ConnectHandler(platformView);
 		platformView.Scrolled += OnScrolled;
 		VirtualView.ScrollToRequested += OnScrollToRequested;
+		VirtualView.BindingContextChanged += Engine.OnOwnerBindingContextChanged;
 		Engine.Attach();
 	}
 
@@ -198,6 +199,7 @@ public class ItemsViewHandler<TItemsView> : MgViewHandler<TItemsView, MgItemsVie
 	{
 		platformView.Scrolled -= OnScrolled;
 		VirtualView.ScrollToRequested -= OnScrollToRequested;
+		VirtualView.BindingContextChanged -= Engine.OnOwnerBindingContextChanged;
 		Engine.Detach();
 		base.DisconnectHandler(platformView);
 	}
@@ -834,6 +836,29 @@ internal class ItemsEngine
 		return template is DataTemplateSelector selector ? selector.SelectTemplate(data, view) : template;
 	}
 
+	/// <summary>The item is the view's BindingContext, or the source of the binding that the template sets on it.</summary>
+	static void SetBindingContext(Realized realized)
+	{
+		if (realized.Template is null || realized.View is not BindableObject bindable)
+			return;
+		if (BindsItsContext(bindable))
+			BindableObject.SetInheritedBindingContext(bindable, realized.Item);
+		else
+			bindable.BindingContext = realized.Item;
+	}
+
+	static bool BindsItsContext(BindableObject bindable) => bindable.GetIsBound(BindableObject.BindingContextProperty);
+
+	/// <summary>The list's own BindingContext changed, which its children inherit: the ones that bind theirs get their item back.</summary>
+	public void OnOwnerBindingContextChanged(object? sender, EventArgs e)
+	{
+		foreach (var realized in _realized.Values.ToList())
+		{
+			if (realized.View is BindableObject bindable && BindsItsContext(bindable))
+				SetBindingContext(realized);
+		}
+	}
+
 	Realized? Realize(int rowIndex, int cell)
 	{
 		if (_realized.TryGetValue((rowIndex, cell), out var existing))
@@ -873,9 +898,8 @@ internal class ItemsEngine
 			}
 		}
 
-		if (realized.View is BindableObject bindable && template is not null)
-			bindable.BindingContext = data;
 		realized.Item = data;
+		SetBindingContext(realized);
 		realized.IsItem = isItem;
 		realized.Container.IsSelectable = isItem && Owner is SelectableItemsView { SelectionMode: not SelectionMode.None };
 		realized.Container.DrawsHighlight = realized.View is VisualElement element && !HasSelectedState(element);
