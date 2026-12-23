@@ -756,6 +756,10 @@ namespace Microsoft.Maui.Controls
 			ModalNavigationManager.PageAttachedHandler();
 			TryResolveAlertManager();
 			AlertManager.Subscribe();
+
+			// The dialogs the pages on screen asked for before the window could show them
+			if (Page?.Handler is not null)
+				Page.FlushPendingActions();
 		}
 
 		void OnPageHandlerChanging(object? sender, HandlerChangingEventArgs e)
