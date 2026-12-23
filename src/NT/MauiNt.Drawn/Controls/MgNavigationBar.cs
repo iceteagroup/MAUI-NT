@@ -155,7 +155,18 @@ public class MgTextBarButton : MgView
 
 	public event EventHandler? Clicked;
 
-	public Color? Color { get; set; }
+	public Color? Color
+	{
+		get => _color;
+		set
+		{
+			_color = value;
+			_layout = null;
+			Invalidate();
+		}
+	}
+
+	Color? _color;
 
 	public string Text
 	{
@@ -252,6 +263,13 @@ public class MgNavigationBar : MgView
 			_barTextColor = value;
 			Leading.Color = value;
 			_more.Color = value;
+			foreach (var item in _items)
+			{
+				if (item is MgIconButton icon)
+					icon.Color = value;
+				else if (item is MgTextBarButton text)
+					text.Color = value;
+			}
 			UpdateTitle();
 		}
 	}
