@@ -821,6 +821,9 @@ public class MgView
 		var inside = point.X >= 0 && point.Y >= 0 && point.X < _frame.Width && point.Y < _frame.Height;
 		if (!inside && (_clipsToBounds || _clip is not null))
 			return null;
+		// What the clip cuts away isn't there: the view behind gets the input
+		if (_clip is not null && MgPaints.ShapePath(_clip, Bounds) is { } path && !path.Contains((float)point.X, (float)point.Y))
+			return null;
 
 		var target = new RenderPoint((float)(point.X + _childrenOffset.X), (float)(point.Y + _childrenOffset.Y));
 		foreach (var child in ChildrenInDrawOrder().Reverse())
