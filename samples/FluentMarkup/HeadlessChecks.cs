@@ -72,6 +72,7 @@ static class HeadlessChecks
 			var png = app.Screenshot(window);
 			Check("Screenshot is a PNG", png.Length > 100 && png[1] == (byte)'P' && png[2] == (byte)'N' && png[3] == (byte)'G');
 			Check("Find throws for a missing element", Throws(() => app.Find("Missing")));
+			NavBarShadowChecks.Run(app, Check);
 
 			// Hot reload rebuilds the shown IMarkupView (the main page) and keeps its view model.
 			var main = (MainPage)app.Windows[0].Page!;
