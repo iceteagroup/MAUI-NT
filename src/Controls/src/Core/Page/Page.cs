@@ -447,6 +447,13 @@ namespace Microsoft.Maui.Controls
 
 		void FlushPendingActions(object sender, EventArgs e)
 		{
+			ProcessPendingActions();
+
+			this.NavigatedTo -= FlushPendingActions;
+		}
+
+		void ProcessPendingActions()
+		{
 			if (_pendingActions.Count > 0)
 			{
 				var actionsToProcess = _pendingActions.ToList();
@@ -454,8 +461,28 @@ namespace Microsoft.Maui.Controls
 				foreach (var pendingAction in actionsToProcess)
 					pendingAction();
 			}
+		}
 
-			this.NavigatedTo -= FlushPendingActions;
+		// Shows the dialogs this page and the pages it shows asked for before the window's page had a handler. NavigatedTo
+		// doesn't do it for them: a window doesn't navigate to its own page, and a container (a TabbedPage, a FlyoutPage)
+		// navigates to its first page when it is built, before OnAppearing (dotnet/maui#12970).
+		internal void FlushPendingActions()
+		{
+			ProcessPendingActions();
+
+			if (this is FlyoutPage flyoutPage)
+			{
+				flyoutPage.Flyout?.FlushPendingActions();
+				flyoutPage.Detail?.FlushPendingActions();
+			}
+			else if (this is Shell shell)
+			{
+				shell.CurrentPage?.FlushPendingActions();
+			}
+			else
+			{
+				(this as IPageContainer<Page>)?.CurrentPage?.FlushPendingActions();
+			}
 		}
 
 		/// <summary>

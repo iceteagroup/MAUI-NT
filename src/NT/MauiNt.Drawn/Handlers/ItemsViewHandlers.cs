@@ -96,7 +96,7 @@ public class MgItemContainer : MgView
 		_column = column;
 	}
 
-	bool Select()
+	internal bool Select()
 	{
 		Tapped?.Invoke(this, EventArgs.Empty);
 		return true;
@@ -267,6 +267,8 @@ internal class ItemsEngine
 		public required DataTemplate? Template;
 		public object? Item;
 		public bool IsItem;
+		public (int Row, int Cell) Key;
+		public EventHandler? MeasureInvalidated;
 	}
 
 	readonly object _handlerObject;
@@ -281,6 +283,8 @@ internal class ItemsEngine
 	double _cross;
 	double _estimate = 44;
 	bool _arranging;
+	bool _sizesToContent;
+	bool _relayoutQueued;
 	Point _lastOffset;
 	int _lastRemainingTrigger = -1;
 
@@ -392,7 +396,39 @@ internal class ItemsEngine
 		}
 	}
 
-	void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => Reset();
+	void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+	{
+		// A collection another thread changes (BindingBase.EnableCollectionSynchronization): one reset for all its
+		// changes until the UI thread gets to it.
+		if (Owner.Dispatcher is not { IsDispatchRequired: true } dispatcher)
+			Reset();
+		else if (Interlocked.Exchange(ref _resetPosted, 1) == 0)
+			dispatcher.Dispatch(ResetPosted);
+	}
+
+	int _resetPosted;
+
+	void ResetPosted()
+	{
+		Interlocked.Exchange(ref _resetPosted, 0);
+		// The list may have closed meanwhile
+		if (_watchedCollections.Count > 0)
+			Reset();
+	}
+
+	/// <summary>The collection's items, read within the app's lock when it has one (BindingBase.EnableCollectionSynchronization).</summary>
+	static IEnumerable Read(IEnumerable collection)
+	{
+		if (!BindingBase.TryGetSynchronizedCollection(collection, out var synchronization))
+			return collection;
+		var items = new List<object?>();
+		synchronization.Callback(collection, synchronization.Context, () =>
+		{
+			foreach (var item in collection)
+				items.Add(item);
+		}, writeAccess: false);
+		return items;
+	}
 
 	bool _resetPending;
 
@@ -445,12 +481,12 @@ internal class ItemsEngine
 		{
 			if (groupable is { IsGrouped: true })
 			{
-				foreach (var group in source)
+				foreach (var group in Read(source))
 				{
 					Rows.Add(new Row { Kind = RowKind.GroupHeader, Group = group, Items = { group } });
 					Watch(group);
 					if (group is IEnumerable children)
-						AddItems(children, group);
+						AddItems(Read(children), group);
 					if (groupable.GroupFooterTemplate is not null)
 						Rows.Add(new Row { Kind = RowKind.GroupFooter, Group = group, Items = { group } });
 				}
@@ -460,7 +496,7 @@ internal class ItemsEngine
 			}
 			else
 			{
-				AddItems(source, null);
+				AddItems(Read(source), null);
 			}
 		}
 
@@ -512,7 +548,8 @@ internal class ItemsEngine
 		_cross = cross;
 
 		var available = Horizontal ? width : height;
-		if (double.IsFinite(available))
+		_sizesToContent = !double.IsFinite(available);
+		if (!_sizesToContent)
 			return Horizontal ? new Size(width, CrossExtent(height)) : new Size(width, height);
 
 		// Unbounded along the scrolling axis (a CollectionView in a StackLayout): measure everything.
@@ -618,10 +655,13 @@ internal class ItemsEngine
 			var first = FirstRowAt(Math.Max(0, start));
 			for (var i = first; i < Rows.Count && Rows[i].Offset <= end; i++)
 			{
-				if (double.IsNaN(Rows[i].Size))
+				// A row that comes back is measured as well: its item may have changed size while it was out of view.
+				if (double.IsNaN(Rows[i].Size) || !IsRealized(i))
 				{
+					var size = Rows[i].Size;
 					MeasureRow(i, keepRealized: true);
-					UpdateOffsets(i);
+					if (Rows[i].Size != size)
+						UpdateOffsets(i);
 				}
 				visible.Add(i);
 			}
@@ -636,6 +676,51 @@ internal class ItemsEngine
 		{
 			_arranging = false;
 		}
+	}
+
+	bool IsRealized(int row) => Enumerable.Range(0, Rows[row].Items.Count).All(cell => _realized.ContainsKey((row, cell)));
+
+	/// <summary>A realized item's content changed size (text, an image that loaded, visibility): its row is measured again soon.</summary>
+	void OnItemMeasureInvalidated(Realized realized)
+	{
+		if (_arranging || _resetPending || !_realized.TryGetValue(realized.Key, out var current) || current != realized)
+			return;
+		var row = Rows[realized.Key.Row];
+		if (row.Kind == RowKind.Empty || !double.IsNaN(ItemMainSize(row)))
+			return;
+		if (row.Kind == RowKind.Items && Owner is StructuredItemsView { ItemSizingStrategy: ItemSizingStrategy.MeasureFirstItem })
+		{
+			// Every item has the first one's size: only that one counts, and then for all of them.
+			if (row.FirstItemIndex != 0)
+				return;
+			_measuredFirst = 0;
+			foreach (var items in Rows.Where(r => r.Kind == RowKind.Items))
+				items.Size = double.NaN;
+		}
+		else
+		{
+			row.Size = double.NaN;
+		}
+
+		if (_relayoutQueued)
+			return;
+		_relayoutQueued = true;
+		// Several items, or several properties of one, usually change together.
+		if (Owner.Dispatcher is { } dispatcher)
+			dispatcher.Dispatch(Relayout);
+		else
+			Relayout();
+	}
+
+	void Relayout()
+	{
+		_relayoutQueued = false;
+		if (_node is null || Context is null || _resetPending)
+			return;
+		UpdateOffsets(0);
+		RealizeVisible();
+		if (_sizesToContent)
+			((IView)Owner).InvalidateMeasure();
 	}
 
 	int FirstRowAt(double offset)
@@ -780,6 +865,12 @@ internal class ItemsEngine
 			var node = (MgView)Microsoft.Maui.Platform.ElementExtensions.ToPlatform(view, context);
 			container.Add(node);
 			realized = new Realized { View = view, Node = node, Container = container, Template = template };
+			if (view is VisualElement content)
+			{
+				var created = realized;
+				created.MeasureInvalidated = (_, _) => OnItemMeasureInvalidated(created);
+				content.MeasureInvalidated += created.MeasureInvalidated;
+			}
 		}
 
 		if (realized.View is BindableObject bindable && template is not null)
@@ -798,6 +889,7 @@ internal class ItemsEngine
 	/// <summary>The realized item's place among all the items, for assistive technology and arrow-key navigation.</summary>
 	void SetPosition(Realized realized, int rowIndex, int cell)
 	{
+		realized.Key = (rowIndex, cell);
 		var row = Rows[rowIndex];
 		var index = realized.IsItem ? row.FirstItemIndex + cell : -1;
 		realized.Container.ItemIndex = index;
@@ -852,6 +944,8 @@ internal class ItemsEngine
 	void Discard(Realized realized)
 	{
 		realized.Container.Tapped -= OnItemTapped;
+		if (realized.View is VisualElement content)
+			content.MeasureInvalidated -= realized.MeasureInvalidated;
 		if (realized.View is Element element)
 		{
 			Owner.RemoveLogicalChild(element);
