@@ -144,6 +144,13 @@ public class MgNativeViewHost : MgView
 		}
 	}
 
+	/// <summary>
+	/// Tab and Shift+Tab go to the page while it has the focus, as every other key does: a page that is an application of its
+	/// own (a code editor, which indents with Tab) needs them. False, the default, moves the focus out of the page to the
+	/// next view of the window. Only a view that is drawn into the window asks: one of the system's own has the keys itself.
+	/// </summary>
+	public bool AcceptsTab { get; set; }
+
 	IMgFramedNativeView? Framed => _native as IMgFramedNativeView;
 
 	void OnFramedChanged(object? sender, EventArgs e)
@@ -238,9 +245,9 @@ public class MgNativeViewHost : MgView
 	{
 		if (Framed is not { } framed)
 			return;
-		// Characters come as text input; named keys and shortcuts as keys. Tab moves the focus out of the page.
+		// Characters come as text input; named keys and shortcuts as keys. Tab moves the focus out of the page, unless it takes Tab.
 		var shortcut = (e.Modifiers & (MgKeyModifiers.Control | MgKeyModifiers.Alt | MgKeyModifiers.Meta)) != 0;
-		if (e.Key == "Tab" || (e.Key.Length == 1 && !shortcut))
+		if ((e.Key == "Tab" && !AcceptsTab) || (e.Key.Length == 1 && !shortcut))
 			return;
 		framed.OnKey(e, down);
 		e.Handled = true;
