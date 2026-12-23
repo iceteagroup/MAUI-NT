@@ -159,6 +159,20 @@ public class TabbedPageHandler : MgViewHandler<IView, MgTabbedView>
 		}
 	}
 
+	// BarTextColor is the color of all tabs unless they have their own. The theme sets all three colors in a style: a
+	// BarTextColor that the application sets on the page counts more than the tab colors of that style.
+	static Color? TabColor(TabbedPage tabbed, BindableProperty property)
+	{
+		var text = tabbed.BarTextColor;
+		if (tabbed.GetValue(property) is not Color color)
+			return text;
+		var isTextStronger = text is not null && Specificity(tabbed, TabbedPage.BarTextColorProperty) > Specificity(tabbed, property);
+		return isTextStronger ? text : color;
+	}
+
+	static SetterSpecificity Specificity(BindableObject view, BindableProperty property)
+		=> view.GetContext(property)?.Values.GetSpecificity() ?? SetterSpecificity.DefaultValue;
+
 	static void MapBarAppearance(TabbedPageHandler handler, IView view)
 	{
 		if (view is not TabbedPage tabbed)
@@ -166,8 +180,8 @@ public class TabbedPageHandler : MgViewHandler<IView, MgTabbedView>
 		var bar = handler.PlatformView.TabBar;
 		bar.BarBackground = tabbed.BarBackground is SolidColorBrush ? null : tabbed.BarBackground;
 		bar.BarBackgroundColor = (tabbed.BarBackground as SolidColorBrush)?.Color ?? tabbed.BarBackgroundColor;
-		bar.SelectedColor = tabbed.SelectedTabColor ?? tabbed.BarTextColor;
-		bar.UnselectedColor = tabbed.UnselectedTabColor;
+		bar.SelectedColor = TabColor(tabbed, TabbedPage.SelectedTabColorProperty);
+		bar.UnselectedColor = TabColor(tabbed, TabbedPage.UnselectedTabColorProperty);
 		bar.Invalidate();
 	}
 }
