@@ -481,15 +481,29 @@ internal class ItemsEngine
 		{
 			if (groupable is { IsGrouped: true })
 			{
+				var ungrouped = new List<object?>();
+				void AddUngrouped()
+				{
+					if (ungrouped.Count > 0)
+						AddItems(ungrouped, null);
+					ungrouped.Clear();
+				}
 				foreach (var group in Read(source))
 				{
+					// Not a group (IsGrouped was set before the grouped source, or a flat list is shown): an item of its own
+					if (group is not IEnumerable children || group is string)
+					{
+						ungrouped.Add(group);
+						continue;
+					}
+					AddUngrouped();
 					Rows.Add(new Row { Kind = RowKind.GroupHeader, Group = group, Items = { group } });
 					Watch(group);
-					if (group is IEnumerable children)
-						AddItems(Read(children), group);
+					AddItems(Read(children), group);
 					if (groupable.GroupFooterTemplate is not null)
 						Rows.Add(new Row { Kind = RowKind.GroupFooter, Group = group, Items = { group } });
 				}
+				AddUngrouped();
 				// A group header without a template has nothing to show.
 				if (groupable.GroupHeaderTemplate is null)
 					Rows.RemoveAll(r => r.Kind == RowKind.GroupHeader);
