@@ -480,6 +480,7 @@ internal class ItemsEngine
 	void Rebuild()
 	{
 		_resetPending = false;
+		_rebuilt = true;
 		UnwatchCollections();
 		ReleaseAll(recycle: true);
 		Rows.Clear();
@@ -563,7 +564,10 @@ internal class ItemsEngine
 		Node.Extent = Horizontal ? new Size(extent, _viewport.Height) : new Size(_viewport.Width, extent);
 	}
 
-	double SizeOf(int row) => double.IsNaN(Rows[row].Size) ? (Rows[row].Kind == RowKind.Empty ? MainSize(_viewport) : _estimate) : Rows[row].Size;
+	double SizeOf(int row) => double.IsNaN(Rows[row].Size) ? (Rows[row].Kind == RowKind.Empty ? MainSize(_viewport) : EstimateOf(Rows[row])) : Rows[row].Size;
+
+	/// <summary>The size of a row that isn't measured yet: exact where the layout gives it (a carousel's page).</summary>
+	double EstimateOf(Row row) => ItemMainSize(row) is var size && double.IsNaN(size) ? _estimate : size;
 
 	double MainSize(Size size) => Horizontal ? size.Height : size.Width;
 
@@ -607,9 +611,24 @@ internal class ItemsEngine
 				row.Size = double.NaN;
 		}
 		UpdateOffsets(0);
+		var countBeforeChange = _countBeforeChange;
 		KeepLastItemInView();
+		var rebuilt = _rebuilt;
+		_rebuilt = false;
+		if (rebuilt || resized)
+			OnRowsArranged(rebuilt, countBeforeChange);
 		RealizeVisible();
 	}
+
+	/// <summary>The rows are new, or the viewport has another size: the place to choose another scroll offset.</summary>
+	protected virtual void OnRowsArranged(bool rebuilt, int countBeforeChange)
+	{
+	}
+
+	/// <summary>Whether the rows or the viewport changed and the offset isn't settled for them yet.</summary>
+	protected bool IsArrangePending => _resetPending || _rebuilt || Node.Bounds.Size != _viewport;
+
+	bool _rebuilt;
 
 	public void OnScrolled(Point offset)
 	{
@@ -664,7 +683,7 @@ internal class ItemsEngine
 		return (first, middle < 0 ? first : middle, last);
 	}
 
-	double SizeOfRow(Row row) => double.IsNaN(row.Size) ? _estimate : row.Size;
+	double SizeOfRow(Row row) => double.IsNaN(row.Size) ? EstimateOf(row) : row.Size;
 
 	protected double MainLength => Horizontal ? _viewport.Width : _viewport.Height;
 
@@ -1153,7 +1172,16 @@ public class CarouselViewHandler : ItemsViewHandler<CarouselView>
 	{
 		base.ConnectHandler(platformView);
 		platformView.DragReleased = velocity => ((CarouselEngine)Engine).OnDragReleased(velocity);
+		platformView.ScrollFinished += OnScrollFinished;
 	}
+
+	protected override void DisconnectHandler(MgItemsView platformView)
+	{
+		platformView.ScrollFinished -= OnScrollFinished;
+		base.DisconnectHandler(platformView);
+	}
+
+	void OnScrollFinished(object? sender, EventArgs e) => ((CarouselEngine)Engine).OnScrollFinished();
 }
 
 internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
@@ -1161,7 +1189,11 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 	CarouselView Carousel => (CarouselView)Owner;
 
 	bool _settingPosition;
+	// The shown page and its item, as last given to the view; -1 before there are items.
 	int _position = -1;
+	object? _item;
+	// The page an animated scroll goes to: the pages on its way aren't reported.
+	int _scrollTarget = -1;
 	IDispatcherTimer? _snapTimer;
 
 	protected override IItemsLayout? ItemsLayout => Carousel.ItemsLayout;
@@ -1182,10 +1214,62 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 
 	public void ScrollToPosition(int position, bool animated)
 	{
-		if (_settingPosition || position < 0 || position >= FlatItems.Count || position == _position)
+		// (before the items are arranged, OnRowsArranged takes the view's Position and CurrentItem)
+		if (_settingPosition || IsArrangePending || _position < 0 || position < 0 || position >= FlatItems.Count || position == _position)
 			return;
-		_position = position;
+		_scrollTarget = position;
+		SetPosition(position);
 		ScrollToItemIndex(position, Microsoft.Maui.Controls.ScrollToPosition.Start, animated && Node.Root is not null);
+	}
+
+	public void OnScrollFinished()
+	{
+		_scrollTarget = -1;
+		UpdatePosition();
+	}
+
+	/// <summary>Shows the page the view asks for, or stays on the current item when items come, go or move.</summary>
+	protected override void OnRowsArranged(bool rebuilt, int countBeforeChange)
+	{
+		if (FlatItems.Count == 0)
+			return;
+		var page = rebuilt ? PageAfterChange(countBeforeChange) : Math.Clamp(_position, 0, FlatItems.Count - 1);
+		_scrollTarget = page;
+		ScrollToItemIndex(page, Microsoft.Maui.Controls.ScrollToPosition.Start, false);
+		SetPosition(page);
+	}
+
+	int PageAfterChange(int countBeforeChange)
+	{
+		var last = FlatItems.Count - 1;
+		var item = Carousel.CurrentItem;
+		var index = item is null ? -1 : _position >= 0 && _position <= last && Equals(FlatItems[_position], item) ? _position : FlatItems.ToList().IndexOf(item);
+		if (_position < 0)
+			return index >= 0 ? index : Math.Clamp(Carousel.Position, 0, last);
+		if (Carousel.Position != _position)
+			return Math.Clamp(Carousel.Position, 0, last);
+		if (countBeforeChange >= 0 && FlatItems.Count > countBeforeChange && Equals(item, _item) && Carousel.ItemsUpdatingScrollMode == ItemsUpdatingScrollMode.KeepLastItemInView)
+			return last;
+		if (index >= 0)
+			return index;
+		// The current item is gone: the one that took its place. Another ItemsSource starts at its first item.
+		return countBeforeChange >= 0 ? Math.Clamp(_position, 0, last) : 0;
+	}
+
+	void SetPosition(int page)
+	{
+		_position = page;
+		_item = FlatItems[page];
+		_settingPosition = true;
+		try
+		{
+			Carousel.Position = page;
+			Carousel.CurrentItem = _item;
+		}
+		finally
+		{
+			_settingPosition = false;
+		}
 	}
 
 	public void ScrollToItem(object? item, bool animated)
@@ -1205,20 +1289,13 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 
 	void UpdatePosition()
 	{
-		var page = CurrentPage;
-		if (page < 0 || page == _position)
+		if (Node.IsPressed)
+			_scrollTarget = -1;
+		if (IsArrangePending || _scrollTarget >= 0)
 			return;
-		_position = page;
-		_settingPosition = true;
-		try
-		{
-			Carousel.Position = page;
-			Carousel.CurrentItem = FlatItems[page];
-		}
-		finally
-		{
-			_settingPosition = false;
-		}
+		var page = CurrentPage;
+		if (page >= 0 && page != _position)
+			SetPosition(page);
 	}
 
 	/// <summary>After the wheel stops, settle on the nearest page.</summary>
@@ -1236,7 +1313,11 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 			return null;
 		timer.Interval = TimeSpan.FromMilliseconds(160);
 		timer.IsRepeating = false;
-		timer.Tick += (_, _) => SnapTo(CurrentPage);
+		timer.Tick += (_, _) =>
+		{
+			_scrollTarget = -1;
+			SnapTo(CurrentPage);
+		};
 		return timer;
 	}
 
