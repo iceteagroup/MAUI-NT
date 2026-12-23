@@ -392,7 +392,39 @@ internal class ItemsEngine
 		}
 	}
 
-	void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => Reset();
+	void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+	{
+		// A collection another thread changes (BindingBase.EnableCollectionSynchronization): one reset for all its
+		// changes until the UI thread gets to it.
+		if (Owner.Dispatcher is not { IsDispatchRequired: true } dispatcher)
+			Reset();
+		else if (Interlocked.Exchange(ref _resetPosted, 1) == 0)
+			dispatcher.Dispatch(ResetPosted);
+	}
+
+	int _resetPosted;
+
+	void ResetPosted()
+	{
+		Interlocked.Exchange(ref _resetPosted, 0);
+		// The list may have closed meanwhile
+		if (_watchedCollections.Count > 0)
+			Reset();
+	}
+
+	/// <summary>The collection's items, read within the app's lock when it has one (BindingBase.EnableCollectionSynchronization).</summary>
+	static IEnumerable Read(IEnumerable collection)
+	{
+		if (!BindingBase.TryGetSynchronizedCollection(collection, out var synchronization))
+			return collection;
+		var items = new List<object?>();
+		synchronization.Callback(collection, synchronization.Context, () =>
+		{
+			foreach (var item in collection)
+				items.Add(item);
+		}, writeAccess: false);
+		return items;
+	}
 
 	bool _resetPending;
 
@@ -445,12 +477,12 @@ internal class ItemsEngine
 		{
 			if (groupable is { IsGrouped: true })
 			{
-				foreach (var group in source)
+				foreach (var group in Read(source))
 				{
 					Rows.Add(new Row { Kind = RowKind.GroupHeader, Group = group, Items = { group } });
 					Watch(group);
 					if (group is IEnumerable children)
-						AddItems(children, group);
+						AddItems(Read(children), group);
 					if (groupable.GroupFooterTemplate is not null)
 						Rows.Add(new Row { Kind = RowKind.GroupFooter, Group = group, Items = { group } });
 				}
@@ -460,7 +492,7 @@ internal class ItemsEngine
 			}
 			else
 			{
-				AddItems(source, null);
+				AddItems(Read(source), null);
 			}
 		}
 
