@@ -158,6 +158,12 @@ namespace Microsoft.Maui.Controls
 			_expression.Apply(fromTarget);
 		}
 
+		internal override void ApplyBack(SourceRead read)
+		{
+			base.Apply(true);
+			_expression?.Apply(true, read);
+		}
+
 		internal override void Apply(object context, BindableObject bindObj, BindableProperty targetProperty, bool fromBindingContextChanged, SetterSpecificity specificity)
 		{
 			object src = _source;

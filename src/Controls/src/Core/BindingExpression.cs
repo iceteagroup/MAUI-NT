@@ -46,7 +46,7 @@ namespace Microsoft.Maui.Controls
 		/// <summary>
 		///     Applies the binding expression to a previously set source and target.
 		/// </summary>
-		internal void Apply(bool fromTarget = false)
+		internal void Apply(bool fromTarget = false, SourceRead read = null)
 		{
 			if (_weakSource == null || _weakTarget == null)
 				return;
@@ -58,7 +58,7 @@ namespace Microsoft.Maui.Controls
 			}
 
 			if (_weakSource.TryGetTarget(out var source) && _targetProperty != null)
-				ApplyCore(source, target, _targetProperty, fromTarget, _specificity);
+				ApplyCore(source, target, _targetProperty, fromTarget, _specificity, read);
 		}
 
 		/// <summary>
@@ -122,7 +122,7 @@ namespace Microsoft.Maui.Controls
 		/// <summary>
 		///     Applies the binding expression to a previously set source or target.
 		/// </summary>
-		void ApplyCore(object sourceObject, BindableObject target, BindableProperty property, bool fromTarget, SetterSpecificity specificity)
+		void ApplyCore(object sourceObject, BindableObject target, BindableProperty property, bool fromTarget, SetterSpecificity specificity, SourceRead read = null)
 		{
 			BindingMode mode = Binding.GetRealizedMode(_targetProperty);
 			if ((mode == BindingMode.OneWay || mode == BindingMode.OneTime) && fromTarget)
@@ -167,7 +167,9 @@ namespace Microsoft.Maui.Controls
 
 			if (needsGetter)
 			{
-				if (part.TryGetValue(current, out object value) || part.IsSelf)
+				bool found = part.TryGetValue(current, out object value);
+				SourceRead newRead = mode == BindingMode.TwoWay ? new SourceRead(Binding, found, value) : null;
+				if (found || part.IsSelf)
 				{
 					value = Binding.GetSourceValue(value, property.ReturnType);
 				}
@@ -184,10 +186,13 @@ namespace Microsoft.Maui.Controls
 					return;
 				}
 
-				target.SetValueCore(property, value, SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.Default | BindableObject.SetValuePrivateFlags.Converted, specificity);
+				target.SetValueCore(property, value, SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.Default | BindableObject.SetValuePrivateFlags.Converted, specificity, newRead);
 			}
 			else if (needsSetter && part.LastSetter != null && current != null)
 			{
+				if (read != null && !read.IsCurrent(part.TryGetValue(current, out object sourceValue), sourceValue))
+					return;
+
 				object value = Binding.GetTargetValue(target.GetValue(property), part.SetterType);
 
 				// The converter returned Binding.DoNothing: don't update the source
@@ -199,6 +204,9 @@ namespace Microsoft.Maui.Controls
 					BindingDiagnostics.SendBindingFailure(Binding, current, target, property, "Binding", CannotConvertTypeErrorMessage, value, part.SetterType);
 					return;
 				}
+
+				if (read != null && read.IsSourceValue(value))
+					return;
 
 				object[] args;
 				if (part.IsIndexer)
