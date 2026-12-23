@@ -19,7 +19,6 @@ namespace MauiNt.Modern;
 internal sealed partial class ChatBoxMessageList : MarkupControl
 {
 	const double Margin16 = 16;
-	const double MaxColumn = 760;
 	const double AvatarSize = 32;
 	const double AvatarGap = 10;
 	const double MessageGap = 22;
@@ -275,7 +274,7 @@ internal sealed partial class ChatBoxMessageList : MarkupControl
 		_rightToLeft = IsRightToLeft;
 		_look = CreateLook();
 		_ownLook = OwnLook(_look);
-		_column = Math.Max(1, Math.Min(MaxColumn, width - (2 * Margin16)));
+		_column = Math.Max(1, Math.Min(_chat.MaxMessageWidth, width - (2 * Margin16)));
 		_left = Math.Max(Margin16, Math.Floor((width - _column) / 2));
 		ChatBoxTool[] tools = _chat.Tools.Where(t => t.Placement == ChatBoxToolPlacement.Message && t.IsVisible).ToArray();
 		DateTime day = default;

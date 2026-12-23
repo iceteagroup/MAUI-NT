@@ -101,6 +101,8 @@ answer.Parts.Add(new ChatBoxPart("approval", order));             // a control b
   `Messages.ToJson` and `LoadJson` keep a conversation.
 - **Sending**: `MessageSending` (change it or cancel), the message in `Messages`, then `MessageSent`. Enter sends and
   Shift+Enter starts a line (`SendOnEnter`). With `IsBusy` the send button is a stop button (`StopClick`).
+- **Selection** goes from one message into the next, with the mouse, Shift and a click, and Shift and the arrow keys. Ctrl+A
+  selects the whole conversation. What is copied has each text on lines of its own.
 - **Tools** are buttons, toggles or menus in the header, beside the input or under each message. Toggles under messages
   keep their state in `ChatBoxMessage.CheckedTools`.
 - **Attachments**: with `CanAttach` the message box has an add button (the platform's file picker), files can be dropped

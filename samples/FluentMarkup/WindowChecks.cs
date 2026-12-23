@@ -21,6 +21,7 @@ static class WindowChecks
 		Closing(app, check);
 		TitleBar(app, check);
 		Selection(app, check);
+		ChatSelection(app, check);
 	}
 
 	static HeadlessWindow Newest() => ((HeadlessWindowing)PlatformServices.Current.Windowing!).Windows.Last(w => w.Kind == PlatformWindowKind.TopLevel);
@@ -171,5 +172,93 @@ static class WindowChecks
 		check("a drag on it selects and doesn't tap", tapped == 1 && Selected() == "A link");
 		app.Press("Escape");
 		check("Escape lets go", Selected() == "");
+	}
+
+	// A conversation is one text to whoever reads it: what is selected goes from one message into the next (docs/MODERN.md, "Selection").
+	static void ChatSelection(HeadlessApp app, Action<string, bool> check)
+	{
+		var (me, anna) = (new ChatBoxUser("Me", "me"), new ChatBoxUser("Anna", "anna"));
+		var chat = new ChatBox { User = me, ShowAvatars = false, ShowDays = false, HeightRequest = 400, WidthRequest = 700, HorizontalOptions = LayoutOptions.Start };
+		var question = chat.Messages.Add(me, "Is it on");
+		var answer = chat.Messages.Add(anna, "The kettle is **hot**.");
+		chat.Messages.Add(anna, "Pour the tea.");
+		var field = new Editor { HeightRequest = 80 };
+		var page = new ContentPage { Content = new VerticalStackLayout { Children = { chat, field } } };
+		app.Show(page);
+		var native = Newest();
+		void Drag((double X, double Y) from, (double X, double Y) to)
+		{
+			native.MouseMove(from.X * native.Scale, from.Y * native.Scale);
+			native.MouseDown(from.X * native.Scale, from.Y * native.Scale);
+			native.MouseMove((from.X + to.X) / 2 * native.Scale, (from.Y + to.Y) / 2 * native.Scale);
+			native.MouseMove(to.X * native.Scale, to.Y * native.Scale);
+			native.MouseUp(to.X * native.Scale, to.Y * native.Scale);
+			app.DoEvents();
+		}
+
+		// Where a line is: a drag along it selects its text. A press beside the texts selects nothing, so it begins at the text's own edge.
+		double LineOf(string text, double x)
+		{
+			for (var y = 12d; y < 300; y += 9)
+			{
+				Drag((x, y), (x + 60, y));
+				if (chat.SelectedText.Length > 0 && text.Contains(chat.SelectedText))
+					return y + 3;
+			}
+			return double.NaN;
+		}
+
+		var (kettle, tea) = (LineOf("The kettle is hot.", 20), LineOf("Pour the tea.", 20));
+		check("the lines of the messages are found (" + kettle + ", " + tea + ")", kettle < tea);
+		Thread.Sleep(600);
+		Drag((17, kettle), (680, tea));
+		check("a drag goes from one message into the next: " + chat.SelectedText, chat.SelectedText == "The kettle is hot.\nPour the tea.");
+		Thread.Sleep(600);
+		Drag((60, tea), (17, kettle));
+		check("and upwards: " + chat.SelectedText, chat.SelectedText.StartsWith("The kettle is hot.\nPour") && !chat.SelectedText.EndsWith("tea."));
+		app.Press("Ctrl+A");
+		check("Ctrl+A selects the conversation: " + chat.SelectedText, chat.SelectedText == "Is it on\nThe kettle is hot.\nPour the tea.");
+		app.Press("Ctrl+C");
+		app.Click(field);
+		app.Press("Ctrl+V");
+		check("Ctrl+C copies it, and a text box pastes it: " + field.Text, field.Text == "Is it on\nThe kettle is hot.\nPour the tea.");
+		chat.Messages[^1].AppendText(" Now.");
+		app.DoEvents();
+		check("a message that is written on keeps the selection", chat.SelectedText == "Is it on\nThe kettle is hot.\nPour the tea.");
+		Thread.Sleep(600);
+		Drag((17, kettle), (17, kettle));
+		app.Press("Ctrl+A");
+		app.Press("Escape");
+		check("Escape lets go of all of it", chat.SelectedText == "");
+
+		Thread.Sleep(600);
+		Drag((17, kettle), (17, kettle));
+		app.Press("Shift+End");
+		check("Shift+End selects to the end of the line: " + chat.SelectedText, chat.SelectedText == "The kettle is hot.");
+		app.Press("Shift+ArrowRight");
+		app.Press("Shift+ArrowRight");
+		check("Shift and the arrow keys go on in the next message: " + chat.SelectedText, chat.SelectedText == "The kettle is hot.\nP");
+		app.Press("Shift+ArrowLeft");
+		app.Press("Shift+ArrowLeft");
+		check("and back: " + chat.SelectedText, chat.SelectedText == "The kettle is hot.");
+
+		app.Press("Ctrl+A");
+		chat.Messages.Remove(question);
+		app.DoEvents();
+		check("a message that is removed leaves the selection: " + chat.SelectedText, !chat.SelectedText.Contains("Is it on"));
+		app.Press("Ctrl+A");
+		answer.Text = "Cold.";
+		app.DoEvents();
+		// (the text is read when it is drawn next)
+		((MauiNt.Platform.Windowing.IPlatformWindowClient)native.Client).RenderNow();
+		check("another text in a message lets go: " + chat.SelectedText, chat.SelectedText == "");
+		app.Press("Ctrl+A");
+		check("and all is selected again: " + chat.SelectedText, chat.SelectedText == "Cold.\nPour the tea. Now.");
+
+		chat.MaxMessageWidth = 300;
+		app.DoEvents();
+		Thread.Sleep(600);
+		Drag((17, kettle), (60, kettle));
+		check("a narrower column is in the middle: nothing is at the left edge any more", chat.SelectedText == "");
 	}
 }

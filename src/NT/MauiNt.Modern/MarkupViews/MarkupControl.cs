@@ -138,9 +138,9 @@ public abstract partial class MarkupControl : ContentView
 	[Category("Appearance"), DefaultValue(0d), Description("The size of the text; 0 for that of the theme.")]
 	public double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
 
-	/// <summary>Gets the selected text, or an empty string.</summary>
+	/// <summary>Gets the selected text, or an empty string. In a chat it can go over several texts, each on lines of its own.</summary>
 	[Browsable(false)]
-	public string SelectedText => _selected is { SelectionLength: > 0 } text ? text.GetText(text.SelectionStart, text.SelectionLength) : string.Empty;
+	public string SelectedText => string.Join('\n', _selection.Where(t => t.SelectionLength > 0).Select(t => t.GetText(t.SelectionStart, t.SelectionLength)));
 
 	private protected double TextSize => FontSize > 0 ? FontSize : ModernTheme.FontSize;
 
@@ -148,21 +148,22 @@ public abstract partial class MarkupControl : ContentView
 
 	// Methods.
 
-	/// <summary>Selects all the text (in a chat, the text of the message the selection is in, or of the last one).</summary>
+	/// <summary>Selects all the text (in a chat, that of all the messages).</summary>
 	public void SelectAll()
 	{
 		if (!IsTextSelectionEnabled)
 			return;
 		EnsureLayout();
-		if ((_selected ?? Texts.LastOrDefault().Text) is { } text)
-			SelectIn(text, 0, text.Length);
+		if (Texts.FirstOrDefault().Text is { } first && Texts.LastOrDefault().Text is { } last)
+			SelectBetween(first, 0, last, last.Length);
 	}
 
 	/// <summary>Removes the selection.</summary>
 	public void ClearSelection()
 	{
-		if (_selected is { } text)
+		if (_anchorText is { } text)
 			SelectIn(text, 0, 0);
+		_anchorText = _caretText = null;
 	}
 
 	/// <summary>Copies the selected text to the clipboard. Does nothing without a selection.</summary>
@@ -256,16 +257,24 @@ public abstract partial class MarkupControl : ContentView
 		return loaded.IsDone ? MarkupImages.ToBitmap(loaded) : null;
 	}
 
-	/// <summary>A text got a new document: its selection is gone.</summary>
+	/// <summary>A text got a new document: a selection that goes over it is gone.</summary>
 	internal void OnDocumentReplaced(MarkupText text)
 	{
-		if (ReferenceEquals(text, _selected))
+		if (!_selection.Contains(text) && !ReferenceEquals(text, _anchorText) && !ReferenceEquals(text, _caretText))
+			return;
+		foreach (var other in _selection)
 		{
-			_selected = null;
-			Dispatcher.Dispatch(() => OnSelectionChanged(EventArgs.Empty));
+			if (!ReferenceEquals(other, text))
+				other.Select(0, 0);
 		}
-		if (ReferenceEquals(text, _dragText))
-			EndDrag();
+		_selection.Clear();
+		_anchorText = _caretText = null;
+		EndDrag();
+		Dispatcher.Dispatch(() =>
+		{
+			Repaint();
+			OnSelectionChanged(EventArgs.Empty);
+		});
 	}
 
 	private protected static void CopyText(string text) => _ = CopyTextAsync(text);

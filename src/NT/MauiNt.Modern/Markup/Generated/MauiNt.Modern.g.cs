@@ -510,6 +510,10 @@ public static class ChatBoxMarkup
     public static T IsReadOnly<T>(this T target, bool value = true) where T : global::MauiNt.Modern.ChatBox
     { target.IsReadOnly = value; return target; }
 
+    /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.MaxMessageWidth"/> and returns <paramref name="target"/>.</summary>
+    public static T MaxMessageWidth<T>(this T target, double value) where T : global::MauiNt.Modern.ChatBox
+    { target.MaxMessageWidth = value; return target; }
+
     /// <summary>Sets <see cref="global::MauiNt.Modern.ChatBox.Messages"/> and returns <paramref name="target"/>.</summary>
     public static T Messages<T>(this T target, global::MauiNt.Modern.ChatBoxMessageCollection value) where T : global::MauiNt.Modern.ChatBox
     { target.Messages = value; return target; }

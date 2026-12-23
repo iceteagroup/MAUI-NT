@@ -176,7 +176,7 @@ public abstract partial class MarkupControl
 			_pointer = e.Position;
 		else if (Math.Abs(e.Position.X - _pressPoint.X) + Math.Abs(e.Position.Y - _pressPoint.Y) > 10)
 			_longPress?.Stop();
-		if (_dragText is not null)
+		if (_dragging)
 		{
 			DragTo(e.Position);
 			return;
@@ -240,7 +240,7 @@ public abstract partial class MarkupControl
 				ShowMenu(e.Position);
 			return;
 		}
-		if (_dragText is not null)
+		if (_dragging)
 		{
 			EndDrag();
 			return;
@@ -332,9 +332,9 @@ public abstract partial class MarkupControl
 					return true;
 			}
 		}
-		if (e.Shift && _selected is { } text && e.Key is "ArrowLeft" or "ArrowRight" or "ArrowUp" or "ArrowDown" or "Home" or "End" && _selected is not null)
+		if (e.Shift && _anchorText is not null && e.Key is "ArrowLeft" or "ArrowRight" or "ArrowUp" or "ArrowDown" or "Home" or "End" && _anchorText is not null)
 		{
-			MoveCaret(_selected, e.Key, e.WordModifier, e.Command);
+			MoveCaret(e.Key, e.WordModifier, e.Command);
 			return true;
 		}
 		if (e.Key == "ContextMenu" || (e.Key == "F10" && e.Shift))
@@ -392,10 +392,13 @@ public abstract partial class MarkupControl
 		return true;
 	}
 
-	// Selection.
+	// Selection. It goes from a position in one text (the anchor) to one in the same or another (the caret), over all
+	// the texts between them.
 
-	MarkupText? _selected;
-	MarkupText? _dragText;
+	readonly List<MarkupText> _selection = [];
+	MarkupText? _anchorText;
+	MarkupText? _caretText;
+	bool _dragging;
 	(int Start, int End) _dragWord;
 	double _dragX;
 	double _dragViewY;
@@ -427,18 +430,73 @@ public abstract partial class MarkupControl
 		return best;
 	}
 
-	internal void SelectIn(MarkupText text, int start, int length)
+	internal void SelectIn(MarkupText text, int start, int length) => SelectBetween(text, start, text, start + length);
+
+	void SelectBetween(MarkupText anchorText, int anchor, MarkupText caretText, int caret)
 	{
-		if (_selected is not null && !ReferenceEquals(_selected, text))
-			_selected.Select(0, 0);
-		int oldStart = text.SelectionStart, oldLength = text.SelectionLength;
-		text.Select(start, length);
-		var changed = !ReferenceEquals(_selected, text) || oldStart != text.SelectionStart || oldLength != text.SelectionLength;
-		_selected = text;
+		// The text the selection began in can have been removed since.
+		if (!ReferenceEquals(anchorText, caretText) && !Texts.Any(t => ReferenceEquals(t.Text, anchorText)))
+			(anchorText, anchor) = (caretText, caret);
+		var texts = new List<MarkupText>();
+		int from = anchor, to = caret;
+		if (ReferenceEquals(anchorText, caretText))
+		{
+			texts.Add(anchorText);
+			(from, to) = (Math.Min(anchor, caret), Math.Max(anchor, caret));
+		}
+		else
+		{
+			foreach (var (text, _) in Texts)
+			{
+				var edge = ReferenceEquals(text, anchorText) || ReferenceEquals(text, caretText);
+				if (texts.Count == 0 && !edge)
+					continue;
+				if (texts.Count == 0 && ReferenceEquals(text, caretText))
+					(from, to) = (caret, anchor);
+				texts.Add(text);
+				if (edge && texts.Count > 1)
+					break;
+			}
+		}
+
+		var changed = !ReferenceEquals(anchorText, _anchorText);
+		foreach (var text in _selection)
+		{
+			if (texts.Contains(text))
+				continue;
+			changed |= text.SelectionLength > 0;
+			text.Select(0, 0);
+		}
+		for (var i = 0; i < texts.Count; i++)
+		{
+			var text = texts[i];
+			int oldStart = text.SelectionStart, oldLength = text.SelectionLength;
+			var start = i == 0 ? from : 0;
+			text.Select(start, (i == texts.Count - 1 ? to : text.Length) - start);
+			changed |= oldStart != text.SelectionStart || oldLength != text.SelectionLength;
+		}
+		_selection.Clear();
+		_selection.AddRange(texts);
+		(_anchorText, _anchor, _caretText, _caret) = (anchorText, anchor, caretText, caret);
 		if (!changed)
 			return;
 		Repaint();
 		OnSelectionChanged(EventArgs.Empty);
+	}
+
+	/// <summary>Whether a position is before the anchor of the selection.</summary>
+	bool IsBefore(MarkupText text, int position, int anchor)
+	{
+		if (ReferenceEquals(text, _anchorText))
+			return position < anchor;
+		foreach (var (other, _) in Texts)
+		{
+			if (ReferenceEquals(other, text))
+				return true;
+			if (ReferenceEquals(other, _anchorText))
+				return false;
+		}
+		return false;
 	}
 
 	void StartSelection(MgPointerEventArgs e)
@@ -449,10 +507,12 @@ public abstract partial class MarkupControl
 			return;
 		}
 		var position = hit.Text.PositionAt(Within(e.Position, hit.Origin));
-		if (e.ClickCount == 1 && e.Modifiers.HasFlag(MgKeyModifiers.Shift) && ReferenceEquals(hit.Text, _selected))
+		var anchorText = hit.Text;
+		if (e.ClickCount == 1 && e.Modifiers.HasFlag(MgKeyModifiers.Shift) && _anchorText is not null)
 		{
 			// Shift and a click: from where the selection began.
 			_dragWord = (_anchor, _anchor);
+			anchorText = _anchorText;
 		}
 		else if (e.ClickCount == 2)
 		{
@@ -461,7 +521,9 @@ public abstract partial class MarkupControl
 		}
 		else
 			_dragWord = e.ClickCount >= 3 ? ParagraphAt(hit.Text.Text, position) : (position, position);
-		_dragText = hit.Text;
+		if (!ReferenceEquals(anchorText, _anchorText))
+			SelectIn(anchorText, _dragWord.Start, 0);
+		_dragging = true;
 		_dragByWord = e.ClickCount == 2;
 		ExtendDrag(e.Position);
 	}
@@ -478,20 +540,26 @@ public abstract partial class MarkupControl
 
 	void ExtendDrag(Point point)
 	{
-		if (_dragText is not { } text || Texts.FirstOrDefault(t => ReferenceEquals(t.Text, text)) is not { Text: not null } place)
+		if (!_dragging || _anchorText is not { } anchorText || TextAt(point, true) is not { } place)
 		{
 			EndDrag();
 			return;
 		}
-		var position = text.PositionAt(Within(point, place.Origin));
+		var text = place.Text;
+		var at = Within(point, place.Origin);
+
+		// Between two texts, the nearer one is selected to its edge.
+		var position = ReferenceEquals(text, anchorText) || (at.Y >= 0 && at.Y <= text.Size.Height) ? text.PositionAt(at) : at.Y < 0 ? 0 : text.Length;
 		int start = position, end = position;
 		if (_dragByWord)
 		{
 			var (word, length) = text.WordAt(position);
 			(start, end) = (word, word + length);
 		}
-		(_anchor, _caret) = position < _dragWord.Start ? (_dragWord.End, Math.Min(start, position)) : (_dragWord.Start, Math.Max(_dragWord.End, end));
-		SelectIn(text, Math.Min(_anchor, _caret), Math.Abs(_caret - _anchor));
+		if (IsBefore(text, position, _dragWord.Start))
+			SelectBetween(anchorText, _dragWord.End, text, Math.Min(start, position));
+		else
+			SelectBetween(anchorText, _dragWord.Start, text, ReferenceEquals(text, anchorText) ? Math.Max(_dragWord.End, end) : end);
 	}
 
 	void DragTo(Point point)
@@ -500,7 +568,7 @@ public abstract partial class MarkupControl
 		ExtendDrag(point);
 
 		// Beyond the edge the content scrolls until the pointer is back.
-		if (_dragText is not null && MaxScroll > 0 && (_dragViewY < 0 || _dragViewY > Viewport))
+		if (_dragging && MaxScroll > 0 && (_dragViewY < 0 || _dragViewY > Viewport))
 		{
 			if (_dragTimer is not { IsRunning: true })
 				Restart(ref _dragTimer, 40, ScrollDrag, repeats: true);
@@ -512,7 +580,7 @@ public abstract partial class MarkupControl
 	void ScrollDrag()
 	{
 		var beyond = _dragViewY < 0 ? _dragViewY : Math.Max(0, _dragViewY - Viewport);
-		if (_dragText is null || beyond == 0)
+		if (!_dragging || beyond == 0)
 		{
 			_dragTimer?.Stop();
 			return;
@@ -523,17 +591,17 @@ public abstract partial class MarkupControl
 
 	void EndDrag()
 	{
-		_dragText = null;
+		_dragging = false;
 		_dragTimer?.Stop();
 	}
 
-	void MoveCaret(MarkupText text, string key, bool word, bool command)
+	void MoveCaret(string key, bool word, bool command)
 	{
-		// A selection made by code has no caret yet: its end.
-		int start = text.SelectionStart, end = start + text.SelectionLength;
-		if (Math.Min(_anchor, _caret) != start || Math.Max(_anchor, _caret) != end)
-			(_anchor, _caret) = (start, end);
+		if (_anchorText is not { } anchorText || _caretText is not { } text)
+			return;
 		var content = text.Text;
+		var before = _caret;
+		var x = CaretBounds(text).X;
 		switch (key)
 		{
 			case "ArrowLeft" or "ArrowRight":
@@ -541,10 +609,19 @@ public abstract partial class MarkupControl
 				_caret = word ? (forward ? NextWord(content, _caret) : PreviousWord(content, _caret)) : forward ? Next(content, _caret) : Previous(content, _caret);
 				break;
 			case "Home":
-				_caret = command ? 0 : LineEdge(text, false);
+				if (command)
+					(text, _caret) = (Texts.First().Text, 0);
+				else
+					_caret = LineEdge(text, false);
 				break;
 			case "End":
-				_caret = command ? content.Length : LineEdge(text, true);
+				if (command)
+				{
+					text = Texts.Last().Text;
+					_caret = text.Length;
+				}
+				else
+					_caret = LineEdge(text, true);
 				break;
 			default:
 				if (CaretBounds(text) is { IsEmpty: false } line)
@@ -555,9 +632,34 @@ public abstract partial class MarkupControl
 				}
 				break;
 		}
-		SelectIn(text, Math.Min(_anchor, _caret), Math.Abs(_caret - _anchor));
+
+		// At the edge of a text the caret goes on in the next one.
+		if (_caret == before && !command && key is not ("Home" or "End"))
+		{
+			var forward = key == "ArrowDown" || (key is "ArrowLeft" or "ArrowRight" && (key == "ArrowRight") != IsRightToLeft);
+			if (Neighbor(text, forward) is { } next)
+			{
+				text = next;
+				_caret = key is "ArrowUp" or "ArrowDown" ? next.PositionAt(new Point(x, forward ? 1 : next.Size.Height - 1)) : forward ? 0 : next.Length;
+			}
+		}
+		SelectBetween(anchorText, _anchor, text, _caret);
 		if (Texts.FirstOrDefault(t => ReferenceEquals(t.Text, text)) is { Text: not null } place && CaretBounds(text) is { IsEmpty: false } caret)
 			EnsureVisible(caret.Offset(place.Origin.X, place.Origin.Y));
+	}
+
+	MarkupText? Neighbor(MarkupText text, bool after)
+	{
+		MarkupText? previous = null;
+		foreach (var (other, _) in Texts)
+		{
+			if (after && ReferenceEquals(previous, text))
+				return other;
+			if (!after && ReferenceEquals(other, text))
+				return previous;
+			previous = other;
+		}
+		return null;
 	}
 
 	Rect CaretBounds(MarkupText text)
@@ -615,11 +717,10 @@ public abstract partial class MarkupControl
 			if (TextAt(at, false) is not { } hit)
 				return false;
 			var position = hit.Text.PositionAt(Within(at, hit.Origin));
-			var inside = ReferenceEquals(hit.Text, _selected) && hit.Text.SelectionLength > 0 && position >= hit.Text.SelectionStart && position <= hit.Text.SelectionStart + hit.Text.SelectionLength;
+			var inside = hit.Text.SelectionLength > 0 && position >= hit.Text.SelectionStart && position <= hit.Text.SelectionStart + hit.Text.SelectionLength;
 			if (!inside)
 			{
 				var (start, length) = hit.Text.WordAt(position);
-				(_anchor, _caret) = (start, start + length);
 				SelectIn(hit.Text, start, length);
 			}
 		}

@@ -113,13 +113,16 @@ public interface IMgClipboard
 /// <summary>A clipboard that lives only in this process, for hosts without one.</summary>
 public sealed class InProcessClipboard : IMgClipboard
 {
-	string? _text;
+	/// <summary>The one of the process: a text box pastes what the application or another window copied.</summary>
+	internal static InProcessClipboard Shared { get; } = new();
 
-	public Task<string?> GetTextAsync() => Task.FromResult(_text);
+	internal string? Text { get; set; }
+
+	public Task<string?> GetTextAsync() => Task.FromResult(Text);
 
 	public Task SetTextAsync(string? text)
 	{
-		_text = text;
+		Text = text;
 		return Task.CompletedTask;
 	}
 }
