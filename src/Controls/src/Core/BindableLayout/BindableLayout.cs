@@ -507,7 +507,7 @@ namespace Microsoft.Maui.Controls
 
 			if (dataTemplate != null)
 			{
-				var view = (View)dataTemplate.CreateContent();
+				var view = (View)dataTemplate.CreateContent(emptyView, layout as BindableObject);
 				return view;
 			}
 

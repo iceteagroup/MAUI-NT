@@ -813,5 +813,34 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			protected override DataTemplate OnSelectTemplate(object item, BindableObject container)
 				=> _func(item, container);
 		}
+
+		// dotnet/maui#40807
+		[Fact]
+		public void EmptyViewTemplateSelectorIsUsed()
+		{
+			var layout = new StackLayout { IsPlatformEnabled = true };
+			var selector = new EmptyViewSelector();
+			BindableLayout.SetEmptyViewTemplate(layout, selector);
+			BindableLayout.SetEmptyView(layout, "nothing");
+			BindableLayout.SetItemsSource(layout, new ObservableCollection<int>());
+
+			var label = Assert.IsType<Label>(Assert.Single(layout.Children));
+			Assert.Equal("selected", label.Text);
+			Assert.Equal("nothing", selector.Item);
+			Assert.Same(layout, selector.Container);
+		}
+
+		class EmptyViewSelector : DataTemplateSelector
+		{
+			public object Item { get; private set; }
+			public BindableObject Container { get; private set; }
+
+			protected override DataTemplate OnSelectTemplate(object item, BindableObject container)
+			{
+				Item = item;
+				Container = container;
+				return new DataTemplate(() => new Label { Text = "selected" });
+			}
+		}
 	}
 }
