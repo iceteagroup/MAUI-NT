@@ -69,6 +69,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Core/src/Layouts/GridLayoutManager.cs`, `src/Controls/src/Core/Layout/Layout.cs` (`LayoutManager` internal) | the last arrange keeps its `GridStructure` and origin (two field writes); internal `ArrangedColumnEdges` and `ArrangedRowEdges` compute the column and row edges from them when asked; `DesignXamlLoader.TryGetGridEdges` reads them | the designer draws a Grid's rails where the last arrange put its tracks; an application allocates nothing for it |
 | `src/Core/tests/UnitTests/Core.UnitTests.csproj` | no embedded iOS compatibility string resources and external-backend project files | their tests are removed |
 | `src/Core/tests/UnitTests/{LocalizationTests.cs,Handlers/ExternalBackendTargetFrameworkTests.cs}` | deleted | they test the iOS renderers' localized strings and the native target frameworks |
+| `src/Graphics/src/Graphics/PathF.cs` (`Equals`) | false for an object that is not a `PathF` | dotnet/maui#42290 |
 | `src/Controls/tests/SourceGen.UnitTests/{SourceGen.UnitTests.csproj,SourceGeneratorDriver.cs}` | no BlazorWebView reference | BlazorWebView removed |
 | `src/Controls/tests/SourceGen.UnitTests/InitializeComponent/UnresolvedType.cs` (`UnresolvedWithClrNamespace`), `XamlHotReloadCrossProjectIsolationTests.cs` (`BlazorPatchDoesNotLeakIntoPlainProjectWithSameAssemblyName`) | test removed | they compile BlazorWebView pages |
 | `src/Controls/tests/Xaml.Benchmarks` | deleted | does not build without the upstream SDK's preview features |
