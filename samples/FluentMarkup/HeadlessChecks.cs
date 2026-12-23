@@ -89,6 +89,9 @@ static class HeadlessChecks
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			WindowChecks.Run(app, Check);
 
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			LayerChecks.Run(app, Check);
+
 		using (var again = HeadlessApp.Start(Program.CreateMauiApp))
 			Check("Dispose closed the window; Start joins the running app", again.Windows.Count == 1);
 
