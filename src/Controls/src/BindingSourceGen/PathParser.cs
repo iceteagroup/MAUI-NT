@@ -173,7 +173,12 @@ internal class PathParser
 		var member = memberBinding.Name.Identifier.Text;
 		var typeInfo = _context.SemanticModel.GetTypeInfo(memberBinding).Type;
 		var isReferenceType = typeInfo?.IsReferenceType ?? false;
-		IPathPart part = new MemberAccess(member, !isReferenceType);
+		var containingType = _context.SemanticModel.GetSymbolInfo(memberBinding).Symbol?.ContainingType;
+		IPathPart part = new MemberAccess(
+			member,
+			!isReferenceType,
+			ContainingType: containingType?.CreateTypeDescription(_enabledNullable),
+			MemberType: typeInfo?.CreateTypeDescription(_enabledNullable));
 		part = new ConditionalAccess(part);
 
 		return Result<List<IPathPart>>.Success(new List<IPathPart>([part]));
@@ -266,7 +271,7 @@ internal class PathParser
 		var name = elementAccessSymbol.GetIndexerName();
 		var isReferenceType = typeSymbol?.IsReferenceType ?? false;
 		var isArrayElement = receiverType is IArrayTypeSymbol;
-		IPathPart part = new IndexAccess(name, indexValue, !isReferenceType, IsArrayElement: isArrayElement);
+		IPathPart part = new IndexAccess(name, indexValue, !isReferenceType, IsArrayElement: isArrayElement, ElementType: typeSymbol?.CreateTypeDescription(_enabledNullable));
 
 		return Result<List<IPathPart>>.Success(new List<IPathPart>([part]));
 	}

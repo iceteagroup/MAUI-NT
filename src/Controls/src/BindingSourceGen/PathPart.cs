@@ -66,7 +66,8 @@ public record MemberAccess(
 /// value-type element can be assigned through directly. An indexer property instead returns a copy,
 /// which must be updated locally and assigned back through the indexer - see <see cref="Setter"/>.
 /// </param>
-public sealed record IndexAccess(string DefaultMemberName, object Index, bool IsValueType = false, bool IsArrayElement = false) : IPathPart
+/// <param name="ElementType">The type of the element, when it is known.</param>
+public sealed record IndexAccess(string DefaultMemberName, object Index, bool IsValueType = false, bool IsArrayElement = false, TypeDescription? ElementType = null) : IPathPart
 {
 	public string? PropertyName => $"{DefaultMemberName}[{Index}]";
 
@@ -76,7 +77,8 @@ public sealed record IndexAccess(string DefaultMemberName, object Index, bool Is
 			&& DefaultMemberName == indexAccess.DefaultMemberName
 			&& Index.Equals(indexAccess.Index)
 			&& IsValueType == indexAccess.IsValueType
-			&& IsArrayElement == indexAccess.IsArrayElement;
+			&& IsArrayElement == indexAccess.IsArrayElement
+			&& (ElementType is null || indexAccess.ElementType is null || ElementType == indexAccess.ElementType);
 	}
 }
 
