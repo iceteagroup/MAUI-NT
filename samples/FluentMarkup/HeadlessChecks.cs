@@ -90,6 +90,9 @@ static class HeadlessChecks
 			WindowChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			RowHeightChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			LayerChecks.Run(app, Check);
 
 		using (var again = HeadlessApp.Start(Program.CreateMauiApp))
