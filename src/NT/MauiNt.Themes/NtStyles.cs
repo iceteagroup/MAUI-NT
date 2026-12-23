@@ -67,7 +67,6 @@ internal static class NtStyles
 		Add(resources, Implicit<Shell>(derived: true,
 			(Shell.BackgroundColorProperty, Dyn("HeaderBackground")),
 			(Shell.ForegroundColorProperty, Dyn("HeaderForeground")),
-			(Shell.TitleColorProperty, Dyn("HeaderForeground")),
 			(Shell.DisabledColorProperty, Dyn("DisabledForeground")),
 			(Shell.UnselectedColorProperty, Dyn("TabForeground")),
 			(Shell.TabBarBackgroundColorProperty, Dyn("HeaderBackground")),

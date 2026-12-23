@@ -255,6 +255,19 @@ public class MgNavigationBar : MgView
 	public Color? BarBackgroundColor { get; set; }
 	public Paint? BarBackground { get; set; }
 
+	/// <summary>The title's color, when it differs from <see cref="BarTextColor"/>, the color of the buttons and items.</summary>
+	public Color? TitleColor
+	{
+		get => _titleColor;
+		set
+		{
+			_titleColor = value;
+			UpdateTitle();
+		}
+	}
+
+	Color? _titleColor;
+
 	public Color? BarTextColor
 	{
 		get => _barTextColor;
@@ -295,7 +308,7 @@ public class MgNavigationBar : MgView
 
 	void UpdateTitle()
 	{
-		var color = _barTextColor?.ToRender() ?? MgTheme.Current.OnSurface;
+		var color = (_titleColor ?? _barTextColor)?.ToRender() ?? MgTheme.Current.OnSurface;
 		_title.SetText(_titleText ?? "", new TextStyle { FontSize = 20, FontWeight = 500, Color = color });
 		_title.Options = new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation };
 		InvalidateLayout();
