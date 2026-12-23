@@ -53,6 +53,7 @@ static class HeadlessChecks
 			app.WaitUntil(() => ticked);
 			Check("WaitUntil runs delayed work", ticked);
 
+			FlyoutMenuButtonChecks.Run(app, Check);
 			var frameTimes = 0;
 			using (var listener = new System.Diagnostics.Metrics.MeterListener())
 			{

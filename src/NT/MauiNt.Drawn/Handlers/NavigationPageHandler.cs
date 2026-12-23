@@ -82,11 +82,14 @@ public class NavigationPageHandler : MgViewHandler<IStackNavigationView, MgNavig
 		}
 	}
 
+	/// <summary>The FlyoutPage whose menu button the bar shows: the one around this navigation page, or the page it shows.</summary>
+	FlyoutPage? MenuFlyout => FlyoutParent ?? (_current is FlyoutPage { Detail: not NavigationPage } shown ? shown : null);
+
 	void OnLeading(object? sender, EventArgs e)
 	{
 		if (PlatformView.Bar.Leading.Kind == MgBarButtonKind.Menu)
 		{
-			if (FlyoutParent is { } flyout && ((IFlyoutPageController)flyout).CanChangeIsPresented)
+			if (MenuFlyout is { } flyout && ((IFlyoutPageController)flyout).CanChangeIsPresented)
 				flyout.IsPresented = !flyout.IsPresented;
 			return;
 		}
@@ -164,7 +167,7 @@ public class NavigationPageHandler : MgViewHandler<IStackNavigationView, MgNavig
 		PlatformView.IsBarVisible = page is null || NavigationPage.GetHasNavigationBar(page);
 
 		var canGoBack = depth > 1 && page is not null && NavigationPage.GetHasBackButton(page);
-		var flyout = FlyoutParent;
+		var flyout = MenuFlyout;
 		var showMenu = !canGoBack && flyout is not null && !FlyoutPageHandler.IsSplit(flyout);
 		bar.Leading.IsVisible = canGoBack || showMenu;
 		bar.Leading.Kind = canGoBack ? MgBarButtonKind.Back : MgBarButtonKind.Menu;
