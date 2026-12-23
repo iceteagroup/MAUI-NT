@@ -87,6 +87,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Controls/src/Core/Window/Window.cs`, `src/Controls/src/Core/Page/Page.cs` (`FlushPendingActions`) | the dialogs that the first pages of a window ask for in their constructor or `OnAppearing` are shown when the window's page gets its handler | dotnet/maui#12970: they were never shown |
 | `src/Controls/src/Core/HybridWebView/HybridWebView.cs` (and `PublicAPI.Unshipped.txt`), `src/Controls/src/Core/Properties/AssemblyInfo.cs` | `HybridWebView.AddUserScript`, `RemoveUserScript`, `Navigate`, `SetZoom` and `SetBackgroundColor`, sent to the handler as commands; what was set before the handler connected is kept for it (`InternalsVisibleTo("MauiNt.Drawn")`) | applications reached these operations by reflection on MAUI NT's internal web view, which Native AOT trims |
 | `src/Core/src/RuntimeFeature.cs`, `src/Controls/src/Build.Tasks/nuget/buildTransitive/netstandard2.0/Microsoft.Maui.Controls.targets` | `RuntimeFeature.AreMobileContextFlyoutsEnabled` (the `MauiEnableMobileContextFlyouts` MSBuild property) and `RuntimeFeature.IsAndroidContextFlyoutKeyTrackingEnabled`, as dotnet/maui main has them (#40482, #41332) | MAUI NT's context flyouts (`MgContextFlyouts`) honor the same switches as .NET MAUI's |
+| `src/Controls/src/Core/Platform/ModalNavigationManager/ModalNavigationManager.cs` | a modal page pushed or popped while another one is being popped waits until that pop has finished | dotnet/maui#41256: the platform dismissed the wrong page |
 
 ## Designer hooks in MAUI NT's own files
 

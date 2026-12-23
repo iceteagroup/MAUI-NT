@@ -598,14 +598,26 @@ namespace Microsoft.Maui.Controls.Platform
 			}
 		}
 
+		// The pop that is running. A push or pop asked for meanwhile, typically from the page's own Disappearing, waits for it:
+		// it would change the stacks halfway, and the platform would then dismiss the wrong page (dotnet/maui#41256).
 		Task _waitForModalToFinishTask = Task.CompletedTask;
+
+		async Task WaitForModalToFinishAsync()
+		{
+			// Several can wait for the same pop, and the first to go on can be a pop as well
+			while (!_waitForModalToFinishTask.IsCompleted)
+				await _waitForModalToFinishTask;
+		}
 
 		public async Task<Page?> PopModalAsync(bool animated)
 		{
 			if (_modalPages.Count <= 0)
 				throw new InvalidOperationException("PopModalAsync failed because modal stack is currently empty.");
 
-			await _waitForModalToFinishTask;
+			await WaitForModalToFinishAsync();
+
+			if (_modalPages.Count <= 0)
+				throw new InvalidOperationException("PopModalAsync failed because modal stack is currently empty.");
 
 			Page modal = _modalPages[_modalPages.Count - 1].Page;
 
@@ -615,6 +627,22 @@ namespace Microsoft.Maui.Controls.Platform
 				return null;
 			}
 
+			var finished = new TaskCompletionSource<bool>();
+			_waitForModalToFinishTask = finished.Task;
+			try
+			{
+				await PopModalCoreAsync(modal, animated);
+			}
+			finally
+			{
+				finished.SetResult(true);
+			}
+
+			return modal;
+		}
+
+		async Task PopModalCoreAsync(Page modal, bool animated)
+		{
 			_modalPages.Remove(modal);
 
 			if (FireLifeCycleEvents)
@@ -668,13 +696,11 @@ namespace Microsoft.Maui.Controls.Platform
 
 			if (!applyNow)
 				SyncModalStackWhenPlatformIsReady();
-
-			return modal;
 		}
 
 		public async Task PushModalAsync(Page modal, bool animated)
 		{
-			await _waitForModalToFinishTask;
+			await WaitForModalToFinishAsync();
 
 			_window.OnModalPushing(modal);
 
