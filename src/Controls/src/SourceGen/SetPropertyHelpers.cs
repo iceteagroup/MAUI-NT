@@ -41,9 +41,9 @@ static class SetPropertyHelpers
 		}
 
 		//DynamicResource
-		if (!asCollectionItem && CanSetDynamicResource(bpFieldSymbol, valueNode, context, getNodeValue))
+		if (!asCollectionItem && CanSetDynamicResource(bpFieldSymbol, valueNode, parentVar.Type, localName, context, out var explicitPropertyNameForResource))
 		{
-			SetDynamicResource(writer, parentVar, bpFieldSymbol!, valueNode, context, getNodeValue);
+			SetDynamicResource(writer, parentVar, bpFieldSymbol, localName, explicitPropertyNameForResource, valueNode, context, getNodeValue);
 			return;
 		}
 
@@ -404,10 +404,9 @@ static class SetPropertyHelpers
 		return false;
 	}
 
-	static bool CanSetDynamicResource(IFieldSymbol? bpFieldSymbol, INode node, SourceGenContext context, NodeSGExtensions.GetNodeValueDelegate getNodeValue)
+	static bool CanSetDynamicResource(IFieldSymbol? bpFieldSymbol, INode node, ITypeSymbol parentType, string localName, SourceGenContext context, out string? explicitPropertyName)
 	{
-		if (bpFieldSymbol == null)
-			return false;
+		explicitPropertyName = null;
 		if (node is not ElementNode en)
 			return false;
 
@@ -415,11 +414,20 @@ static class SetPropertyHelpers
 		if (!context.Variables.TryGetValue(en, out var localVar))
 			return false;
 
-		return localVar.Type.InheritsFrom(context.Compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Internals.DynamicResource")!, context);
+		if (!localVar.Type.InheritsFrom(context.Compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Internals.DynamicResource")!, context))
+			return false;
+
+		// Another source generator may add the BindableProperty, as for CanSetBinding
+		return bpFieldSymbol != null || parentType.HasBindablePropertyHeuristic(localName, context, out explicitPropertyName);
 	}
 
-	static void SetDynamicResource(IndentedTextWriter writer, ILocalValue parentVar, IFieldSymbol fieldSymbol, INode valueNode, SourceGenContext context, NodeSGExtensions.GetNodeValueDelegate getNodeValue)
-		=> writer.WriteLine($"((global::Microsoft.Maui.Controls.Internals.IDynamicResourceHandler){parentVar.ValueAccessor}).SetDynamicResource({fieldSymbol.ToFQDisplayString()}, {(getNodeValue(valueNode, context.Compilation.ObjectType)).ValueAccessor}.Key);");
+	static void SetDynamicResource(IndentedTextWriter writer, ILocalValue parentVar, IFieldSymbol? bpFieldSymbol, string localName, string? explicitPropertyName, INode valueNode, SourceGenContext context, NodeSGExtensions.GetNodeValueDelegate getNodeValue)
+	{
+		var bpName = bpFieldSymbol != null
+			? bpFieldSymbol.ToFQDisplayString()
+			: $"{parentVar.Type.ToFQDisplayString()}.{explicitPropertyName ?? $"{localName}Property"}";
+		writer.WriteLine($"((global::Microsoft.Maui.Controls.Internals.IDynamicResourceHandler){parentVar.ValueAccessor}).SetDynamicResource({bpName}, {(getNodeValue(valueNode, context.Compilation.ObjectType)).ValueAccessor}.Key);");
+	}
 
 	static bool CanConnectEvent(ILocalValue parentVar, string localName, INode valueNode, bool attached, SourceGenContext context)
 	{
