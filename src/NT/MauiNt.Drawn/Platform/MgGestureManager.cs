@@ -66,6 +66,7 @@ internal sealed class MgGestureManager : IDisposable
 		_node.PointerWheel += OnWheel;
 		_node.PreviewPointerPressed += OnPreviewPressed;
 		_node.InterceptPointerMoved += OnInterceptMoved;
+		_node.TappedThrough += OnTappedThrough;
 		Update();
 	}
 
@@ -350,6 +351,19 @@ internal sealed class MgGestureManager : IDisposable
 			item.Select();
 	}
 
+	/// <summary>A tap on a scroll view in this view, as a click with a mouse gets here: the scroll view leaves that press alone.</summary>
+	void OnTappedThrough(object? sender, MgPointerEventArgs e)
+	{
+		if (!_view.IsEnabled || !ClaimsPress)
+			return;
+		e.Handled = true;
+		var taps = Recognizers.OfType<TapGestureRecognizer>()
+			.Where(t => t.Buttons.HasFlag(ButtonsMask.Primary) && e.ClickCount % Math.Max(1, t.NumberOfTapsRequired) == 0)
+			.ToList();
+		foreach (var tap in taps)
+			tap.SendTapped(_view, MgGesturePositions.From(e.WindowPosition));
+	}
+
 	MgItemContainer? ItemAround()
 	{
 		for (var node = _node.Parent; node is not null; node = node.Parent)
@@ -539,6 +553,7 @@ internal sealed class MgGestureManager : IDisposable
 		_node.PointerWheel -= OnWheel;
 		_node.PreviewPointerPressed -= OnPreviewPressed;
 		_node.InterceptPointerMoved -= OnInterceptMoved;
+		_node.TappedThrough -= OnTappedThrough;
 		_node.TakesOverDescendantDrags = false;
 		_node.YieldsDragToAncestors = false;
 		_node.Semantics.ActivatesOnTap = false;
