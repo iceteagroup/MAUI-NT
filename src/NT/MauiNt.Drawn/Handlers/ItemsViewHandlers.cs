@@ -401,7 +401,7 @@ internal class ItemsEngine
 		// A collection another thread changes (BindingBase.EnableCollectionSynchronization): one reset for all its
 		// changes until the UI thread gets to it.
 		if (Owner.Dispatcher is not { IsDispatchRequired: true } dispatcher)
-			Reset();
+			ResetChanged();
 		else if (Interlocked.Exchange(ref _resetPosted, 1) == 0)
 			dispatcher.Dispatch(ResetPosted);
 	}
@@ -413,7 +413,40 @@ internal class ItemsEngine
 		Interlocked.Exchange(ref _resetPosted, 0);
 		// The list may have closed meanwhile
 		if (_watchedCollections.Count > 0)
-			Reset();
+			ResetChanged();
+	}
+
+	/// <summary>Resets for a change within the shown collection: ItemsUpdatingScrollMode applies to what it added.</summary>
+	void ResetChanged()
+	{
+		if (!_resetPending)
+			_countBeforeChange = _flatItems.Count;
+		Reset();
+	}
+
+	/// <summary>The number of items before the collection changed, until the change is arranged; -1 without one.</summary>
+	int _countBeforeChange = -1;
+
+	/// <summary>ItemsUpdatingScrollMode.KeepLastItemInView: after items were added, the list shows its last one.</summary>
+	void KeepLastItemInView()
+	{
+		var added = _countBeforeChange >= 0 && _flatItems.Count > _countBeforeChange;
+		_countBeforeChange = -1;
+		if (!added || Owner is CarouselView || Owner.ItemsUpdatingScrollMode != ItemsUpdatingScrollMode.KeepLastItemInView)
+			return;
+
+		var last = Rows.FindLastIndex(r => r.Kind == RowKind.Items);
+		// The rows above it that will be in view, or are realized around it, are measured first, so its offset stays.
+		var needed = MainLength + Buffer;
+		for (var i = last; i >= 0 && needed > 0; i--)
+		{
+			if (double.IsNaN(Rows[i].Size))
+				MeasureRow(i, keepRealized: false);
+			needed -= SizeOf(i) + Gap(i);
+		}
+		UpdateOffsets(0);
+		var target = Math.Max(0, Rows[last].Offset + SizeOf(last) - MainLength);
+		Node.ScrollTo(Horizontal ? target : 0, Horizontal ? 0 : target, false);
 	}
 
 	/// <summary>The collection's items, read within the app's lock when it has one (BindingBase.EnableCollectionSynchronization).</summary>
@@ -574,6 +607,7 @@ internal class ItemsEngine
 				row.Size = double.NaN;
 		}
 		UpdateOffsets(0);
+		KeepLastItemInView();
 		RealizeVisible();
 	}
 
