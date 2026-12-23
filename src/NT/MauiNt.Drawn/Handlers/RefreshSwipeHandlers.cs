@@ -234,7 +234,7 @@ public class MgSwipeView : MgView
 		Add(ContentHost);
 	}
 
-	public MgView ItemsLayer { get; } = new();
+	public MgView ItemsLayer { get; } = new RevealedLayer();
 	public MgView ContentHost { get; } = new();
 
 	public IReadOnlyList<Item> LeftItems { get; set; } = [];
@@ -253,8 +253,25 @@ public class MgSwipeView : MgView
 		{
 			_offset = value;
 			ContentHost.TranslationX = value;
+			ArrangeCustomItems();
 			ItemsLayer.Invalidate();
 			Invalidate();
+		}
+	}
+
+	/// <summary>What the moved content uncovers. The items show only there, also when the content is transparent.</summary>
+	Rect RevealedBounds => _offset > 0 ? new Rect(0, 0, Math.Min(_offset, Width), Height)
+		: new Rect(Math.Max(0, Width + _offset), 0, Math.Min(-_offset, Width), Height);
+
+	/// <summary>Holds the custom items, drawn only where the content has moved away.</summary>
+	sealed class RevealedLayer : MgView
+	{
+		protected override Rect? ChildClipBounds => (Parent as MgSwipeView)?.RevealedBounds;
+
+		protected override void ClipChildren(MgCanvas canvas)
+		{
+			if (ChildClipBounds is { } bounds)
+				canvas.ClipRect(bounds.ToRenderRect());
 		}
 	}
 
@@ -462,6 +479,8 @@ public class MgSwipeView : MgView
 			return;
 		var theme = MgTheme.Current;
 		var paint = new RenderPaint { IsAntialias = true };
+		var save = canvas.Save();
+		canvas.ClipRect(RevealedBounds.ToRenderRect());
 		foreach (var (item, bounds) in Layout().Where(l => l.Item.Custom is null))
 		{
 			paint.Color = item.Background?.ToRender() ?? theme.Primary;
@@ -479,7 +498,7 @@ public class MgSwipeView : MgView
 			}
 			text.Draw(canvas, (float)bounds.X + 4, (float)y, (float)bounds.Width - 8);
 		}
-		ArrangeCustomItems();
+		canvas.RestoreToCount(save);
 	}
 }
 
