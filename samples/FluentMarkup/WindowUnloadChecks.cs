@@ -34,5 +34,39 @@ static class WindowUnloadChecks
 		check("another window opens afterwards", app.Windows.Contains(again));
 		Application.Current!.CloseWindow(again);
 		app.DoEvents();
+
+		var picker = new Picker { ItemsSource = new[] { "One", "Two" } };
+		var date = new DatePicker();
+		check("a window with an open picker closes", Closes(app, new ContentPage { Content = new VerticalStackLayout { Children = { picker } } }, () => app.Click(picker), () => picker.IsOpen));
+		check("a window with an open date picker closes", Closes(app, new ContentPage { Content = new VerticalStackLayout { Children = { date } } }, () => app.Click(date), () => date.IsOpen));
+
+		var rows = 0;
+		var shell = new Shell { FlyoutBehavior = FlyoutBehavior.Locked, Items = { new ShellContent { Title = "Home", Content = new ContentPage() } } };
+		shell.ItemTemplate = new DataTemplate(() =>
+		{
+			rows++;
+			return new Label { Text = "Item" };
+		});
+		check("a window with templated flyout items closes", Closes(app, shell, () => { }, () => rows == 1));
+	}
+
+	static bool Closes(HeadlessApp app, Page page, Action open, Func<bool> isOpen)
+	{
+		var window = app.Show(page);
+		app.Screenshot(window);
+		open();
+		app.DoEvents();
+		if (!isOpen())
+			return false;
+		try
+		{
+			Application.Current!.CloseWindow(window);
+			app.DoEvents();
+			return !app.Windows.Contains(window) && page.Handler is null;
+		}
+		catch (InvalidOperationException)
+		{
+			return false;
+		}
 	}
 }

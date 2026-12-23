@@ -863,7 +863,8 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 
 	void RemoveFlyoutItemView(FlyoutItemEntry entry)
 	{
-		PlatformView.Items.Remove(entry.Node);
+		// (PlatformView is null already when the handler disconnects)
+		entry.Node.Parent?.Remove(entry.Node);
 		VirtualView.RemoveLogicalChild(entry.View);
 	}
 

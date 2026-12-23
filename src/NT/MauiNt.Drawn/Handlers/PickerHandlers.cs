@@ -84,17 +84,19 @@ public abstract class PickerFieldHandler<TVirtualView> : MgViewHandler<TVirtualV
 
 	void OpenDrawn(MgRoot root)
 	{
-		var popup = CreatePopup(PlatformView.BoundsInRoot());
+		// (closing the popup while the handler disconnects finds PlatformView null already)
+		var field = PlatformView;
+		var popup = CreatePopup(field.BoundsInRoot());
 		_popup = popup;
 		popup.Closed += (_, _) =>
 		{
 			_popup = null;
-			PlatformView.IsOpen = false;
-			PlatformView.Invalidate();
+			field.IsOpen = false;
+			field.Invalidate();
 			SetIsOpen(false);
-			root.Focus(PlatformView);
+			root.Focus(field);
 		};
-		PlatformView.IsOpen = true;
+		field.IsOpen = true;
 		SetIsOpen(true);
 		root.ShowOverlay(popup);
 		root.Focus(popup);
