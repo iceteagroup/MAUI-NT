@@ -117,6 +117,9 @@ public partial class ChatBox : ContentView
 	/// <summary>Identifies the <see cref="ShowDays"/> bindable property.</summary>
 	public static readonly BindableProperty ShowDaysProperty = Register<bool>(nameof(ShowDays), true, s_listChanged);
 
+	/// <summary>Identifies the <see cref="MaxMessageWidth"/> bindable property.</summary>
+	public static readonly BindableProperty MaxMessageWidthProperty = Register<double>(nameof(MaxMessageWidth), 760, s_listChanged);
+
 	/// <summary>Identifies the <see cref="TimeFormat"/> bindable property.</summary>
 	public static readonly BindableProperty TimeFormatProperty = Register<string>(nameof(TimeFormat), "t", s_listChanged);
 
@@ -359,6 +362,13 @@ public partial class ChatBox : ContentView
 	[Category("Appearance"), DefaultValue(true), Description("Whether a line with the date separates days.")]
 	public bool ShowDays { get => (bool)GetValue(ShowDaysProperty); set => SetValue(ShowDaysProperty, value); }
 
+	/// <summary>
+	/// Gets or sets the largest width of the column of the messages, which is in the middle of a wider control. The default is 760;
+	/// <see cref="double.PositiveInfinity"/> uses the whole width.
+	/// </summary>
+	[Category("Appearance"), DefaultValue(760d), Description("The largest width of the column of the messages.")]
+	public double MaxMessageWidth { get => (double)GetValue(MaxMessageWidthProperty); set => SetValue(MaxMessageWidthProperty, value); }
+
 	/// <summary>Gets or sets the format of the time of a message. The default is <c>t</c>, the short time of the culture.</summary>
 	[Category("Appearance"), DefaultValue("t"), Description("The format of the time of a message.")]
 	public string TimeFormat { get => (string)GetValue(TimeFormatProperty); set => SetValue(TimeFormatProperty, value); }
@@ -387,7 +397,7 @@ public partial class ChatBox : ContentView
 	[Category("Appearance"), DefaultValue(0d), Description("The size of the text; 0 for that of the theme.")]
 	public double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
 
-	/// <summary>Gets the text selected in the messages, or an empty string.</summary>
+	/// <summary>Gets the text selected in the messages, or an empty string. A selection can go over several messages, each on lines of its own.</summary>
 	[Browsable(false)]
 	public string SelectedText => _list.SelectedText;
 

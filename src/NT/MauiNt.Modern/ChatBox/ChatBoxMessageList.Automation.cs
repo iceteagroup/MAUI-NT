@@ -214,6 +214,7 @@ public partial class ChatBox : IAutomationActions, IAutomationData
 				["user"] = User?.Name,
 				["input"] = InputText,
 				["busy"] = IsBusy,
+				["selected"] = SelectedText,
 				["can_attach"] = CanAttach,
 				["attachments"] = Attachments.Select(a => a.Name).ToArray(),
 				["suggestions"] = Suggestions.ToArray(),

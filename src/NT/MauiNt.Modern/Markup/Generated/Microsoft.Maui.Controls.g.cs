@@ -78,6 +78,10 @@ public static class ApplicationMarkup
     public static T Resources<T>(this T target, global::Microsoft.Maui.Controls.ResourceDictionary value) where T : global::Microsoft.Maui.Controls.Application
     { target.Resources = value; return target; }
 
+    /// <summary>Sets <see cref="global::Microsoft.Maui.Controls.Application.ThemeMode"/> and returns <paramref name="target"/>.</summary>
+    public static T ThemeMode<T>(this T target, string value) where T : global::Microsoft.Maui.Controls.Application
+    { target.ThemeMode = value; return target; }
+
     /// <summary>Sets <see cref="global::Microsoft.Maui.Controls.Application.UserAppTheme"/> and returns <paramref name="target"/>.</summary>
     public static T UserAppTheme<T>(this T target, global::Microsoft.Maui.ApplicationModel.AppTheme value) where T : global::Microsoft.Maui.Controls.Application
     { target.UserAppTheme = value; return target; }
@@ -3596,6 +3600,14 @@ public static class WindowMarkup
     /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.Window.Backgrounding"/> and returns <paramref name="target"/>.</summary>
     public static T OnBackgrounding<T>(this T target, global::System.Action<T, global::Microsoft.Maui.Controls.BackgroundingEventArgs> handler) where T : global::Microsoft.Maui.Controls.Window
     { target.Backgrounding += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.Window.Closing"/> and returns <paramref name="target"/>.</summary>
+    public static T OnClosing<T>(this T target, global::System.Action<T> handler) where T : global::Microsoft.Maui.Controls.Window
+    { target.Closing += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.Window.Closing"/> and returns <paramref name="target"/>.</summary>
+    public static T OnClosing<T>(this T target, global::System.Action<T, global::System.ComponentModel.CancelEventArgs> handler) where T : global::Microsoft.Maui.Controls.Window
+    { target.Closing += (_, e) => handler(target, e); return target; }
 
     /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.Window.Created"/> and returns <paramref name="target"/>.</summary>
     public static T OnCreated<T>(this T target, global::System.Action<T> handler) where T : global::Microsoft.Maui.Controls.Window
