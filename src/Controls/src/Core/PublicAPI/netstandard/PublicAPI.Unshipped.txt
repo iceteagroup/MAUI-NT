@@ -1,4 +1,5 @@
 #nullable enable
+override Microsoft.Maui.Controls.Picker.OnBindingContextChanged() -> void
 ~static Microsoft.Maui.Controls.ResourceDictionary.CreateMergedDictionary<T>(Microsoft.Maui.Controls.ResourceDictionary mergeTarget) -> T
 Microsoft.Maui.Controls.Application.ThemeMode.get -> string?
 Microsoft.Maui.Controls.Application.ThemeMode.set -> void

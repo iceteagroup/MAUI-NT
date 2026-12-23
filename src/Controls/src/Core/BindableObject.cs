@@ -804,19 +804,32 @@ namespace Microsoft.Maui.Controls
 		void ApplyBindings(bool fromBindingContextChanged)
 		{
 			var prop = _properties.Values.ToArray();
+			var wasApplyingBindingContext = IsApplyingBindingContext;
+			IsApplyingBindingContext = fromBindingContextChanged;
 
-			for (int i = 0, propLength = prop.Length; i < propLength; i++)
+			try
 			{
-				BindablePropertyContext context = prop[i];
-				if (ReferenceEquals(context.Property, BindingContextProperty))
+				for (int i = 0, propLength = prop.Length; i < propLength; i++)
 				{
-					// BindingContextProperty Binding is handled separately within SetInheritedBindingContext
-					continue;
-				}
+					BindablePropertyContext context = prop[i];
+					if (ReferenceEquals(context.Property, BindingContextProperty))
+					{
+						// BindingContextProperty Binding is handled separately within SetInheritedBindingContext
+						continue;
+					}
 
-				ApplyBinding(context, fromBindingContextChanged);
+					ApplyBinding(context, fromBindingContextChanged);
+				}
+			}
+			finally
+			{
+				IsApplyingBindingContext = wasApplyingBindingContext;
 			}
 		}
+
+		// Whether the bindings are moving to a new BindingContext, one property at a time. Until OnBindingContextChanged,
+		// some properties have the new context's values and others still the old one's.
+		private protected bool IsApplyingBindingContext { get; private set; }
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		void ApplyBinding(BindablePropertyContext context, bool fromBindingContextChanged)
