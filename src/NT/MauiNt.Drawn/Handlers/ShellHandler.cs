@@ -407,6 +407,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 	protected override void DisconnectHandler(MgShellView platformView)
 	{
 		platformView.Bar.Leading.Clicked -= OnLeading;
+		platformView.Bar.SetToolbarItems([]);
 		platformView.Scrim.Tapped -= OnScrimTapped;
 		platformView.Items.ItemSelected -= OnFlyoutItemSelected;
 		platformView.TopTabs.TabSelected -= OnTopTab;

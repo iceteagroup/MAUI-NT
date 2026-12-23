@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.MauiGraphics.Text;
@@ -317,6 +318,13 @@ public class MgNavigationBar : MgView
 	/// <summary>Shows a page's toolbar items: primary ones in the bar, secondary ones behind the overflow button.</summary>
 	public void SetToolbarItems(IEnumerable<ToolbarItem> items)
 	{
+		foreach (var item in _watchedItems)
+			item.PropertyChanged -= OnToolbarItemPropertyChanged;
+		_toolbarItems = items;
+		_watchedItems = items.ToList();
+		foreach (var item in _watchedItems)
+			item.PropertyChanged += OnToolbarItemPropertyChanged;
+
 		foreach (var item in _items)
 			Remove(item);
 		_items.Clear();
@@ -349,6 +357,38 @@ public class MgNavigationBar : MgView
 		}
 		_more.IsVisible = _secondary.Count > 0;
 		InvalidateLayout();
+	}
+
+	IEnumerable<ToolbarItem> _toolbarItems = [];
+	List<ToolbarItem> _watchedItems = new();
+
+	void OnToolbarItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		if (sender is not ToolbarItem item)
+			return;
+		if (e.PropertyName == nameof(ToolbarItem.Order) || e.PropertyName == nameof(ToolbarItem.Priority)
+			|| e.PropertyName == MenuItem.IconImageSourceProperty.PropertyName)
+		{
+			SetToolbarItems(_toolbarItems);
+			return;
+		}
+		// (the overflow menu reads its items when it opens)
+		var index = _itemSources.IndexOf(item);
+		if (index < 0)
+			return;
+		var button = _items[index];
+		if (e.PropertyName == MenuItem.IsEnabledProperty.PropertyName)
+		{
+			button.IsEnabled = item.IsEnabled;
+		}
+		else if (e.PropertyName == MenuItem.TextProperty.PropertyName)
+		{
+			if (button is MgTextBarButton text)
+				text.Text = item.Text ?? "";
+			else
+				button.Semantics.Description = item.Text;
+			InvalidateLayout();
+		}
 	}
 
 	/// <summary>
