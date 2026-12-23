@@ -1091,7 +1091,8 @@ public sealed partial class MgRoot : MgView
 	/// <remarks>
 	/// Precedence (the recognizer nearest the press wins, as on UIKit):
 	/// <list type="number">
-	/// <item>When the capture only taps (<see cref="MgView.YieldsDragToAncestors"/>), its nearest enabled ancestor that
+	/// <item>When the capture only taps (<see cref="MgView.YieldsDragToAncestors"/>), or is a scroll view that can't scroll
+	/// in the drag's direction (<see cref="MgView.YieldsDrag"/>), its nearest enabled ancestor that
 	/// pans or swipes (<see cref="MgView.TakesOverDescendantDrags"/>) is the press's arbiter.</item>
 	/// <item>Built-in interceptors (scroll views, SwipeView, RefreshView, CarouselView, the flyout edge swipes) between the
 	/// press and the arbiter are asked first, outermost first: a scroller nearer the press keeps its drag.</item>
@@ -1114,7 +1115,7 @@ public sealed partial class MgRoot : MgView
 		}
 
 		// ancestors runs nearest first here.
-		var arbiter = capture.YieldsDragToAncestors
+		var arbiter = capture.YieldsDragToAncestors || capture.YieldsDrag(e)
 			? ancestors.FirstOrDefault(a => a.TakesOverDescendantDrags && a.IsEffectivelyEnabled && a.IsAncestorOf(capture))
 			: null;
 		var candidates = arbiter is null ? ancestors : ancestors.Where(a => arbiter.IsAncestorOf(a)).ToList();
