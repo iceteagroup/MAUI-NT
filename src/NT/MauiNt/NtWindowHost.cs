@@ -55,7 +55,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		if (window.MinimumWidth > 0 || window.MinimumHeight > 0)
 			options.MinSize = (Math.Max(0, window.MinimumWidth), Math.Max(0, window.MinimumHeight));
 		_window = windowing.CreateWindow(options, this);
-		_clipboard = platform.Clipboard is { } clipboard ? new NtClipboard(clipboard) : new InProcessClipboard();
+		_clipboard = platform.Clipboard is { } clipboard ? new NtClipboard(clipboard) : InProcessClipboard.Shared;
 	}
 
 	/// <summary>Gets the platform window.</summary>

@@ -182,7 +182,8 @@ static class WindowChecks
 		var question = chat.Messages.Add(me, "Is it on");
 		var answer = chat.Messages.Add(anna, "The kettle is **hot**.");
 		chat.Messages.Add(anna, "Pour the tea.");
-		var page = new ContentPage { Content = new VerticalStackLayout { Children = { chat, new Editor { HeightRequest = 80 } } } };
+		var field = new Editor { HeightRequest = 80 };
+		var page = new ContentPage { Content = new VerticalStackLayout { Children = { chat, field } } };
 		app.Show(page);
 		var native = Newest();
 		void Drag((double X, double Y) from, (double X, double Y) to)
@@ -217,9 +218,16 @@ static class WindowChecks
 		check("and upwards: " + chat.SelectedText, chat.SelectedText.StartsWith("The kettle is hot.\nPour") && !chat.SelectedText.EndsWith("tea."));
 		app.Press("Ctrl+A");
 		check("Ctrl+A selects the conversation: " + chat.SelectedText, chat.SelectedText == "Is it on\nThe kettle is hot.\nPour the tea.");
+		app.Press("Ctrl+C");
+		app.Click(field);
+		app.Press("Ctrl+V");
+		check("Ctrl+C copies it, and a text box pastes it: " + field.Text, field.Text == "Is it on\nThe kettle is hot.\nPour the tea.");
 		chat.Messages[^1].AppendText(" Now.");
 		app.DoEvents();
 		check("a message that is written on keeps the selection", chat.SelectedText == "Is it on\nThe kettle is hot.\nPour the tea.");
+		Thread.Sleep(600);
+		Drag((17, kettle), (17, kettle));
+		app.Press("Ctrl+A");
 		app.Press("Escape");
 		check("Escape lets go of all of it", chat.SelectedText == "");
 

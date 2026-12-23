@@ -486,23 +486,22 @@ sealed class NtHapticFeedback : IHapticFeedback
 sealed class NtClipboard : IClipboard
 {
 	EventHandler<EventArgs>? _changed;
-	string? _local;
 
 	static IPlatformClipboard? Native => NtEssentials.Platform?.Clipboard;
 
-	public bool HasText => !string.IsNullOrEmpty(Native is { } native ? native.GetText() : _local);
+	public bool HasText => !string.IsNullOrEmpty(Native is { } native ? native.GetText() : InProcessClipboard.Shared.Text);
 
 	public Task SetTextAsync(string? text)
 	{
 		if (Native is { } native)
 			native.SetText(text);
 		else
-			_local = text;
+			InProcessClipboard.Shared.Text = text;
 		_changed?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
 	}
 
-	public Task<string?> GetTextAsync() => Task.FromResult(Native is { } native ? native.GetText() : _local);
+	public Task<string?> GetTextAsync() => Task.FromResult(Native is { } native ? native.GetText() : InProcessClipboard.Shared.Text);
 
 	public event EventHandler<EventArgs> ClipboardContentChanged
 	{
