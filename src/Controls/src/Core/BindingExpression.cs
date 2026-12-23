@@ -184,7 +184,11 @@ namespace Microsoft.Maui.Controls
 					return;
 				}
 
-				target.SetValueCore(property, value, SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.Default | BindableObject.SetValuePrivateFlags.Converted, specificity);
+				target.SetValueCore(property, value, SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.FromBinding | BindableObject.SetValuePrivateFlags.Converted, specificity);
+
+				// The value isn't written back now, so say now that a later change of the target can't be
+				if (mode == BindingMode.TwoWay && !part.IsSelf && current != null && part.LastGetter != null && part.LastSetter == null)
+					BindingDiagnostics.SendBindingFailure(Binding, current, target, property, "Binding", PropertyNotFoundErrorMessage, part.Content, current, target.GetType(), property.PropertyName);
 			}
 			else if (needsSetter && part.LastSetter != null && current != null)
 			{
