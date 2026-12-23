@@ -84,6 +84,8 @@ static class HeadlessChecks
 			app.DoEvents();
 			MauiNt.Markup.MarkupHotReload.Updated -= onUpdated;
 			Check("hot reload rebuilds the page", rebuilt && main.Content is Grid && !ReferenceEquals(oldContent, main.Content) && main.BindingContext is CustomerViewModel);
+
+			FocusSelectionChecks.Run(app, Check);
 		}
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))

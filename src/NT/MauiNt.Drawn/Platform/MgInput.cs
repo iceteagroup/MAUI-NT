@@ -62,6 +62,9 @@ public sealed class MgPointerEventArgs : EventArgs
 	/// <summary>Wheel or trackpad scroll, in device-independent units; positive Y scrolls the content up (reveals what is below).</summary>
 	public Vector2 WheelDelta { get; init; }
 
+	/// <summary>The press gave its view the keyboard focus.</summary>
+	internal bool GaveFocus { get; set; }
+
 	public bool Handled { get; set; }
 
 	/// <summary>Position of the same event in another node's coordinates.</summary>
