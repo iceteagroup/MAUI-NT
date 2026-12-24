@@ -67,9 +67,16 @@ public class WindowHandler : ElementHandler<IWindow, MgRoot>
 			[nameof(IWindow.Y)] = MapFrame,
 			[nameof(IWindow.Width)] = MapFrame,
 			[nameof(IWindow.Height)] = MapFrame,
+			[nameof(IWindow.MinimumWidth)] = MapSizeLimits,
+			[nameof(IWindow.MinimumHeight)] = MapSizeLimits,
+			[nameof(IWindow.MaximumWidth)] = MapSizeLimits,
+			[nameof(IWindow.MaximumHeight)] = MapSizeLimits,
 		};
 
-	public static CommandMapper<IWindow, WindowHandler> CommandMapper = new(ElementCommandMapper);
+	public static CommandMapper<IWindow, WindowHandler> CommandMapper = new(ElementCommandMapper)
+	{
+		[nameof(IWindow.RequestDisplayDensity)] = (h, _, args) => (args as DisplayDensityRequest)?.SetResult((float)h.PlatformView.Host.Scale),
+	};
 
 	public WindowHandler() : base(Mapper, CommandMapper)
 	{
@@ -214,8 +221,34 @@ public class WindowHandler : ElementHandler<IWindow, MgRoot>
 			double.IsFinite(window.Y) && window.Y >= 0 ? window.Y : current.Y,
 			double.IsFinite(window.Width) && window.Width > 0 ? window.Width : current.Width,
 			double.IsFinite(window.Height) && window.Height > 0 ? window.Height : current.Height);
+		frame.Size = Limited(window, frame.Size);
 		if (frame != current)
 			host.SetWindowFrame(frame);
+	}
+
+	/// <summary>The smallest and the largest size of a window; 0 and infinity where it has no limit.</summary>
+	public static (Microsoft.Maui.Graphics.Size Minimum, Microsoft.Maui.Graphics.Size Maximum) SizeLimits(IWindow window)
+	{
+		static double Limit(double value, double none) => value > 0 ? value : none;
+		return (new(Limit(window.MinimumWidth, 0), Limit(window.MinimumHeight, 0)),
+			new(Limit(window.MaximumWidth, double.PositiveInfinity), Limit(window.MaximumHeight, double.PositiveInfinity)));
+	}
+
+	/// <summary>A size within the window's limits (the smallest size wins over a largest one below it).</summary>
+	public static Microsoft.Maui.Graphics.Size Limited(IWindow window, Microsoft.Maui.Graphics.Size size)
+	{
+		var (minimum, maximum) = SizeLimits(window);
+		return new(Math.Max(minimum.Width, Math.Min(maximum.Width, size.Width)), Math.Max(minimum.Height, Math.Min(maximum.Height, size.Height)));
+	}
+
+	// Window.MinimumWidth/Height and MaximumWidth/Height: how far the user can resize the window; it is resized when it is outside.
+	public static void MapSizeLimits(WindowHandler handler, IWindow window)
+	{
+		if (handler.PlatformView.Host is not IMgPositionedWindowHost host)
+			return;
+		var (minimum, maximum) = SizeLimits(window);
+		host.SetSizeLimits(minimum, maximum);
+		MapFrame(handler, window);
 	}
 
 	public static void MapFlowDirection(WindowHandler handler, IWindow window)

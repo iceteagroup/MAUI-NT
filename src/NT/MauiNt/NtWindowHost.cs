@@ -4,6 +4,7 @@
 using System.Drawing.Imaging;
 using Microsoft.Maui.Platform.MauiGraphics;
 using Microsoft.Maui.Platform.MauiGraphics.Controls;
+using Microsoft.Maui.Platform.MauiGraphics.Handlers;
 using Microsoft.Maui.Platform.MauiGraphics.Sdm;
 using MauiNt.Platform;
 using MauiNt.Platform.Web;
@@ -44,6 +45,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		var windowing = platform.Windowing ?? throw new PlatformNotSupportedException($"MAUI NT: the {platform.Name} platform has no windows.");
 		var width = window.Width is > 0 and < double.PositiveInfinity ? window.Width : 1024;
 		var height = window.Height is > 0 and < double.PositiveInfinity ? window.Height : 720;
+		(width, height) = WindowHandler.Limited(window, new MauiSize(width, height));
 		var options = new PlatformWindowOptions
 		{
 			Title = window.Title ?? string.Empty,
@@ -53,8 +55,8 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		};
 		if (window.X is > double.MinValue and < double.MaxValue && window.Y is > double.MinValue and < double.MaxValue && !double.IsNaN(window.X) && !double.IsNaN(window.Y))
 			options.Position = (window.X, window.Y);
-		if (window.MinimumWidth > 0 || window.MinimumHeight > 0)
-			options.MinSize = (Math.Max(0, window.MinimumWidth), Math.Max(0, window.MinimumHeight));
+		var (minimum, maximum) = _limits = WindowHandler.SizeLimits(window);
+		(options.MinSize, options.MaxSize) = PlatformLimits(minimum, maximum);
 		_window = windowing.CreateWindow(options, this);
 		_clipboard = platform.Clipboard is { } clipboard ? new NtClipboard(clipboard) : InProcessClipboard.Shared;
 	}
@@ -177,6 +179,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		{
 			_shown = true;
 			_window.Show();
+			_density = Scale;
 			if (root.VirtualWindow is MauiWindow window && NtWindow.GetState(window) is var state && state != PlatformWindowState.Normal)
 				ApplyState(state);
 		}
@@ -348,6 +351,21 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		_reportedPosition = _window.ScreenPosition;
 	}
 
+	(MauiSize Minimum, MauiSize Maximum) _limits;
+
+	public void SetSizeLimits(MauiSize minimum, MauiSize maximum)
+	{
+		if (_closed || _limits == (minimum, maximum))
+			return;
+		_limits = (minimum, maximum);
+		var (min, max) = PlatformLimits(minimum, maximum);
+		_window.SetSizeLimits(min, max);
+	}
+
+	static ((double, double)? Min, (double, double)? Max) PlatformLimits(MauiSize minimum, MauiSize maximum) => (
+		minimum.Width > 0 || minimum.Height > 0 ? (minimum.Width, minimum.Height) : null,
+		double.IsFinite(maximum.Width) || double.IsFinite(maximum.Height) ? (maximum.Width, maximum.Height) : null);
+
 	bool _settingFrame;
 	PixelPoint? _reportedPosition;
 
@@ -360,7 +378,15 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		_renderer.Invalidate();
 		_root.OnHostResized();
 		RequestFrame();
+		// Another display, or another scale of this one (Window.DisplayDensityChanged)
+		var density = Scale;
+		var changed = density != _density;
+		_density = density;
+		if (changed)
+			_root.VirtualWindow?.DisplayDensityChanged((float)density);
 	}
+
+	double _density;
 
 	void IPlatformWindowClient.RenderNow()
 	{
@@ -447,9 +473,26 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		if (_closed || !_shown || state == _state)
 			return;
 		_state = state;
-		_window.SetState(state);
+		var changed = _window.SetState(state);
 		if (_root is { } root)
 			root.WindowButtons.IsMaximized = state == PlatformWindowState.Maximized;
+		if (changed)
+			UpdateStopped();
+	}
+
+	bool _stopped;
+
+	/// <summary>A minimized window is stopped and a restored one resumed, as on Windows (Window.Stopped, Application.OnSleep).</summary>
+	void UpdateStopped()
+	{
+		var stopped = _state == PlatformWindowState.Minimized;
+		if (_closed || stopped == _stopped || _root?.VirtualWindow is not { } window)
+			return;
+		_stopped = stopped;
+		if (stopped)
+			window.Stopped();
+		else
+			window.Resumed();
 	}
 
 	void IPlatformWindowClient.OnStateChanged(PlatformWindowState state)
@@ -459,6 +502,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			root.WindowButtons.IsMaximized = state == PlatformWindowState.Maximized;
 		if (!_closed && _root?.VirtualWindow is MauiWindow window)
 			NtWindow.SetState(window, state);
+		UpdateStopped();
 	}
 
 	public void Activate()

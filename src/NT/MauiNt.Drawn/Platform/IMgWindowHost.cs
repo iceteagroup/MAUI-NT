@@ -61,6 +61,11 @@ public interface IMgPositionedWindowHost
 	Rect WindowFrame { get; }
 
 	void SetWindowFrame(Rect frame);
+
+	/// <summary>Window.MinimumWidth/Height and MaximumWidth/Height changed: the sizes the user can resize the window to.</summary>
+	void SetSizeLimits(Size minimum, Size maximum)
+	{
+	}
 }
 
 /// <summary>Implemented by hosts whose windows can give their title bar up for .NET MAUI's Window.TitleBar.</summary>

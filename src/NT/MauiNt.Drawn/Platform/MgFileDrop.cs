@@ -23,6 +23,20 @@ public interface IMgFileDropTarget
 	bool OnFilesDropped(IReadOnlyList<string> files, string? text, Point position);
 }
 
+/// <summary>
+/// MAUI NT: the files of a drop from the system on a view with a <see cref="Microsoft.Maui.Controls.DropGestureRecognizer"/>. The text of
+/// a drop is the package's (<see cref="Microsoft.Maui.Controls.DataPackageView.GetTextAsync"/>); .NET MAUI has no place of its own for files.
+/// </summary>
+public static class MgDropData
+{
+	/// <summary>The key of the files' paths in the package's Properties.</summary>
+	public const string FilesProperty = "Files";
+
+	/// <summary>The paths of the files that are dropped; none while they are still dragged, where the system doesn't tell them.</summary>
+	public static IReadOnlyList<string> GetFiles(Microsoft.Maui.Controls.DataPackageView data)
+		=> data.Properties.TryGetValue(FilesProperty, out var files) && files is IReadOnlyList<string> paths ? paths : [];
+}
+
 /// <summary>The kind of a system drag event (<see cref="MgRoot.OnFileDrop"/>).</summary>
 public enum MgFileDropKind
 {
@@ -48,8 +62,8 @@ public sealed partial class MgRoot
 		UpdateLayout();
 		IMgFileDropTarget? target = null;
 		for (var node = HitTestWindow(position); node is not null && target is null; node = node.Parent)
-			target = node.VirtualView as IMgFileDropTarget ?? node as IMgFileDropTarget;
-		if (target != _fileDropTarget)
+			target = node.VirtualView as IMgFileDropTarget ?? node as IMgFileDropTarget ?? MgSystemDrop.TargetFor(node.VirtualView);
+		if (!Equals(target, _fileDropTarget))
 		{
 			_fileDropTarget?.OnFileDragLeave();
 			_fileDropTarget = target;
@@ -60,7 +74,9 @@ public sealed partial class MgRoot
 			return target.OnFileDragOver(files, position);
 		_fileDropTarget = null;
 		var taken = target.OnFilesDropped(files, text, position);
-		target.OnFileDragLeave();
+		// (a recognizer that got its Drop gets no DragLeave)
+		if (!taken || target is not MgSystemDrop)
+			target.OnFileDragLeave();
 		return taken;
 	}
 }

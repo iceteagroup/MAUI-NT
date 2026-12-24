@@ -75,6 +75,8 @@ internal sealed unsafe class WindowsWindow : NativeWindow, IPlatformWindow, IPla
     private PlatformWindowChrome? _chrome;
     private bool _ncTracking;
     private WindowIcon? _icon;
+    private (double Width, double Height)? _minSize;
+    private (double Width, double Height)? _maxSize;
     private TsfTextStore? _tsf;
     private byte[]? _iconPixels;
     private int _iconWidth;
@@ -99,6 +101,7 @@ internal sealed unsafe class WindowsWindow : NativeWindow, IPlatformWindow, IPla
         {
             _style = Styles(options.Decorated, options.Resizable, options.Minimizable);
             _exStyle = options.Topmost ? Win32.WS_EX_TOPMOST : 0;
+            (_minSize, _maxSize) = (options.MinSize, options.MaxSize);
         }
 
         // The scale the window is created at: its owner's (popups are placed in their owner's device pixels), else
@@ -267,6 +270,44 @@ internal sealed unsafe class WindowsWindow : NativeWindow, IPlatformWindow, IPla
 
         _renderingStopped = !rendering;
         _client.OnVisibilityChanged(rendering);
+    }
+
+    public bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max)
+    {
+        if (_isPopup)
+        {
+            return false;
+        }
+
+        (_minSize, _maxSize) = (min, max);
+        return true;
+    }
+
+    // The system asks for the limits of the window with its frame, in device pixels, each time it resizes it.
+    private void LimitSize(Win32.MINMAXINFO* info)
+    {
+        double scale = _dpi / 96.0;
+        int Pixels(double length) => (int)Math.Clamp(Math.Round(length * scale), 1, 32767);
+        if (_minSize is { } min)
+        {
+            Win32.RECT frame = Frame(Pixels(min.Width), Pixels(min.Height), _dpi);
+            info->PtMinTrackSize.X = Math.Max(info->PtMinTrackSize.X, frame.Width);
+            info->PtMinTrackSize.Y = Math.Max(info->PtMinTrackSize.Y, frame.Height);
+        }
+
+        if (_maxSize is { } max)
+        {
+            Win32.RECT frame = Frame(Pixels(max.Width), Pixels(max.Height), _dpi);
+            if (max.Width < 32767)
+            {
+                info->PtMaxTrackSize.X = Math.Max(info->PtMinTrackSize.X, frame.Width);
+            }
+
+            if (max.Height < 32767)
+            {
+                info->PtMaxTrackSize.Y = Math.Max(info->PtMinTrackSize.Y, frame.Height);
+            }
+        }
     }
 
     public void Resize(double width, double height)
@@ -805,6 +846,10 @@ internal sealed unsafe class WindowsWindow : NativeWindow, IPlatformWindow, IPla
                 }
 
                 break;
+
+            case Win32.WM_GETMINMAXINFO when _minSize is not null || _maxSize is not null:
+                LimitSize((Win32.MINMAXINFO*)lParam);
+                return IntPtr.Zero;
 
             case Win32.WM_MOVE:
                 if (!Win32.IsIconic(Hwnd))

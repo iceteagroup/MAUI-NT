@@ -189,6 +189,13 @@ public interface IPlatformWindow : IDisposable
     /// <summary>Moves the client area (logical units, screen coordinates).</summary>
     void Move(double x, double y);
 
+    /// <summary>
+    /// Changes the client sizes the user can resize the window to after it was created (logical units, as
+    /// <see cref="PlatformWindowOptions.MinSize"/> and <see cref="PlatformWindowOptions.MaxSize"/>: infinity for no limit along
+    /// one axis, null for none). Returns false when the platform cannot (the default).
+    /// </summary>
+    bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max) => false;
+
     /// <summary>Asks the system to capture the pointer for this window (or releases it).</summary>
     void SetCapture(bool capture);
 
