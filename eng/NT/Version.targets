@@ -10,7 +10,7 @@
     <MauiNtBaseVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)sdk/VERSION').Trim())</MauiNtBaseVersion>
   </PropertyGroup>
 
-  <Target Name="MauiNtVersions" AfterTargets="SetVersions" BeforeTargets="GetAssemblyAttributes;GetAssemblyVersion;AddSourceRevisionToInformationalVersion">
+  <Target Name="MauiNtVersions" AfterTargets="SetVersions" DependsOnTargets="_InitializeAssemblyVersion" BeforeTargets="GetAssemblyAttributes;GetAssemblyVersion;AddSourceRevisionToInformationalVersion">
     <PropertyGroup>
       <MauiNtBuildVersion Condition="'$(MauiNtBuildVersion)' == ''">$(MauiNtBaseVersion)</MauiNtBuildVersion>
       <FileVersion>$(MauiNtBaseVersion).0</FileVersion>
