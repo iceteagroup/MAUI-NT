@@ -244,6 +244,10 @@ public class MgScrollView : MgView
 
 	bool Drags(MgPointerEventArgs e) => e.Device != MgPointerDevice.Mouse || AllowsMouseDrag;
 
+	MgPointerEventArgs? _press;
+	bool _pressStopsScroll;
+	bool _pressMoved;
+
 	protected internal override void OnPreviewPointerPressed(MgPointerEventArgs e)
 	{
 		if (Drags(e))
@@ -287,6 +291,10 @@ public class MgScrollView : MgView
 
 	void BeginDrag(MgPointerEventArgs e)
 	{
+		// Called twice for a press that nothing in this view takes: while it goes down to its target, and back up
+		_pressStopsScroll = _flinging || _animation is not null || (_press == e && _pressStopsScroll);
+		_press = e;
+		_pressMoved = false;
 		_pressStart = e.WindowPosition;
 		_offsetAtPress = ChildrenOffset;
 		_flinging = false;
@@ -341,6 +349,7 @@ public class MgScrollView : MgView
 		}
 		var dx = e.WindowPosition.X - _pressStart.X;
 		var dy = e.WindowPosition.Y - _pressStart.Y;
+		_pressMoved |= Math.Abs(dx) > DragSlop || Math.Abs(dy) > DragSlop;
 		SetOffset(new Point(_offsetAtPress.X - (ScrollsHorizontally ? dx : 0), _offsetAtPress.Y - (ScrollsVertically ? dy : 0)));
 		_samples = _samples.Append((e.WindowPosition, CurrentTime())).TakeLast(5).ToArray();
 	}
@@ -351,6 +360,11 @@ public class MgScrollView : MgView
 		if (!_dragging)
 			return;
 		_dragging = false;
+		if (!_pressMoved && !_pressStopsScroll && _press?.PointerId == e.PointerId && e.Device != MgPointerDevice.Mouse)
+		{
+			for (var v = Parent; v is not null && !e.Handled; v = v.Parent)
+				v.RaiseTappedThrough(e);
+		}
 		var now = CurrentTime();
 		var first = _samples.FirstOrDefault();
 		var elapsed = (now - first.Time).TotalSeconds;

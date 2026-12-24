@@ -312,6 +312,12 @@ public class MgView
 	public event EventHandler<MgPointerEventArgs>? PreviewPointerPressed;
 
 	/// <summary>
+	/// A press that a scroll view inside this view took to scroll ended without scrolling: a tap that nothing in the
+	/// scroll view wanted. Nearest view first; setting Handled stops the route.
+	/// </summary>
+	internal event EventHandler<MgPointerEventArgs>? TappedThrough;
+
+	/// <summary>
 	/// Gesture arbitration: raised on this node, when it <see cref="TakesOverDescendantDrags"/>, on every move of a press
 	/// held by a descendant that <see cref="YieldsDragToAncestors"/>. Set Handled to take the press over: the descendant
 	/// gets PointerCanceled (its tap doesn't fire) and later events come here. The nearest such ancestor is the only one
@@ -865,6 +871,8 @@ public class MgView
 	}
 	internal void RaiseKeyDown(MgKeyEventArgs e) { KeyDown?.Invoke(this, e); if (!e.Handled) OnKeyDown(e); }
 	internal void RaiseKeyUp(MgKeyEventArgs e) { KeyUp?.Invoke(this, e); if (!e.Handled) OnKeyUp(e); }
+
+	internal void RaiseTappedThrough(MgPointerEventArgs e) => TappedThrough?.Invoke(this, e);
 
 	internal void RaiseFocusChanged(bool focused)
 	{
