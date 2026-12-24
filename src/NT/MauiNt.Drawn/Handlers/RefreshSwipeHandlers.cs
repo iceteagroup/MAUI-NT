@@ -44,6 +44,15 @@ public class MgRefreshView : MgView
 		}
 	}
 
+	protected override void OnAttached()
+	{
+		base.OnAttached();
+		// Back in the window (a tab shown again) while it still refreshes
+		_last = TimeSpan.MinValue;
+		if (_isRefreshing)
+			RequestAnimationFrame(Spin);
+	}
+
 	void Spin(TimeSpan now)
 	{
 		if (!_isRefreshing || Root is null)
