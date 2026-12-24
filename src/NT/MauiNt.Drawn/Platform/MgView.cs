@@ -946,6 +946,14 @@ public class MgView
 	/// <summary>Input method composition (preedit) text, or empty when composition ends.</summary>
 	protected internal virtual void OnCompositionChanged(string text, int cursor) { }
 
+	/// <summary>The input method's text, in place of the composition; by default the composition ends and the text is typed.</summary>
+	protected internal virtual void OnCompositionCommitted(string text)
+	{
+		OnCompositionChanged(string.Empty, 0);
+		if (text.Length > 0)
+			OnTextInput(text);
+	}
+
 	/// <summary>True when the node edits text: the host shows the on-screen keyboard and routes the input method here.</summary>
 	public virtual bool AcceptsTextInput => false;
 

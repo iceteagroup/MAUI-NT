@@ -1446,6 +1446,39 @@ public sealed partial class MgRoot : MgView
 			editor.OnCompositionChanged(text, cursor);
 	}
 
+	/// <summary>The input method entered the text it composed; empty when the composition ended without text.</summary>
+	public new void OnCompositionCommitted(string text)
+	{
+		if (FocusedView is { AcceptsTextInput: true } editor)
+			editor.OnCompositionCommitted(text);
+	}
+
+	readonly Dictionary<int, MgNativeViewHost> _pageTouches = new();
+
+	/// <summary>
+	/// A finger on the window. One that goes down on a page the window draws belongs to the page until it is lifted (the
+	/// page's touch events, its engine's scrolling and zooming); false for any other, which is the scene's.
+	/// </summary>
+	public bool OnTouch(MgTouchKind kind, int id, Point position)
+	{
+		if (kind == MgTouchKind.Down)
+		{
+			_pageTouches.Remove(id);
+			if (HitTestWindow(position) is not MgNativeViewHost page || !page.IsEffectivelyEnabled || !page.OnTouch(kind, id, page.FromRoot(position)))
+				return false;
+			_pageTouches[id] = page;
+			SetShowFocusRings(false);
+			Focus(page);
+			return true;
+		}
+		if (!_pageTouches.TryGetValue(id, out var touched))
+			return false;
+		touched.OnTouch(kind, id, touched.FromRoot(position));
+		if (kind != MgTouchKind.Move)
+			_pageTouches.Remove(id);
+		return true;
+	}
+
 	/// <summary>The platform window lost focus: end presses and hover.</summary>
 	public void OnHostDeactivated()
 	{

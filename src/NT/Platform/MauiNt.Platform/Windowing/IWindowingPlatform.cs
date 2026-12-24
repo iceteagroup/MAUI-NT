@@ -289,6 +289,15 @@ public interface IPlatformWindow : IDisposable
     bool SetOpacity(double opacity) => false;
 
     /// <summary>
+    /// Reports the fingers on a touch screen one by one from now on (<see cref="IPlatformWindowClient.OnTouch"/>): asked for by
+    /// a window that shows something which takes them, such as a page. For platforms that otherwise send touches as
+    /// the mouse (X11); the default ignores it.
+    /// </summary>
+    void EnableTouch()
+    {
+    }
+
+    /// <summary>
     /// The application ended the input method's composition (focus moved, the caret was moved under it, the text was
     /// changed from code): its text stays as it is shown, and the input method must forget it. The default ignores it.
     /// </summary>

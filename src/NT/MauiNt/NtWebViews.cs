@@ -21,7 +21,7 @@ namespace MauiNt;
 /// WebView, the browser's iframe) place it over the canvas; engines that render off screen (WebKitGTK) hand frames
 /// that the node draws, and get the node's input.
 /// </summary>
-internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
+internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient, IPlatformWebInputClient
 {
 	static IPlatformWebContext? s_context;
 	static IPlatformWebContext? s_hybridContext;
@@ -40,6 +40,12 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 		View = Context(hybrid).CreateView(this);
 		if (View.Presentation == PlatformWebPresentation.NativeView)
 			View.SetHost(window);
+		else
+		{
+			// The page gets the window's input (docs/NATIVE-UI.md): the input method, fingers and drags too.
+			View.SetInputClient(this);
+			window.EnableTouch();
+		}
 	}
 
 	/// <summary>Creates the view's web view, or null (with the reason on the error output) when the engine can't run here.</summary>
@@ -101,6 +107,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 		{
 			_placed = bounds;
 			View.SetBounds(bounds.X, bounds.Y, bounds.Width, bounds.Height, scale);
+			UpdateTextInput();
 		}
 		// A platform view can't be clipped by the canvas: it shows only while all of it is visible.
 		var shown = visible && (View.Presentation == PlatformWebPresentation.Frames || clip.Contains(bounds));
@@ -116,7 +123,9 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 		if (_disposed)
 			return;
 		_disposed = true;
+		EndDrag();
 		Host = null;
+		View.SetInputClient(null);
 		View.SetHost(null);
 		View.Dispose();
 		_frame?.Dispose();
@@ -128,12 +137,32 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 
 	public RenderImage? Frame => _frame;
 
-	public MgCursor Cursor { get; private set; }
+	public MgCursor Cursor => _drag is not null ? _drag.Effect == MgDragEffects.None ? MgCursor.NotAllowed : MgCursor.Default : _cursor;
 
 	public event EventHandler? Changed;
 
 	public void OnPointer(MgNativePointerKind kind, MgPointerEventArgs e, MauiPoint position)
 	{
+		if (_drag is not null)
+		{
+			DragPointer(kind, e, position);
+			return;
+		}
+		if (_dragCanceled)
+		{
+			// The page's press ended with the drag that was canceled; its release says nothing more.
+			_dragCanceled = kind != MgNativePointerKind.Down && !(kind == MgNativePointerKind.Up && e.Buttons.HasFlag(MgPointerButtons.Primary));
+			if (kind == MgNativePointerKind.Up && !_dragCanceled)
+				return;
+		}
+		if (kind is MgNativePointerKind.Down or MgNativePointerKind.Up && e.Buttons.HasFlag(MgPointerButtons.Primary))
+		{
+			_pressed = kind == MgNativePointerKind.Down;
+			if (_pressed)
+				_pressedAt = position;
+		}
+		_pointer = position;
+		_windowPointer = e.WindowPosition;
 		var held = kind == MgNativePointerKind.Up ? MgPointerButtons.None : e.Buttons;
 		var modifiers = Modifiers(e.Modifiers) | (held.HasFlag(MgPointerButtons.Primary) ? PlatformWebModifiers.LeftButton : 0)
 			| (held.HasFlag(MgPointerButtons.Secondary) ? PlatformWebModifiers.RightButton : 0)
@@ -146,11 +175,213 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 			e.WheelDelta.X / 48, -e.WheelDelta.Y / 48, modifiers));
 	}
 
-	public void OnKey(MgKeyEventArgs e, bool down) => View.SendKey(new PlatformWebKeyEvent(e.Key, down, e.IsRepeat, Modifiers(e.Modifiers)));
+	public void OnPointerCanceled()
+	{
+		_pressed = false;
+		EndDrag();
+	}
+
+	public void OnKey(MgKeyEventArgs e, bool down)
+	{
+		// Keys don't reach the page during a drag; Escape ends it.
+		if (_drag is not null)
+		{
+			if (down && e.Key == "Escape")
+			{
+				_dragCanceled = true;
+				_pressed = false;
+				EndDrag();
+			}
+			return;
+		}
+		View.SendKey(new PlatformWebKeyEvent(e.Key, down, e.IsRepeat, Modifiers(e.Modifiers)));
+	}
 
 	public void OnText(string text) => View.SendText(text);
 
 	public void OnFocusChanged(bool focused) => View.SetFocus(focused);
+
+	// ── The input method ─────────────────────────────────────────────────────
+
+	bool _composing;
+
+	public MauiRect? CaretBounds { get; private set; }
+
+	public void OnComposition(string text, int cursor)
+	{
+		_composing = text.Length > 0;
+		View.SetComposition(text, cursor);
+	}
+
+	public void OnCompositionCommitted(string text)
+	{
+		_composing = false;
+		if (text.Length > 0)
+			View.CommitComposition(text);
+		else
+			View.SetComposition(string.Empty, 0);
+	}
+
+	public void OnCaretMoved(PlatformWebRect caret) => OnUi(() =>
+	{
+		CaretBounds = new MauiRect(caret.X, caret.Y, caret.Width, caret.Height);
+		UpdateTextInput();
+	});
+
+	public void OnCompositionReset() => OnUi(() =>
+	{
+		if (!_composing)
+			return;
+		_composing = false;
+		_window.EndComposition();
+	});
+
+	// The caret's place in the window, which moves with the page too.
+	void UpdateTextInput()
+	{
+		if (CaretBounds is not null && Host is { Root: { } root } host && root.FocusedView == host)
+			root.UpdateTextInputState();
+	}
+
+	// ── Touch ────────────────────────────────────────────────────────────────
+
+	public bool OnTouch(MgTouchKind kind, int id, MauiPoint position)
+	{
+		if (View.Presentation != PlatformWebPresentation.Frames)
+			return false;
+		View.SendTouch(new PlatformWebTouchEvent((TouchEventKind)kind, id, position.X, position.Y, PlatformWebModifiers.None));
+		return true;
+	}
+
+	// ── Drags ────────────────────────────────────────────────────────────────
+
+	public MgDragEffects OnDrag(MgFileDropKind kind, MauiPoint position, MgDragData data, MgDragEffects allowed)
+		=> (MgDragEffects)View.SendDrag(new PlatformWebDragEvent(
+			kind switch
+			{
+				MgFileDropKind.Leave => PlatformWebDragKind.Leave,
+				MgFileDropKind.Drop => PlatformWebDragKind.Drop,
+				_ => PlatformWebDragKind.Over,
+			},
+			position.X, position.Y,
+			new PlatformWebDragData { Files = data.Files, Uris = data.Uris, Text = data.Text, Html = data.Html },
+			(PlatformDragEffects)allowed));
+
+	/// <summary>A drag the page started, which the held pointer moves over the window until the button is released.</summary>
+	sealed class PageDrag
+	{
+		public required MgDragData Data;
+		public required MgDragEffects Allowed;
+		public required MauiRect Element;
+		public RenderImage? Picture;
+		public MgDragEffects Effect;
+		public MauiPoint Position;
+	}
+
+	static readonly RenderPaint DragPaint = new() { Color = RenderColors.White.WithOpacity(0.7) };
+
+	MgCursor _cursor;
+	PageDrag? _drag;
+	bool _pressed;
+	bool _dragCanceled;
+	MauiPoint _pointer;
+	MauiPoint _windowPointer;
+	MauiPoint _pressedAt;
+
+	public void OnDragStarted(PlatformWebDragStart drag) => OnUi(() =>
+	{
+		// The button may be up by now, and any page can ask for a drag.
+		if (!_pressed || _drag is not null || Host?.Root is null)
+		{
+			View.EndDrag(PlatformDragEffects.None);
+			return;
+		}
+		var element = new MauiRect(drag.Element.X, drag.Element.Y, drag.Element.Width, drag.Element.Height);
+		_drag = new PageDrag
+		{
+			Data = new MgDragData { Uris = drag.Data.Uris, Text = drag.Data.Text, Html = drag.Data.Html },
+			Allowed = (MgDragEffects)drag.AllowedEffects,
+			Element = element,
+			Picture = Picture(element.Offset(_pressedAt)),
+			Position = _pointer,
+		};
+		MoveDrag(MgFileDropKind.Over, _windowPointer, MgKeyModifiers.None);
+	});
+
+	void DragPointer(MgNativePointerKind kind, MgPointerEventArgs e, MauiPoint position)
+	{
+		_pointer = _drag!.Position = position;
+		if (kind == MgNativePointerKind.Move)
+			MoveDrag(MgFileDropKind.Over, e.WindowPosition, e.Modifiers);
+		else if (kind == MgNativePointerKind.Up && e.Buttons.HasFlag(MgPointerButtons.Primary))
+		{
+			_pressed = false;
+			MoveDrag(MgFileDropKind.Drop, e.WindowPosition, e.Modifiers);
+			FinishDrag();
+		}
+	}
+
+	void MoveDrag(MgFileDropKind kind, MauiPoint position, MgKeyModifiers modifiers)
+	{
+		if (_drag is not { } drag || Host?.Root is not { } root)
+			return;
+		// Ctrl copies and Shift moves, as in the system's drags.
+		var wanted = modifiers.HasFlag(MgKeyModifiers.Control) ? MgDragEffects.Copy : modifiers.HasFlag(MgKeyModifiers.Shift) ? MgDragEffects.Move : MgDragEffects.None;
+		var allowed = (drag.Allowed & wanted) != 0 ? wanted : drag.Allowed;
+		drag.Effect = root.OnDrag(kind, position, drag.Data, allowed);
+		Changed?.Invoke(this, EventArgs.Empty);
+	}
+
+	// Ends the drag without a drop (Escape, the window lost the focus, the view goes).
+	void EndDrag()
+	{
+		if (_drag is not { } drag)
+			return;
+		Host?.Root?.OnDrag(MgFileDropKind.Leave, MauiPoint.Zero, drag.Data, MgDragEffects.None);
+		drag.Effect = MgDragEffects.None;
+		FinishDrag();
+	}
+
+	void FinishDrag()
+	{
+		var drag = _drag!;
+		_drag = null;
+		// The page still has the button down: the release ends its press, without a click.
+		View.SendPointer(new PlatformWebPointerEvent(PlatformWebPointerKind.Up, _pointer.X, _pointer.Y, 1, 1, 0, 0, PlatformWebModifiers.None));
+		View.EndDrag((PlatformDragEffects)drag.Effect);
+		drag.Picture?.Dispose();
+		Changed?.Invoke(this, EventArgs.Empty);
+	}
+
+	// The part of the frame that shows the dragged element.
+	RenderImage? Picture(MauiRect element)
+	{
+		if (_frame?.Bitmap is not { } frame || _placed.Width <= 0)
+			return null;
+		var scale = frame.Width / _placed.Width;
+		int left = Math.Max(0, (int)Math.Floor(element.Left * scale)), top = Math.Max(0, (int)Math.Floor(element.Top * scale));
+		int width = Math.Min(frame.Width, (int)Math.Ceiling(element.Right * scale)) - left, height = Math.Min(frame.Height, (int)Math.Ceiling(element.Bottom * scale)) - top;
+		if (width <= 0 || height <= 0)
+			return null;
+		var picture = new RenderBitmap(width, height);
+		for (var y = 0; y < height; y++)
+			Array.Copy(frame.Pixels, ((top + y) * frame.Width + left) * 4, picture.Pixels, y * width * 4, width * 4);
+		return RenderImage.FromBitmap(picture);
+	}
+
+	public void DrawOver(MgCanvas canvas)
+	{
+		if (_drag is not { Picture: { } picture } drag || _frame is null || _placed.Width <= 0)
+			return;
+		var scale = _frame.Width / _placed.Width;
+		// (an element that begins above or left of the view shows from the view's edge on)
+		var x = drag.Position.X + Math.Max(drag.Element.X, -_pressedAt.X);
+		var y = drag.Position.Y + Math.Max(drag.Element.Y, -_pressedAt.Y);
+		canvas.Save();
+		canvas.ClipRect(new MauiRect(0, 0, _placed.Width, _placed.Height).ToRenderRect());
+		canvas.DrawImage(picture, new MauiRect(x, y, picture.Width / scale, picture.Height / scale).ToRenderRect(), DragPaint);
+		canvas.Restore();
+	}
 
 	static PlatformWebModifiers Modifiers(MgKeyModifiers modifiers)
 		=> (modifiers.HasFlag(MgKeyModifiers.Shift) ? PlatformWebModifiers.Shift : 0)
@@ -254,7 +485,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 
 	public void OnCursorChanged(PlatformWebCursor cursor) => OnUi(() =>
 	{
-		Cursor = cursor switch
+		_cursor = cursor switch
 		{
 			PlatformWebCursor.Hand => MgCursor.Hand,
 			PlatformWebCursor.IBeam => MgCursor.IBeam,
