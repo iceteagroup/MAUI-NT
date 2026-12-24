@@ -1249,6 +1249,13 @@ namespace Microsoft.Maui.Graphics
 				}
 				else if (operation == PathOperation.Arc)
 				{
+					// An arc can start a figure without a Move
+					if (path == null)
+					{
+						path = new PathF();
+						paths.Add(path);
+					}
+
 					path.AddArc(_points[i++], _points[i++], _arcAngles[a++], _arcAngles[a++], _arcClockwise[c++]);
 				}
 				else if (operation == PathOperation.Close)
