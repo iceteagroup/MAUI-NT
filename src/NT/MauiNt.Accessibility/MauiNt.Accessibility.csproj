@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <!--
+    MAUI NT's desktop accessibility (docs/ACCESSIBILITY.md): connects the drawn scene's semantics (MgSemanticsMonitor)
+    to the system's screen readers. Linux: AT-SPI2, with the platform layer's own D-Bus client (no native dependency).
+    The desktop backends load it by name (PlatformAccessibility.EnsureDesktopBridge).
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Accessibility</AssemblyName>
+    <RootNamespace>MauiNt.Accessibility</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Drawn\MauiNt.Drawn.csproj" />
+    <ProjectReference Include="..\Platform\MauiNt.Platform\MauiNt.Platform.csproj" />
+  </ItemGroup>
+</Project>

@@ -29,6 +29,9 @@ public abstract class MgMauiApplication : IPlatformApplication
 
 	public IWindow? ActiveWindow => _activeWindow;
 
+	/// <summary>A window opened, closed, or became active or inactive (UI thread): accessibility bridges follow <see cref="Windows"/> with it.</summary>
+	public event EventHandler? WindowsChanged;
+
 	protected abstract MauiApp CreateMauiApp();
 
 	/// <summary>Creates the platform window (and its GPU surface) that will show <paramref name="window"/>.</summary>
@@ -97,6 +100,7 @@ public abstract class MgMauiApplication : IPlatformApplication
 		root.OnHostResized();
 		virtualWindow.Created();
 		OnWindowActivated(root);
+		WindowsChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	/// <summary>Application.CloseWindow: closes the platform window, which then reports <see cref="OnWindowClosed"/>.</summary>
@@ -129,6 +133,7 @@ public abstract class MgMauiApplication : IPlatformApplication
 		}
 		window.Destroying();
 		root.Dispose();
+		WindowsChanged?.Invoke(this, EventArgs.Empty);
 		if (_windows.Count == 0)
 			OnLastWindowClosed();
 	}
@@ -147,6 +152,7 @@ public abstract class MgMauiApplication : IPlatformApplication
 		_activeWindow = window;
 		previous?.Deactivated();
 		window.Activated();
+		WindowsChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public void OnWindowDeactivated(MgRoot root)
@@ -156,6 +162,7 @@ public abstract class MgMauiApplication : IPlatformApplication
 		{
 			_activeWindow = null;
 			window.Deactivated();
+			WindowsChanged?.Invoke(this, EventArgs.Empty);
 		}
 	}
 

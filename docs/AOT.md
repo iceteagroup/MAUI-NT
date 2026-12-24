@@ -39,7 +39,8 @@ the trimmer dropped every backend nothing references, and a Native AOT applicati
 ("MAUINT_PLATFORM=X11, but MauiNt.Platform.X11.dll is not next to the application"). `MauiNt.Trimming.props` (in the
 package's `buildTransitive`, and imported by the samples) roots the target system's backends whole when `PublishAot`
 or `PublishTrimmed` is set: X11, Wayland and SDL on Linux, Windows and WebView2 on Windows, macOS and SDL on macOS, and
-the remote backend everywhere. With it a Native AOT application runs on X11, Wayland, Win32 or Cocoa, not only
+the remote backend everywhere, and on Linux the accessibility bridge
+(docs/ACCESSIBILITY.md). With it a Native AOT application runs on X11, Wayland, Win32 or Cocoa, not only
 headless: a small drawn window is a 36 MB binary that shows its first frame on X11 in about 55 ms and runs in about
 48 MB.
 

@@ -50,6 +50,7 @@
   </Folder>
   <Folder Name="/NT/">
     <Project Path="src/NT/MauiNt/MauiNt.csproj" />
+    <Project Path="src/NT/MauiNt.Accessibility/MauiNt.Accessibility.csproj" />
     <Project Path="src/NT/MauiNt.Automation/MauiNt.Automation.csproj" />
     <Project Path="src/NT/MauiNt.Drawn/MauiNt.Drawn.csproj" />
     <Project Path="src/NT/MauiNt.Sdm/MauiNt.Sdm.csproj" />
