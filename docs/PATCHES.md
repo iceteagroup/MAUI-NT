@@ -75,6 +75,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Graphics/src/Graphics/PathF.cs` (`Equals`) | false for an object that is not a `PathF` | dotnet/maui#42290 |
 | `src/Controls/tests/SourceGen.UnitTests/{SourceGen.UnitTests.csproj,SourceGeneratorDriver.cs}` | no BlazorWebView reference | BlazorWebView removed |
 | `src/Controls/tests/SourceGen.UnitTests/InitializeComponent/UnresolvedType.cs` (`UnresolvedWithClrNamespace`), `XamlHotReloadCrossProjectIsolationTests.cs` (`BlazorPatchDoesNotLeakIntoPlainProjectWithSameAssemblyName`) | test removed | they compile BlazorWebView pages |
+| `src/Controls/src/Core/BindableLayout/BindableLayout.cs` | `EmptyViewTemplate` can be a `DataTemplateSelector` | dotnet/maui#40807; upstream has it after 11.0.20 (dotnet/maui#40877) |
 | `src/Controls/tests/Xaml.Benchmarks` | deleted | does not build without the upstream SDK's preview features |
 | `src/Graphics/src/Graphics/PathF.cs` (`Separate`) | an arc can start a figure | dotnet/maui#42281: a `NullReferenceException` |
 | `src/Graphics/tests/Graphics.Tests/{Graphics.Tests.csproj,SkiaCanvasTests.cs,SkiaSharpScenarioTests.cs,ImageAssert.cs,TestImages}` | no SkiaSharp; the Skia canvas tests deleted | Graphics.Skia removed (MAUI NT draws with System.Drawing.Managed) |
