@@ -708,6 +708,34 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		}
 	}
 
+	// Fingers go to the scene as fingers, not as the mouse: it scrolls and flings under them, drags after a long press, and
+	// a second one pinches. (1 is the mouse and 2 the finger of the backends that report it as a pointer.)
+	void IPlatformWindowClient.OnTouch(in TouchEvent e)
+	{
+		if (_root is not { } root)
+			return;
+		var scale = Scale;
+		var position = new MauiPoint(e.X / scale, e.Y / scale);
+		var id = 16L + (uint)e.Id;
+		const MgKeyModifiers modifiers = MgKeyModifiers.None;
+		switch (e.Kind)
+		{
+			case TouchEventKind.Down:
+				_pointer = position;
+				root.OnPointerPressed(id, position, MgPointerDevice.Touch, MgPointerButtons.Primary, modifiers);
+				break;
+			case TouchEventKind.Move:
+				root.OnPointerMoved(id, position, MgPointerDevice.Touch, MgPointerButtons.Primary, modifiers);
+				break;
+			case TouchEventKind.Up:
+				root.OnPointerReleased(id, position, MgPointerDevice.Touch, MgPointerButtons.Primary, modifiers);
+				break;
+			default:
+				root.OnPointerCanceled(id);
+				break;
+		}
+	}
+
 	static MgPointerButtons? Button(PointerButton button) => button switch
 	{
 		PointerButton.Left => MgPointerButtons.Primary,

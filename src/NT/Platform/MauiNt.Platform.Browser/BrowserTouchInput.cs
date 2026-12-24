@@ -52,7 +52,21 @@ internal sealed class BrowserTouchInput
             _flinging.Clear();
             if (_finger >= 0)
             {
-                return; // a second finger: the first one stays the pointer
+                // A second finger, for pinches: it goes to the window as a finger, and the first one is the mouse where it
+                // went down, unless it pans.
+                if (_second < 0 && _mode is (Mode.Undecided or Mode.Mouse) && _platform.WindowAt(_downX, _downY) is { } touched)
+                {
+                    if (_mode == Mode.Undecided)
+                    {
+                        Press();
+                    }
+
+                    _second = id;
+                    _secondWindow = touched;
+                    SendSecond(TouchEventKind.Down, x, y, time);
+                }
+
+                return;
             }
 
             _finger = id;
@@ -75,6 +89,12 @@ internal sealed class BrowserTouchInput
             }
 
             BrowserTextInput.SetTouchTarget(id, keyboard);
+            return;
+        }
+
+        if (id == _second)
+        {
+            SendSecond(kind switch { 0 => TouchEventKind.Move, 2 => TouchEventKind.Up, _ => TouchEventKind.Cancel }, x, y, time);
             return;
         }
 
@@ -153,6 +173,23 @@ internal sealed class BrowserTouchInput
             _platform.OnTouchPointer(1, _downX, _downY, 0, _downTime, 0);
             _lastX = _downX;
             _lastY = _downY;
+        }
+    }
+
+    private int _second = -1;
+    private BrowserWindow? _secondWindow;
+
+    private void SendSecond(TouchEventKind kind, double x, double y, int time)
+    {
+        if (_secondWindow is { } window)
+        {
+            window.Client.OnTouch(new TouchEvent(kind, _second, x - window.ScreenPosition.X, y - window.ScreenPosition.Y, Primary: false, time));
+        }
+
+        if (kind is TouchEventKind.Up or TouchEventKind.Cancel)
+        {
+            _second = -1;
+            _secondWindow = null;
         }
     }
 

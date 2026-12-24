@@ -37,6 +37,8 @@ internal sealed class MgGestureManager : IDisposable
 	MgPointerDevice _pressDevice;
 	bool _pressed;
 	bool _panning;
+	// The pan recognizers that the pan under way was started on.
+	List<IPanGestureController> _pans = [];
 	int _panId;
 	bool _setCursor;
 	bool _pinching;
@@ -236,7 +238,7 @@ internal sealed class MgGestureManager : IDisposable
 		if (_drag is not null && _panning)
 		{
 			_panning = false;
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
+			foreach (var pan in _pans)
 				pan.SendPanCanceled(_view, _panId);
 		}
 	}
@@ -273,19 +275,21 @@ internal sealed class MgGestureManager : IDisposable
 				return;
 		}
 
-		var pans = Recognizers.OfType<PanGestureRecognizer>().ToList();
-		if (pans.Count == 0)
-			return;
 		if (!_panning && beyondSlop)
 		{
+			// A pan asks for its number of fingers (TouchPoints). A mouse has one pointer and always pans, as on Windows.
+			var touch = _pressDevice == MgPointerDevice.Touch;
+			_pans = Recognizers.OfType<PanGestureRecognizer>().Where(p => !touch || p.TouchPoints == _down.Count).ToList<IPanGestureController>();
+			if (_pans.Count == 0)
+				return;
 			_panning = true;
 			_panId++;
-			foreach (IPanGestureController pan in pans)
+			foreach (var pan in _pans)
 				pan.SendPanStarted(_view, _panId);
 		}
 		if (_panning)
 		{
-			foreach (IPanGestureController pan in pans)
+			foreach (var pan in _pans.ToList())
 				pan.SendPan(_view, dx, dy, _panId);
 		}
 	}
@@ -327,7 +331,7 @@ internal sealed class MgGestureManager : IDisposable
 		if (_panning)
 		{
 			_panning = false;
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
+			foreach (var pan in _pans)
 				pan.SendPanCompleted(_view, _panId);
 		}
 
@@ -379,7 +383,7 @@ internal sealed class MgGestureManager : IDisposable
 	{
 		if (_panning)
 		{
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
+			foreach (var pan in _pans)
 				pan.SendPanCanceled(_view, _panId);
 		}
 		if (_pinching)
@@ -419,7 +423,7 @@ internal sealed class MgGestureManager : IDisposable
 		if (_panning)
 		{
 			_panning = false;
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
+			foreach (var pan in _pans)
 				pan.SendPanCanceled(_view, _panId);
 		}
 		var (a, b) = TwoPointers();

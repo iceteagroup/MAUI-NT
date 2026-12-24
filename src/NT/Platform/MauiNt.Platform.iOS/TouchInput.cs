@@ -12,7 +12,9 @@ namespace MauiNt.Platform.iOS;
 /// after it went down pans what is under it: wheel steps to the window under the finger, so every scrollable view
 /// follows, and a fling after the lift continues the pan, decelerating. A finger held still before it moves is the
 /// mouse (press, drag a slider, select text); a tap is a click, two quick taps close together a double click. There is
-/// no hover: the pointer leaves the window when the finger is lifted. Other fingers are ignored.
+/// no hover: the pointer leaves the window when the finger is lifted. A second finger goes to
+/// the window as a finger (<see cref="IPlatformWindowClient.OnTouch"/>), for pinches, unless the first one pans; others are
+/// ignored.
 /// </summary>
 internal sealed class TouchInput
 {
@@ -26,6 +28,8 @@ internal sealed class TouchInput
     private Mode _mode;
     private IosWindow? _window;
     private int _primaryId = -1;
+    private IosWindow? _secondWindow;
+    private int _secondId = -1;
     private double _downX, _downY, _lastX, _lastY;
     private long _downTime, _lastTime;
     private double _vx, _vy;
@@ -57,15 +61,32 @@ internal sealed class TouchInput
                 }
 
                 break;
+            case TouchMotion.PointerDown:
+                if (Find(pointers, actionId) is { Id: >= 0 } second)
+                {
+                    SecondDown(second);
+                }
+
+                break;
             case TouchMotion.Move:
                 if (Find(pointers, _primaryId) is { Id: >= 0 } moved)
                 {
                     Move(moved.X, moved.Y, time);
                 }
 
+                if (Find(pointers, _secondId) is { Id: >= 0 } secondMoved)
+                {
+                    SendSecond(TouchEventKind.Move, secondMoved);
+                }
+
                 break;
             case TouchMotion.PointerUp:
             case TouchMotion.Up:
+                if (actionId == _secondId && Find(pointers, actionId) is { Id: >= 0 } secondUp)
+                {
+                    SendSecond(TouchEventKind.Up, secondUp);
+                }
+
                 if (actionId == _primaryId && Find(pointers, actionId) is { Id: >= 0 } up)
                 {
                     Up(up.X, up.Y, time, cancelled: action == TouchMotion.PointerUp && _mode != Mode.Mouse);
@@ -73,6 +94,11 @@ internal sealed class TouchInput
 
                 break;
             case TouchMotion.Cancel:
+                if (_secondId >= 0)
+                {
+                    SendSecond(TouchEventKind.Cancel, new TouchPointer(_secondId, 0, 0));
+                }
+
                 if (Find(pointers, _primaryId) is { Id: >= 0 } p)
                 {
                     Up(p.X, p.Y, time, cancelled: true);
@@ -122,6 +148,39 @@ internal sealed class TouchInput
             }
         }, HoldMs);
         _hold = hold;
+    }
+
+    // The first finger is then the mouse where it went down: the two of them pinch what is under them.
+    private void SecondDown(TouchPointer pointer)
+    {
+        if (_secondId >= 0 || _window is not { } window || _mode is Mode.None or Mode.Panning)
+        {
+            return;
+        }
+
+        if (_mode == Mode.Pending)
+        {
+            Press();
+        }
+
+        _secondId = pointer.Id;
+        _secondWindow = window;
+        SendSecond(TouchEventKind.Down, pointer);
+    }
+
+    private void SendSecond(TouchEventKind kind, TouchPointer pointer)
+    {
+        if (_secondWindow is { } window)
+        {
+            PixelPoint origin = window.ScreenPosition;
+            window.Client.OnTouch(new TouchEvent(kind, pointer.Id, pointer.X - origin.X, pointer.Y - origin.Y, Primary: false, s_eventTime));
+        }
+
+        if (kind is TouchEventKind.Up or TouchEventKind.Cancel)
+        {
+            _secondWindow = null;
+            _secondId = -1;
+        }
     }
 
     private void Move(double x, double y, long time)
