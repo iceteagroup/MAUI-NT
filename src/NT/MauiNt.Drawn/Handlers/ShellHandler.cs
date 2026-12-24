@@ -13,6 +13,7 @@ public class MgShellView : MgView
 	public MgShellView()
 	{
 		Main.Add(PageHost);
+		Main.Add(BarShadow);
 		Main.Add(TopTabs);
 		Main.Add(BottomTabs);
 		Main.Add(Bar);
@@ -25,6 +26,8 @@ public class MgShellView : MgView
 	public MgView Main { get; } = new() { ClipsToBounds = true };
 	public MgView PageHost { get; } = new() { ClipsToBounds = true };
 	public MgNavigationBar Bar { get; } = new();
+	/// <summary>The shadow that the bar and the top tabs cast on the page (Shell.NavBarHasShadow).</summary>
+	public MgBarShadow BarShadow { get; } = new() { IsVisible = false };
 	public MgTabBar TopTabs { get; } = new() { Placement = MgTabBarPlacement.Top, IsVisible = false };
 	public MgTabBar BottomTabs { get; } = new() { Placement = MgTabBarPlacement.Bottom, IsVisible = false };
 	public MgFlyoutScrim Scrim { get; } = new();
@@ -64,6 +67,21 @@ public class MgShellView : MgView
 	{
 		if (_swipe.End(e, IsRightToLeft) is { } speed)
 			SwipeEnded?.Invoke(this, speed);
+	}
+}
+
+/// <summary>A soft shadow below a bar, drawn over the page. It takes no input.</summary>
+public class MgBarShadow : MgView
+{
+	public const double ShadowHeight = 6;
+
+	protected override bool HitTestSelf(Point point) => false;
+
+	protected override void OnDraw(MgCanvas canvas)
+	{
+		var colors = new[] { RenderColors.Black.WithAlpha(56), RenderColors.Black.WithAlpha(0) };
+		var shader = RenderShader.CreateLinearGradient(new RenderPoint(0, 0), new RenderPoint(0, (float)Height), colors, null, RenderShaderTileMode.Clamp);
+		canvas.DrawRect(Bounds.ToRenderRect(), new RenderPaint { Shader = shader });
 	}
 }
 
@@ -537,7 +555,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 
 	void OnChromePropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName is "Title" or "TitleView" or "NavBarIsVisible" or "TabBarIsVisible" or "BackButtonBehavior" or "BackgroundColor" or "ForegroundColor" or "TitleColor" or "Icon" or "FlyoutIcon")
+		if (e.PropertyName is "Title" or "TitleView" or "NavBarIsVisible" or "NavBarHasShadow" or "TabBarIsVisible" or "BackButtonBehavior" or "BackgroundColor" or "ForegroundColor" or "TitleColor" or "Icon" or "FlyoutIcon")
 			UpdateChrome();
 		// An app that switches between tabs and a sidebar as the window resizes sets TabBarIsVisible on the page on screen.
 		if (e.PropertyName is "TabBarIsVisible")
@@ -642,6 +660,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		Element source = (Element?)page ?? shell;
 
 		bar.IsVisible = (bool)Effective(page, Shell.NavBarIsVisibleProperty);
+		PlatformView.BarShadow.IsVisible = bar.IsVisible && (bool)Effective(page, Shell.NavBarHasShadowProperty);
 		bar.SetTitle(page?.Title ?? section?.Title);
 		bar.SetTitleView(page is null ? null : Shell.GetTitleView(page), MauiContext);
 		var behavior = page is null ? null : Shell.GetBackButtonBehavior(page);
@@ -1104,6 +1123,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 			node.TopTabs.Frame = new Rect(0, y, mainWidth, node.TopTabs.PreferredHeight + safe.Top);
 			y += node.TopTabs.Height;
 		}
+		node.BarShadow.Frame = new Rect(0, y, mainWidth, MgBarShadow.ShadowHeight);
 		var bottom = 0.0;
 		if (node.BottomTabs.IsVisible)
 		{
