@@ -60,7 +60,9 @@ namespace Microsoft.Maui.Graphics.Text
 			int start = 0;
 			int attributeIndex = 0;
 
-			using (var sr = new StringReader(attributedText.Text))
+			var text = attributedText.Text;
+
+			using (var sr = new StringReader(text))
 			{
 				string line;
 				while ((line = sr.ReadLine()) != null)
@@ -73,7 +75,9 @@ namespace Microsoft.Maui.Graphics.Text
 					var paragraph = new AttributedText(line, runs);
 					paragraphs.Add(paragraph);
 
-					start += length + 1;
+					// StringReader.ReadLine leaves out the line ending: \n, \r or \r\n
+					start += length;
+					start += start + 1 < text.Length && text[start] == '\r' && text[start + 1] == '\n' ? 2 : 1;
 				}
 			}
 
@@ -97,58 +101,30 @@ namespace Microsoft.Maui.Graphics.Text
 
 			var end = start + length;
 			var index = startIndexForSearch;
+			var nextIndex = -1;
 
-			do
+			for (; index < text.Runs.Count; index++)
 			{
 				var run = text.Runs[index];
 
-				// If the run is after the end index, then we can go ahead and return
-				if (end < run.Start)
-					return index;
+				// The runs are ordered by their start, so the others are after the range as well
+				if (run.Start >= end)
+					break;
+
+				var runEnd = run.GetEnd();
 
 				if (run.Intersects(start, length))
 				{
-					if (start == run.Start)
-					{
-						var paragraphStart = run.Start - start;
-						var paragraphLength = Math.Min(run.Length, length);
-						runs.Add(new AttributedTextRun(paragraphStart, paragraphLength, run.Attributes));
-
-						// If the length of the run is the same as the paragraph, then we know
-						// that the next run (if any) will apply to to the next paragraph.
-						if (run.Length == length)
-							return index + 1;
-
-						// If the run is longer than the line, then we know that the attributes from this run
-						// will also apply to the next paragraph.
-						if (run.Length > length)
-							return index;
-
-						// If the run length is less than the length of the line, then the next run may apply
-						// to this line, so continue
-					}
-					else if (end == run.GetEnd())
-					{
-						var paragraphStart = Math.Max(run.Start - start, 0);
-						var paragraphLength = Math.Min(run.Length, end - paragraphStart);
-						runs.Add(new AttributedTextRun(paragraphStart, paragraphLength, run.Attributes));
-
-						// Since the run and the line have the same end, we know that the next run (if any) will
-						// apply to to the next paragraph.
-						return index + 1;
-					}
-					else
-					{
-						var paragraphStart = Math.Max(run.Start - start, 0);
-						var paragraphLength = Math.Min(run.Length, length - paragraphStart);
-						runs.Add(new AttributedTextRun(paragraphStart, paragraphLength, run.Attributes));
-					}
+					var runStart = Math.Max(run.Start, start);
+					runs.Add(new AttributedTextRun(runStart - start, Math.Min(runEnd, end) - runStart, run.Attributes));
 				}
 
-				index++;
-			} while (index < text.Runs.Count);
+				// The first run that goes on after the range also applies to the next one
+				if (nextIndex < 0 && runEnd > end)
+					nextIndex = index;
+			}
 
-			return index;
+			return nextIndex < 0 ? index : nextIndex;
 		}
 
 		public static IList<AttributedTextBlock> CreateBlocks(this IAttributedText text)
