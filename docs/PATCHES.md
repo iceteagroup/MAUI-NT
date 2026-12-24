@@ -59,6 +59,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Core/src/Core.csproj` | no `AppleBindings.targets` | Apple native bindings removed |
 | `src/Controls/tests/Core.UnitTests/Controls.Core.UnitTests.csproj`, `src/Controls/tests/ExternalGestureBackend/Controls.Tests.ExternalGestureBackend.csproj`, `src/Core/tests/UnitTests/Core.UnitTests.csproj`, `src/Controls/tests/CustomAttributes/Controls.CustomAttributes.csproj` | target frameworks `$(_MauiDotNetTfms)` (`CustomAttributes`: `netstandard2.0;$(_MauiDotNetTfms)`) | the unit tests run on .NET 10 |
 | `src/Controls/src/Core/AppThemeBinding.cs` | public from `NET10_0_OR_GREATER` (upstream: `NET11_0_OR_GREATER`) | the API is public on .NET 10; MAUI NT's drawn handlers use it |
+| `src/Controls/src/Core/AppThemeBinding.cs` (`Apply`, `Unapply`) | a target that is not an `Element` follows `Application.RequestedThemeChanged` | dotnet/maui#24444: a behavior kept the first theme |
 | `src/Core/src/Primitives/GridLength.cs` | the `string` implicit operator from `NET10_0_OR_GREATER` (upstream: `NET11_0_OR_GREATER`) | the API is public on .NET 10 |
 | `src/Graphics/src/Graphics/GradientPaint.cs` | `GetColorAt` blends the nearest stop on each side | dotnet/maui#42279: it compared a distance with an offset |
 | `src/Controls/src/Build.Tasks/Controls.Build.Tasks.csproj`, `src/Graphics/src/Text.Markdig/Graphics.Text.Markdig.csproj` | no `LibraryPacks.targets`, no MIBC optimization data | workload packs and Android profiles removed |

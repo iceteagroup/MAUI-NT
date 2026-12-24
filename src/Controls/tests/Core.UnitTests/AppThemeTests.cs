@@ -302,5 +302,36 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 
 			public AppTheme Theme => (AppTheme)GetValue(ThemeProperty);
 		}
+
+		// dotnet/maui#24444
+		[Fact]
+		public void ThemeChangeUpdatesABehavior()
+		{
+			var behavior = new ColorBehavior();
+			behavior.SetBinding(ColorBehavior.ColorProperty, new AppThemeBinding { Light = Colors.Green, Dark = Colors.Red });
+			var label = new Label { Behaviors = { behavior } };
+			app.LoadPage(new ContentPage { Content = label });
+			Assert.Equal(Colors.Green, behavior.Color);
+
+			SetAppTheme(AppTheme.Dark);
+			Assert.Equal(Colors.Red, behavior.Color);
+
+			behavior.RemoveBinding(ColorBehavior.ColorProperty);
+			behavior.Color = Colors.Blue;
+			SetAppTheme(AppTheme.Light);
+			Assert.Equal(Colors.Blue, behavior.Color);
+		}
+
+		class ColorBehavior : Behavior<Label>
+		{
+			public static readonly BindableProperty ColorProperty =
+				BindableProperty.Create(nameof(Color), typeof(Color), typeof(ColorBehavior));
+
+			public Color Color
+			{
+				get => (Color)GetValue(ColorProperty);
+				set => SetValue(ColorProperty, value);
+			}
+		}
 	}
 }

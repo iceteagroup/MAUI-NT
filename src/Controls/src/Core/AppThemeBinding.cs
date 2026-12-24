@@ -43,6 +43,7 @@ namespace Microsoft.Maui.Controls
 		BindableProperty _targetProperty;
 		SetterSpecificity specificity;
 		AppThemeProxy _appThemeProxy;
+		WeakReference<Application> _application;
 
 		internal override BindingBase Clone()
 		{
@@ -74,8 +75,17 @@ namespace Microsoft.Maui.Controls
 			base.Apply(context, bindObj, targetProperty, fromBindingContextChanged, specificity);
 			this.specificity = specificity;
 			ApplyCore(false);
-			_appThemeProxy = new AppThemeProxy(bindObj as Element, this);
 
+			if (bindObj is Element element)
+			{
+				_appThemeProxy = new AppThemeProxy(element, this);
+			}
+			else if (Application.Current is Application application)
+			{
+				// Without resources, such as a behavior. The application holds the binding weakly.
+				_application = new WeakReference<Application>(application);
+				application.RequestedThemeChanged += OnRequestedThemeChanged;
+			}
 		}
 
 		internal override void Unapply(bool fromBindingContextChanged = false)
@@ -83,13 +93,17 @@ namespace Microsoft.Maui.Controls
 			_appThemeProxy?.Unsubscribe();
 			_appThemeProxy = null;
 
+			if (_application?.TryGetTarget(out var application) == true)
+				application.RequestedThemeChanged -= OnRequestedThemeChanged;
+			_application = null;
+
 			base.Unapply(fromBindingContextChanged);
 			_weakTarget = null;
 			_targetProperty = null;
 		}
 
 		void OnRequestedThemeChanged(object sender, AppThemeChangedEventArgs e)
-			=> ApplyCore(true);
+			=> Apply(false);
 
 		void ApplyCore(bool dispatch = false)
 		{
