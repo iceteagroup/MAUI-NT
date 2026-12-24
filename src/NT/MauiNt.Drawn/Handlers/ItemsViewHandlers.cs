@@ -8,7 +8,7 @@ using Microsoft.Maui.Platform.MauiGraphics.Controls;
 namespace Microsoft.Maui.Platform.MauiGraphics.Handlers;
 
 /// <summary>A scrolling viewport whose extent is computed by its owner rather than from its children (a virtualized list).</summary>
-public class MgItemsView : MgScrollView
+public partial class MgItemsView : MgScrollView
 {
 	Size _extent;
 
@@ -248,7 +248,7 @@ public class CollectionViewHandler : ItemsViewHandler<ReorderableItemsView>
 }
 
 /// <summary>The rows of an items view (header, group headers and footers, lines of items, footer), virtualized.</summary>
-internal class ItemsEngine
+internal partial class ItemsEngine
 {
 	protected enum RowKind
 	{
@@ -340,6 +340,7 @@ internal class ItemsEngine
 		Node.Semantics.Role = Span > 1 ? MgSemanticRole.Grid : MgSemanticRole.List;
 		Node.CollectionInfo = () => CollectionInfo();
 		Node.ScrollToIndex = ScrollToIndexForAccessibility;
+		Node.Reordering = this;
 		Reset();
 	}
 
@@ -382,7 +383,7 @@ internal class ItemsEngine
 		WatchSelectedItems();
 	}
 
-	public void Detach()
+	public virtual void Detach()
 	{
 		UnwatchCollections();
 		if (_watchedSelection is not null)
@@ -410,6 +411,10 @@ internal class ItemsEngine
 
 	void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
 	{
+		if (_committingReorder)
+			return;
+		if (e.Action == NotifyCollectionChangedAction.Reset)
+			_collectionCleared = true;
 		// A collection another thread changes (BindingBase.EnableCollectionSynchronization): one reset for all its
 		// changes until the UI thread gets to it.
 		if (Owner.Dispatcher is not { IsDispatchRequired: true } dispatcher)
@@ -432,12 +437,78 @@ internal class ItemsEngine
 	void ResetChanged()
 	{
 		if (!_resetPending)
+		{
 			_countBeforeChange = _flatItems.Count;
+			_anchor = FirstVisibleRow();
+		}
 		Reset();
 	}
 
 	/// <summary>The number of items before the collection changed, until the change is arranged; -1 without one.</summary>
 	int _countBeforeChange = -1;
+
+	/// <summary>The row at the top of the viewport before the collection changed, until the change is arranged.</summary>
+	Anchor? _anchor;
+
+	/// <summary>The collection was cleared or replaced as a whole: what it shows now has no place in the old one.</summary>
+	bool _collectionCleared;
+
+	sealed record Anchor(RowKind Kind, object? Item, object? Group, int Index, int Count, double Into);
+
+	Anchor? FirstVisibleRow()
+	{
+		if (Rows.Count == 0)
+			return null;
+		var offset = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+		var row = Rows[FirstRowAt(offset)];
+		return new Anchor(row.Kind, row.Items[0], row.Group, row.FirstItemIndex, _flatItems.Count, offset - row.Offset);
+	}
+
+	/// <summary>ItemsUpdatingScrollMode.KeepItemsInView, the default: the row at the top stays there when items come or go above it.</summary>
+	void KeepItemsInView()
+	{
+		var (anchor, cleared) = (_anchor, _collectionCleared);
+		(_anchor, _collectionCleared) = (null, false);
+		if (anchor is null || cleared || Owner is CarouselView || Owner.ItemsUpdatingScrollMode != ItemsUpdatingScrollMode.KeepItemsInView)
+			return;
+		var index = RowOf(anchor);
+		if (index < 0)
+			return;
+		// The rows above that are realized with it are measured first, so its offset stays.
+		var needed = Buffer;
+		for (var i = index; i >= 0 && needed > -SizeOf(i); i--)
+		{
+			if (double.IsNaN(Rows[i].Size))
+				MeasureRow(i, keepRealized: false);
+			if (i < index)
+				needed -= SizeOf(i) + Gap(i);
+		}
+		UpdateOffsets(0);
+		var offset = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+		var by = Math.Clamp(Rows[index].Offset + anchor.Into, 0, Math.Max(0, TotalExtent - MainLength)) - offset;
+		if (Math.Abs(by) > 0.01)
+			Node.MoveOffset(Horizontal ? by : 0, Horizontal ? 0 : by);
+		// (the list hasn't scrolled: what it shows is the same)
+		_lastOffset = Node.ScrollOffset;
+	}
+
+	int RowOf(Anchor anchor)
+	{
+		switch (anchor.Kind)
+		{
+			case RowKind.Items:
+				// The same item can be in the list several times: the one at the old place, or as far on as items came.
+				var moved = anchor.Index + _flatItems.Count - anchor.Count;
+				var index = Is(anchor.Index) ? anchor.Index : Is(moved) ? moved : _flatItems.IndexOf(anchor.Item);
+				return index < 0 ? -1 : Rows.FindIndex(r => r.Kind == RowKind.Items && index >= r.FirstItemIndex && index < r.FirstItemIndex + r.Items.Count);
+			case RowKind.GroupHeader or RowKind.GroupFooter:
+				return Rows.FindIndex(r => r.Kind == anchor.Kind && Equals(r.Group, anchor.Group));
+			default:
+				return -1;
+		}
+
+		bool Is(int at) => at >= 0 && at < _flatItems.Count && Equals(_flatItems[at], anchor.Item);
+	}
 
 	/// <summary>ItemsUpdatingScrollMode.KeepLastItemInView: after items were added, the list shows its last one.</summary>
 	void KeepLastItemInView()
@@ -493,6 +564,7 @@ internal class ItemsEngine
 	{
 		_resetPending = false;
 		_rebuilt = true;
+		CancelReorder();
 		UnwatchCollections();
 		ReleaseAll(recycle: true);
 		Rows.Clear();
@@ -504,8 +576,9 @@ internal class ItemsEngine
 		var source = view.ItemsSource;
 		Watch(source);
 
-		if (structured?.Header is not null)
-			Rows.Add(new Row { Kind = RowKind.Header, Items = { structured.Header } });
+		// (a template alone shows as well, with the list's BindingContext)
+		if (structured is { Header: not null } or { HeaderTemplate: not null })
+			Rows.Add(new Row { Kind = RowKind.Header, Items = { structured!.Header } });
 
 		var span = Span;
 		void AddItems(IEnumerable items, object? group)
@@ -564,8 +637,8 @@ internal class ItemsEngine
 		if (_flatItems.Count == 0 && (view.EmptyView is not null || view.EmptyViewTemplate is not null))
 			Rows.Add(new Row { Kind = RowKind.Empty, Items = { view.EmptyView } });
 
-		if (structured?.Footer is not null)
-			Rows.Add(new Row { Kind = RowKind.Footer, Items = { structured.Footer } });
+		if (structured is { Footer: not null } or { FooterTemplate: not null })
+			Rows.Add(new Row { Kind = RowKind.Footer, Items = { structured!.Footer } });
 
 		_lastRemainingTrigger = -1;
 		UpdateOffsets(0);
@@ -657,6 +730,7 @@ internal class ItemsEngine
 		}
 		UpdateOffsets(0);
 		var countBeforeChange = _countBeforeChange;
+		KeepItemsInView();
 		KeepLastItemInView();
 		var rebuilt = _rebuilt;
 		_rebuilt = false;
@@ -773,6 +847,8 @@ internal class ItemsEngine
 				}
 				visible.Add(i);
 			}
+			if (ReorderRow is >= 0 and var reordered && visible.Add(reordered) && double.IsNaN(Rows[reordered].Size))
+				MeasureRow(reordered, keepRealized: true);
 
 			foreach (var key in _realized.Keys.Where(k => !visible.Contains(k.Row)).ToList())
 				Release(key, recycle: true);
@@ -784,6 +860,7 @@ internal class ItemsEngine
 		{
 			_arranging = false;
 		}
+		PlaceReorderedItem();
 		OnRealized();
 	}
 
@@ -995,8 +1072,13 @@ internal class ItemsEngine
 	{
 		if (realized.Template is null || realized.View is not BindableObject bindable)
 			return;
-		if (BindsItsContext(bindable))
-			BindableObject.SetInheritedBindingContext(bindable, realized.Item);
+		var item = realized.Item ?? (realized.IsItem ? null : (realized.View as Element)?.Parent?.BindingContext);
+		// (a header that had an item, and has the list's BindingContext now)
+		var inherits = realized is { Item: null, IsItem: false };
+		if (inherits && !BindsItsContext(bindable))
+			bindable.ClearValue(BindableObject.BindingContextProperty);
+		if (inherits || BindsItsContext(bindable))
+			BindableObject.SetInheritedBindingContext(bindable, item);
 		else
 			bindable.BindingContext = realized.Item;
 	}
@@ -1053,8 +1135,8 @@ internal class ItemsEngine
 		}
 
 		realized.Item = data;
-		SetBindingContext(realized);
 		realized.IsItem = isItem;
+		SetBindingContext(realized);
 		realized.Container.IsSelectable = isItem && Owner is SelectableItemsView { SelectionMode: not SelectionMode.None };
 		realized.Container.DrawsHighlight = realized.View is VisualElement element && !HasSelectedState(element);
 		ApplySelection(realized);
@@ -1277,7 +1359,7 @@ public class CarouselViewHandler : ItemsViewHandler<CarouselView>
 			[nameof(CarouselView.Loop)] = (h, _) => h.Engine.Reset(),
 			[nameof(CarouselView.Position)] = (h, v) => ((CarouselEngine)h.Engine).ScrollToPosition(v.Position, v.IsScrollAnimated),
 			[nameof(CarouselView.CurrentItem)] = (h, v) => ((CarouselEngine)h.Engine).ScrollToItem(v.CurrentItem, v.IsScrollAnimated),
-			[nameof(CarouselView.IsSwipeEnabled)] = (h, v) => h.PlatformView.InputTransparent = !v.IsSwipeEnabled,
+			[nameof(CarouselView.IsSwipeEnabled)] = (h, v) => h.PlatformView.AllowsUserScroll = v.IsSwipeEnabled,
 			// Pages snap into view: a carousel shows no scroll bars unless one is asked for explicitly.
 			[nameof(ItemsView.HorizontalScrollBarVisibility)] = MapCarouselScrollBars,
 			[nameof(ItemsView.VerticalScrollBarVisibility)] = MapCarouselScrollBars,
@@ -1542,6 +1624,13 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 		_snapTimer ??= CreateSnapTimer();
 		_snapTimer?.Stop();
 		_snapTimer?.Start();
+	}
+
+	public override void Detach()
+	{
+		_snapTimer?.Stop();
+		_snapTimer = null;
+		base.Detach();
 	}
 
 	IDispatcherTimer? CreateSnapTimer()

@@ -129,7 +129,7 @@ public class IndicatorViewHandler : MgViewHandler<IIndicatorView, MgIndicatorVie
 	}
 }
 
-/// <summary>A radio button: a ring with a dot and its content (text, or a view through a ControlTemplate).</summary>
+/// <summary>A radio button: a ring with a dot and its content, a text or a view; or the view of a ControlTemplate instead.</summary>
 public class MgRadioButtonView : MgToggleBase
 {
 	bool _isChecked;
@@ -143,13 +143,45 @@ public class MgRadioButtonView : MgToggleBase
 
 	public event EventHandler? Checked;
 
-	protected internal override string? SemanticText => _text;
+	protected internal override string? SemanticText => _content is null ? _text : null;
+
+	protected internal override bool SemanticMergesDescendants => _content is not null;
 
 	protected internal override bool? SemanticChecked => _isChecked;
 
 	public Color? TextColor { get; set; }
 	public Font Font { get; set; } = Font.Default;
+	public double CharacterSpacing { get; set; }
+
+	/// <summary>The color of the border around the control when it has a <see cref="BorderWidth"/>; else the ring's.</summary>
 	public Color? BorderColor { get; set; }
+	public double BorderWidth { get; set; }
+	public double CornerRadius { get; set; }
+
+	/// <summary>Where the content is, past the ring.</summary>
+	public const double ContentX = 36;
+
+	MgView? _content;
+
+	/// <summary>The view shown instead of a text.</summary>
+	public MgView? Content
+	{
+		get => _content;
+		set
+		{
+			if (_content == value)
+				return;
+			if (_content is not null)
+				Remove(_content);
+			_content = value;
+			if (value is not null)
+				Add(value);
+			InvalidateLayout();
+		}
+	}
+
+	/// <summary><see cref="Content"/> is the whole control, from its ControlTemplate: it has no ring of its own.</summary>
+	public bool IsTemplated { get; set; }
 
 	public string Text
 	{
@@ -180,7 +212,7 @@ public class MgRadioButtonView : MgToggleBase
 		base.OnThemeChanged();
 	}
 
-	TextLayout Layout => _layout ??= new TextLayout(_text, TextStyle.From(Font, TextColor?.ToRender() ?? MgTheme.Current.OnSurface), new TextLayoutOptions());
+	TextLayout Layout => _layout ??= new TextLayout(_text, TextStyle.From(Font, TextColor?.ToRender() ?? MgTheme.Current.OnSurface, CharacterSpacing), new TextLayoutOptions());
 
 	protected override void Activate()
 	{
@@ -196,15 +228,34 @@ public class MgRadioButtonView : MgToggleBase
 		return new Size(32 + (text.Width > 0 ? text.Width + 4 : 0), Math.Max(32, text.Height));
 	}
 
+	protected override void DrawBackground(MgCanvas canvas)
+	{
+		if (CornerRadius <= 0 && BorderWidth <= 0)
+		{
+			base.DrawBackground(canvas);
+			return;
+		}
+		var fill = new RenderPaint { IsAntialias = true };
+		if (MgPaints.Apply(fill, Background, Bounds))
+			canvas.DrawRoundRect(MgPaints.RoundRect(Bounds, Math.Max(0, CornerRadius)), fill);
+		if (BorderWidth <= 0 || BorderColor is null || IsTemplated)
+			return;
+		var inset = BorderWidth / 2;
+		var stroke = new RenderPaint { IsAntialias = true, Style = RenderPaintStyle.Stroke, StrokeWidth = (float)BorderWidth, Color = BorderColor.ToRender().WithOpacity(EnabledOpacity(this)) };
+		canvas.DrawRoundRect(MgPaints.RoundRect(Bounds.Inflate(-inset, -inset), Math.Max(0, CornerRadius - inset)), stroke);
+	}
+
 	protected override void OnDraw(MgCanvas canvas)
 	{
+		if (IsTemplated)
+			return;
 		var theme = MgTheme.Current;
 		var opacity = EnabledOpacity(this);
 		var center = new RenderPoint(16, (float)Height / 2);
 		DrawHalo(canvas, center, 18, theme.Primary);
 		var paint = new RenderPaint { IsAntialias = true, Style = RenderPaintStyle.Stroke, StrokeWidth = 2 };
 		var p = (float)Progress;
-		paint.Color = (BorderColor?.ToRender() ?? (p > 0.5 ? theme.Primary : theme.OnSurfaceMuted)).WithOpacity(opacity);
+		paint.Color = ((BorderWidth > 0 ? null : BorderColor?.ToRender()) ?? (p > 0.5 ? theme.Primary : theme.OnSurfaceMuted)).WithOpacity(opacity);
 		canvas.DrawCircle(center, 9, paint);
 		if (p > 0)
 		{
@@ -212,16 +263,20 @@ public class MgRadioButtonView : MgToggleBase
 			paint.Color = theme.Primary.WithOpacity(opacity);
 			canvas.DrawCircle(center, 5 * p, paint);
 		}
-		if (_text.Length > 0)
-			Layout.Draw(canvas, 36, (float)(Height - Layout.Size.Height) / 2, (float)Layout.Size.Width, opacity);
+		if (_text.Length > 0 && _content is null)
+			Layout.Draw(canvas, (float)ContentX, (float)(Height - Layout.Size.Height) / 2, (float)Layout.Size.Width, opacity);
+	}
+
+	protected override void OnDrawOverlay(MgCanvas canvas)
+	{
 		if (IsFocused && Root?.ShowFocusRings == true)
-			MgControlChrome.DrawFocusRing(canvas, new Rect(7, Height / 2 - 9, 18, 18), 9);
+			MgControlChrome.DrawFocusRing(canvas, IsTemplated ? Bounds : new Rect(7, Height / 2 - 9, 18, 18), IsTemplated ? Math.Max(0, CornerRadius) : 9);
 	}
 }
 
 /// <summary>
-/// RadioButton. With a ControlTemplate (MAUI's default for non-string content), it's a templated view and the
-/// ContentViewHandler draws it; without one, a drawn ring and text. Checking unchecks the group through MAUI.
+/// RadioButton. With a ControlTemplate it shows the template's view; without one, a drawn ring and its content, a text or a
+/// view. Checking unchecks the group through MAUI.
 /// </summary>
 public class RadioButtonHandler : MgViewHandler<IRadioButton, MgRadioButtonView>
 {
@@ -230,9 +285,14 @@ public class RadioButtonHandler : MgViewHandler<IRadioButton, MgRadioButtonView>
 		{
 			[nameof(IRadioButton.IsChecked)] = (h, v) => h.PlatformView.IsChecked = v.IsChecked,
 			[nameof(IContentView.Content)] = MapContent,
+			[nameof(TemplatedView.ControlTemplate)] = MapContent,
 			[nameof(ITextStyle.TextColor)] = MapContent,
 			[nameof(ITextStyle.Font)] = MapContent,
-			[nameof(IButtonStroke.StrokeColor)] = (h, v) => { h.PlatformView.BorderColor = v.StrokeColor; h.PlatformView.Invalidate(); },
+			[nameof(ITextStyle.CharacterSpacing)] = MapContent,
+			[nameof(RadioButton.TextTransform)] = MapContent,
+			[nameof(IButtonStroke.StrokeColor)] = MapBorder,
+			[nameof(IButtonStroke.StrokeThickness)] = MapBorder,
+			[nameof(IButtonStroke.CornerRadius)] = MapBorder,
 		};
 
 	public RadioButtonHandler() : base(Mapper)
@@ -259,13 +319,79 @@ public class RadioButtonHandler : MgViewHandler<IRadioButton, MgRadioButtonView>
 			view.IsChecked = true;
 	}
 
+	static void MapBorder(RadioButtonHandler handler, IRadioButton view)
+	{
+		handler.PlatformView.BorderColor = view.StrokeColor;
+		handler.PlatformView.BorderWidth = view.StrokeThickness;
+		handler.PlatformView.CornerRadius = view.CornerRadius;
+		handler.PlatformView.Invalidate();
+	}
+
+	// The view that is the content without a template, which the radio button has as its child then.
+	View? _contentView;
+	Size _measuredConstraints = new(-1, -1);
+
+	/// <summary>The view that is shown: its content's, or its template's.</summary>
+	IView? Shown => VirtualView.PresentedContent;
+
+	void SetContentView(View? content)
+	{
+		if (_contentView == content)
+			return;
+		if (_contentView is not null && _contentView.Parent == VirtualView)
+			(VirtualView as Element)?.RemoveLogicalChild(_contentView);
+		_contentView = content;
+		if (content is { Parent: null })
+			(VirtualView as Element)?.AddLogicalChild(content);
+	}
+
+	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
+	{
+		if (Shown is not { } shown)
+			return base.GetDesiredSize(widthConstraint, heightConstraint);
+		var (wc, hc) = MgViewHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
+		var size = MeasureShown(shown, wc, hc);
+		return MgViewHandler.ApplySizeRequests(VirtualView, widthConstraint, heightConstraint, size);
+	}
+
+	Size MeasureShown(IView shown, double width, double height)
+	{
+		_measuredConstraints = new Size(width, height);
+		if (PlatformView.IsTemplated)
+			return VirtualView.CrossPlatformMeasure(width, height);
+		var size = shown.Measure(Math.Max(0, width - MgRadioButtonView.ContentX), height);
+		return new Size(size.Width + MgRadioButtonView.ContentX, Math.Max(32, size.Height));
+	}
+
+	public override void PlatformArrange(Rect frame)
+	{
+		base.PlatformArrange(frame);
+		if (Shown is not { } shown)
+			return;
+		if (_measuredConstraints != frame.Size)
+			MeasureShown(shown, frame.Width, frame.Height);
+		if (PlatformView.IsTemplated)
+			VirtualView.CrossPlatformArrange(new Rect(Point.Zero, frame.Size));
+		else
+			shown.Arrange(new Rect(MgRadioButtonView.ContentX, 0, Math.Max(0, frame.Width - MgRadioButtonView.ContentX), frame.Height));
+	}
+
 	static void MapContent(RadioButtonHandler handler, IRadioButton view)
 	{
-		handler.PlatformView.Text = view is RadioButton radio ? radio.ContentAsString() : view.Content?.ToString() ?? "";
+		var shown = view.PresentedContent;
+		handler.PlatformView.IsTemplated = shown is not null && !ReferenceEquals(shown, view.Content);
+		handler.SetContentView(handler.PlatformView.IsTemplated ? null : shown as View);
+		handler.PlatformView.Content = shown is null ? null : handler.ToPlatform(shown);
+		if (shown is null)
+		{
+			var text = (view is RadioButton button ? button.ContentAsString() : view.Content?.ToString()) ?? "";
+			handler.PlatformView.Text = view is RadioButton { TextTransform: var transform } ? Microsoft.Maui.Controls.Internals.TextTransformUtilities.GetTransformedText(text, transform) : text;
+		}
 		if (view is ITextStyle style)
 		{
 			handler.PlatformView.TextColor = style.TextColor;
 			handler.PlatformView.Font = style.Font;
+			handler.PlatformView.CharacterSpacing = style.CharacterSpacing;
 		}
 		handler.InvalidateNativeMeasure();
 		handler.PlatformView.InvalidateLayout();
@@ -288,6 +414,7 @@ public class MgStepperView : MgView
 		Semantics.Role = MgSemanticRole.Stepper;
 	}
 
+	/// <summary>Steps up, or down when negative.</summary>
 	public event EventHandler<int>? Stepped;
 
 	/// <summary>The stepper's value as assistive technology reads it (the handler keeps it current).</summary>
@@ -300,7 +427,7 @@ public class MgStepperView : MgView
 
 	protected internal override MgSemanticRange? SemanticRange => Range;
 
-	/// <summary>A screen reader's adjustment: one step toward the asked value.</summary>
+	/// <summary>A screen reader's adjustment: the whole steps that come closest to the asked value, at least one toward it.</summary>
 	protected internal override bool SemanticSetValue(double value)
 	{
 		if (Range is not { } range || value.Equals(range.Current))
@@ -308,7 +435,11 @@ public class MgStepperView : MgView
 		var direction = value > range.Current ? 1 : -1;
 		if (direction > 0 ? !CanIncrement : !CanDecrement)
 			return false;
-		Stepped?.Invoke(this, direction);
+		var steps = range.Step > 0 ? Math.Abs(value - range.Current) / range.Step : 1;
+		// The last step to an end of the range can be a shorter one.
+		var toEnd = direction > 0 ? value >= range.Maximum : value <= range.Minimum;
+		steps = Math.Clamp(toEnd ? Math.Ceiling(steps) : Math.Round(steps, MidpointRounding.AwayFromZero), 1, int.MaxValue);
+		Stepped?.Invoke(this, direction * (int)steps);
 		return true;
 	}
 
@@ -431,11 +562,11 @@ public class StepperHandler : MgViewHandler<IStepper, MgStepperView>
 		base.DisconnectHandler(platformView);
 	}
 
-	void OnStepped(object? sender, int direction)
+	void OnStepped(object? sender, int steps)
 	{
 		if (CurrentView is not { } view)
 			return;
-		view.Value = Math.Clamp(view.Value + direction * view.Interval, view.Minimum, view.Maximum);
+		view.Value = Math.Clamp(view.Value + steps * view.Interval, view.Minimum, view.Maximum);
 	}
 
 	static void MapLimits(StepperHandler handler, IStepper view)

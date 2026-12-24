@@ -30,6 +30,11 @@ public static class MgViewHandler
 		return (Math.Min(width, view.MaximumWidth), Math.Min(height, view.MaximumHeight));
 	}
 
+	/// <summary>The desired size of a view that measured <paramref name="size"/>: its size requests and its minimum and maximum apply.</summary>
+	public static Size ApplySizeRequests(IView view, double widthConstraint, double heightConstraint, Size size) => new(
+		LayoutManager.ResolveConstraints(widthConstraint, view.Width, size.Width, view.MinimumWidth, view.MaximumWidth),
+		LayoutManager.ResolveConstraints(heightConstraint, view.Height, size.Height, view.MinimumHeight, view.MaximumHeight));
+
 	public static IPropertyMapper<IView, IViewHandler> ViewMapper = new PropertyMapper<IView, IViewHandler>(ViewHandler.ViewMapper)
 	{
 		[nameof(IView.Background)] = MapBackground,
@@ -56,6 +61,7 @@ public static class MgViewHandler
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
+		[nameof(Microsoft.Maui.Controls.Page.BackgroundImageSource)] = MapBackgroundImage,
 		[nameof(IView.Clip)] = MapClip,
 		[nameof(IView.FlowDirection)] = MapFlowDirection,
 		[nameof(IView.ZIndex)] = MapZIndex,
@@ -175,6 +181,20 @@ public static class MgViewHandler
 	{
 		if (Node(handler) is { } node)
 			node.InputTransparent = view.InputTransparent;
+	}
+
+	public static void MapBackgroundImage(IViewHandler handler, IView view)
+	{
+		if (view is Microsoft.Maui.Controls.Page page && Node(handler) is { } node && (page.BackgroundImageSource is not null || node.BackgroundImage is not null))
+			_ = LoadBackgroundImageAsync(page, node);
+	}
+
+	static async Task LoadBackgroundImageAsync(Microsoft.Maui.Controls.Page page, MgView node)
+	{
+		var source = page.BackgroundImageSource;
+		var image = source is { IsEmpty: false } ? (await Controls.MgImages.LoadAsync(source)).Image : null;
+		if (page.BackgroundImageSource == source)
+			node.BackgroundImage = image;
 	}
 
 	public static void MapClip(IViewHandler handler, IView view)

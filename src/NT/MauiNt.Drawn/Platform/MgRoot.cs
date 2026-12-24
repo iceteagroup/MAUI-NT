@@ -15,6 +15,7 @@ public sealed partial class MgRoot : MgView
 	readonly List<IView> _underlays = new();
 	readonly MgView _contentLayer = new() { };
 	readonly MgView _modalLayer = new();
+	readonly MgView _titleBarLayer = new() { IsVisible = false };
 	readonly MgView _overlayLayer = new();
 	readonly List<(MgView View, IView? Page, Action<Rect>? Layout)> _modals = new();
 	readonly List<Action<TimeSpan>> _frameCallbacks = new();
@@ -23,6 +24,8 @@ public sealed partial class MgRoot : MgView
 	readonly List<MgView> _hoverChain = new();
 	MgView? _content;
 	IView? _contentView;
+	MgView? _titleBar;
+	IView? _titleBarView;
 	bool _layoutDirty = true;
 	bool _frameRequested;
 	bool _rendering;
@@ -35,7 +38,9 @@ public sealed partial class MgRoot : MgView
 		base.Add(_contentLayer);
 		base.Add(MenuBar);
 		base.Add(_modalLayer);
+		base.Add(_titleBarLayer);
 		base.Add(_overlayLayer);
+		base.Add(WindowButtons);
 		Attach(this);
 		MgTheme.Changed += OnThemeChanged;
 	}
@@ -51,6 +56,28 @@ public sealed partial class MgRoot : MgView
 
 	/// <summary>The window's menu bar (Page.MenuBarItems), above the content when it has items.</summary>
 	public Controls.MgMenuBarView MenuBar { get; } = new() { IsVisible = false };
+
+	/// <summary>
+	/// Whether Window.TitleBar is drawn above the content and the modal pages: the host sets it once the window gave its
+	/// own title bar up (<see cref="IMgTitleBarWindowHost"/>).
+	/// </summary>
+	public bool ShowsTitleBar
+	{
+		get => _titleBarLayer.IsVisible;
+		set
+		{
+			if (_titleBarLayer.IsVisible == value)
+				return;
+			_titleBarLayer.IsVisible = value;
+			InvalidateLayout();
+		}
+	}
+
+	/// <summary>The height Window.TitleBar takes from the window: 0 when it isn't drawn or its IsVisible is false.</summary>
+	public double TitleBarHeight { get; private set; }
+
+	/// <summary>The minimize, maximize and close buttons over Window.TitleBar, where the system draws none.</summary>
+	public Controls.MgWindowButtons WindowButtons { get; } = new() { IsVisible = false };
 
 	/// <summary>The MAUI window shown here.</summary>
 	public IWindow? VirtualWindow { get; set; }
@@ -95,7 +122,7 @@ public sealed partial class MgRoot : MgView
 	{
 		if (_overlayLayer.Children.Count > 0)
 			return true;
-		if (_modals.Count == 0)
+		if (_modals.Count == 0 || _titleBarLayer.IsAncestorOf(view))
 			return false;
 		return !_modals[^1].View.IsAncestorOf(view);
 	}
@@ -125,6 +152,20 @@ public sealed partial class MgRoot : MgView
 		_contentView = virtualView;
 		if (view is not null)
 			_contentLayer.Add(view);
+		InvalidateLayout();
+	}
+
+	/// <summary>Sets Window.TitleBar's node; it is drawn while <see cref="ShowsTitleBar"/> is set.</summary>
+	public void SetTitleBar(MgView? view, IView? virtualView)
+	{
+		if (_titleBar == view)
+			return;
+		if (_titleBar is not null)
+			_titleBarLayer.Remove(_titleBar);
+		_titleBar = view;
+		_titleBarView = virtualView;
+		if (view is not null)
+			_titleBarLayer.Add(view);
 		InvalidateLayout();
 	}
 
@@ -256,13 +297,15 @@ public sealed partial class MgRoot : MgView
 		InvalidateLayout();
 	}
 
-	/// <summary>What assistive technology can reach: the active modal or overlay, else the menu bar, content and non-modal overlays.</summary>
+	/// <summary>What assistive technology can reach: the active modal or overlay, else the menu bar, content and non-modal overlays; with the window's title bar and buttons.</summary>
 	internal IEnumerable<MgView> SemanticLayers()
 	{
 		var active = ActiveLayer;
+		if (active is MgOverlay)
+			return [active, WindowButtons];
 		if (active != _contentLayer)
-			return [active];
-		return [MenuBar, _contentLayer, _overlayLayer];
+			return [_titleBarLayer, active, WindowButtons];
+		return [_titleBarLayer, MenuBar, _contentLayer, _overlayLayer, WindowButtons];
 	}
 
 	/// <summary>Identifies the layer assistive technology is confined to: it changes when a modal page or dialog opens or closes.</summary>
@@ -431,11 +474,12 @@ public sealed partial class MgRoot : MgView
 			underlay.Measure(bounds.Width, bounds.Height);
 			underlay.Arrange(bounds);
 		}
+		var titleHeight = LayoutTitleBar(size);
 		// A drawn menu bar sits below the status bar; the content then starts under it, clear of the band.
-		var menuTop = SafeAreaInsets.Top;
+		var menuTop = titleHeight + SafeAreaInsets.Top;
 		MenuBar.Frame = new Rect(0, menuTop, size.Width, Controls.MgMenuBarView.BarHeight);
 		var contentTop = menuTop + Controls.MgMenuBarView.BarHeight;
-		var contentBounds = MenuBar.IsVisible ? new Rect(0, contentTop, size.Width, Math.Max(0, size.Height - contentTop)) : bounds;
+		var contentBounds = MenuBar.IsVisible ? new Rect(0, contentTop, size.Width, Math.Max(0, size.Height - contentTop)) : new Rect(0, titleHeight, size.Width, Math.Max(0, size.Height - titleHeight));
 		_contentLayer.Frame = contentBounds;
 		if (_contentView is not null)
 		{
@@ -447,6 +491,9 @@ public sealed partial class MgRoot : MgView
 			_content.Frame = new Rect(0, 0, contentBounds.Width, contentBounds.Height);
 		}
 
+		// Modal pages cover the content and the menu bar; the window's title bar stays.
+		_modalLayer.Frame = new Rect(0, titleHeight, size.Width, Math.Max(0, size.Height - titleHeight));
+		bounds = new Rect(Point.Zero, _modalLayer.Frame.Size);
 		foreach (var (view, page, layout) in _modals)
 		{
 			if (layout is not null)
@@ -467,6 +514,31 @@ public sealed partial class MgRoot : MgView
 
 		foreach (var overlay in _overlayLayer.Children.OfType<MgOverlay>())
 			overlay.Layout(size);
+	}
+
+	/// <summary>The smallest title bar, and the caption of a window whose title bar is hidden, as on Windows.</summary>
+	internal const double MinimumTitleBarHeight = 32;
+
+	/// <summary>Lays Window.TitleBar out along the top, with the window buttons over its end, and returns its height.</summary>
+	double LayoutTitleBar(Size size)
+	{
+		var height = 0d;
+		if (ShowsTitleBar && _titleBarView is { Visibility: Visibility.Visible } titleBar)
+		{
+			height = Math.Min(size.Height, Math.Max(MinimumTitleBarHeight, titleBar.Measure(size.Width, double.PositiveInfinity).Height));
+			_titleBarLayer.Frame = new Rect(0, 0, size.Width, height);
+			titleBar.Arrange(new Rect(0, 0, size.Width, height));
+		}
+		TitleBarHeight = height;
+
+		if (WindowButtons.IsVisible)
+		{
+			// (on the side the title bar's template keeps free for them)
+			var left = _titleBarView?.FlowDirection == FlowDirection.RightToLeft;
+			var buttons = Controls.MgWindowButtons.TotalWidth;
+			WindowButtons.Frame = new Rect(left ? 0 : size.Width - buttons, 0, buttons, Math.Clamp(height, MinimumTitleBarHeight, 48));
+		}
+		return height;
 	}
 
 	/// <summary>
@@ -849,7 +921,8 @@ public sealed partial class MgRoot : MgView
 	internal List<MgView> TabOrder()
 	{
 		var focused = FocusedView;
-		return FocusableViews(ActiveLayer)
+		var layer = ActiveLayer;
+		return (layer is MgOverlay ? [] : FocusableViews(_titleBarLayer)).Concat(FocusableViews(layer))
 			.Where(v => v == focused || (v.IsTabStop && IsGroupEntry(v)))
 			.Select((v, i) => (View: v, Index: i))
 			.OrderBy(x => x.View.TabIndex)
@@ -976,6 +1049,9 @@ public sealed partial class MgRoot : MgView
 
 	MgView? HitTestActive(Point position)
 	{
+		// The window's own buttons work under a dialog too, as the system's do.
+		if (WindowButtons.IsVisible && WindowButtons.Frame.Contains(position))
+			return WindowButtons;
 		var layer = ActiveLayer;
 		// Overlays that aren't modal (menus) take the pointer before the layer under them.
 		foreach (var overlay in _overlayLayer.Children.OfType<MgOverlay>().Reverse().TakeWhile(o => o != layer))
@@ -984,7 +1060,9 @@ public sealed partial class MgRoot : MgView
 			if (hit is not null)
 				return hit;
 		}
-		if (layer == _contentLayer && MenuBar.IsVisible && position.Y < Controls.MgMenuBarView.BarHeight)
+		if (layer is not MgOverlay && position.Y < TitleBarHeight)
+			return _titleBarLayer.HitTest(position);
+		if (layer == _contentLayer && MenuBar.IsVisible && position.Y < TitleBarHeight + Controls.MgMenuBarView.BarHeight)
 			return MenuBar.HitTest(MenuBar.FromRoot(position));
 		var local = layer.FromRoot(position);
 		return layer.HitTest(local);
@@ -1379,7 +1457,7 @@ public sealed partial class MgRoot : MgView
 
 	/// <summary>
 	/// A finger on the window. One that goes down on a page the window draws belongs to the page until it is lifted (the
-	/// page's touch events, its engine's scrolling and zooming); false for any other, which the host makes the mouse.
+	/// page's touch events, its engine's scrolling and zooming); false for any other, which is the scene's.
 	/// </summary>
 	public bool OnTouch(MgTouchKind kind, int id, Point position)
 	{

@@ -49,7 +49,7 @@ MauiNt.Platform.NativeUI.Dialogs = MauiNt.Platform.NativeUIMode.Nt;
 MAUI NT draws WebKitGTK's page into the window, so it passes the window's input on to it, beyond the mouse and the keyboard:
 
 - **Input methods** (Chinese, Japanese, Korean, and dead keys): the page shows the composition and gets its `composition` and `input` events; the candidate window opens at the page's caret.
-- **Touch** (X11, XInput 2.2): the page gets touch events, and scrolls, zooms with two fingers and opens its context menu on a long press by itself. Elsewhere in the window a finger acts as the mouse, as before.
+- **Touch** (X11, XInput 2.2): the page gets touch events, and scrolls, zooms with two fingers and opens its context menu on a long press by itself. Elsewhere in the window the fingers are MAUI NT's.
 - **Drops from other applications**: files, links, text and HTML arrive as the page's `dragenter`, `dragover`, `dragleave` and `drop`, and in its text fields. WebKitGTK gives a page's script no dropped files (`dataTransfer.files` is empty, see [WebKit bug 271957](https://webkit.org/b/271957)); an `<input type="file">` takes them.
 - **Drags the page starts** (`draggable` elements, links, pictures, selected text) move within the window, to the page or another web view. They don't leave the window, selected text is always copied, and the page gets its `drag` and `dragend`.
 
@@ -99,8 +99,14 @@ window.Closing += (_, e) => e.Cancel = document.IsDirty && !confirmed;
 
 macOS keeps its three window buttons over the left end of the title bar; leave them about 78 units. Elsewhere the application draws its own.
 Windows keeps the invisible resize border and the shadow at the left, right and bottom; on Linux the window is resized by 5 units inside its
-edges. `Application.ActivateWindow` brings a window to the front and restores a minimized one. .NET MAUI's own `Window.TitleBar` (a templated
-control beside the page) is not drawn yet.
+edges. `Application.ActivateWindow` brings a window to the front and restores a minimized one.
+
+.NET MAUI's own `Window.TitleBar` works on the desktops too: the `TitleBar` control is drawn above the page, its menu bar and its modal
+pages, at least 32 units high, and is the caption, without a line of code. MAUI NT draws the minimize, maximize and close buttons over its
+end on Windows and Linux (`Window.IsMinimizable` and `Window.IsMaximizable` set to `false` disable them there); macOS keeps its own. Buttons,
+fields, views with a gesture and the application's `PassthroughElements` take their press, and the window is dragged on the rest. With
+`TitleBar.IsVisible` set to `false` the page has the whole window, and its top 32 units are the caption. `NtWindow.TitleBarView` wins when a
+window has both, and `NtWindow.HasTitleBar` is only about that one. A browser and a phone ignore it, as .NET MAUI does.
 
 ## Selectable text
 

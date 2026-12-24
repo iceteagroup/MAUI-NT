@@ -39,8 +39,8 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
     private readonly bool _transparent;
     private readonly bool _modal;
     private readonly bool _topmost;
-    private readonly (double Width, double Height)? _minSize;
-    private readonly (double Width, double Height)? _maxSize;
+    private (double Width, double Height)? _minSize;
+    private (double Width, double Height)? _maxSize;
     private readonly Lock _frameLock = new();
     private readonly List<WaylandBuffer> _buffers = new();
     private readonly FrameDamage _damage = new();
@@ -478,6 +478,13 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
         }
     }
 
+    public bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max)
+    {
+        (_minSize, _maxSize) = (min, max);
+        SendSizeLimits();
+        return true;
+    }
+
     // The compositor's size limits are for the window geometry, decorations included.
     private void SendSizeLimits()
     {
@@ -500,9 +507,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
                 (minW, minH) = ((int)Math.Ceiling(min.Width), (int)Math.Ceiling(min.Height) + extraHeight);
             }
 
-            if (_maxSize is { } max && !double.IsInfinity(max.Width) && !double.IsInfinity(max.Height) && max.Width < 32767 && max.Height < 32767)
+            if (_maxSize is { } max)
             {
-                (maxW, maxH) = ((int)Math.Floor(max.Width), (int)Math.Floor(max.Height) + extraHeight);
+                // (0: no limit)
+                maxW = max.Width < 32767 ? (int)Math.Floor(max.Width) : 0;
+                maxH = max.Height < 32767 ? (int)Math.Floor(max.Height) + extraHeight : 0;
             }
         }
 

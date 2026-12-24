@@ -39,6 +39,23 @@ internal sealed class RemoteTouchInput
     /// <summary>Gets whether a fling is running.</summary>
     internal bool IsFlinging => _flinging.Count > 0;
 
+    private int _second = -1;
+    private RemoteWindow? _secondWindow;
+
+    private void SendSecond(TouchEventKind kind, double x, double y, int time)
+    {
+        if (_secondWindow is { } window)
+        {
+            window.Client.OnTouch(new TouchEvent(kind, _second, x - window.ScreenPosition.X, y - window.ScreenPosition.Y, Primary: false, time));
+        }
+
+        if (kind is TouchEventKind.Up or TouchEventKind.Cancel)
+        {
+            _second = -1;
+            _secondWindow = null;
+        }
+    }
+
     /// <summary>A finger event of the page: kind 1 down, 0 move, 2 up, 3 cancel; device pixels of the page; the event's time (ms).</summary>
     internal void OnTouch(int kind, int id, double x, double y, bool primary, int time)
     {
@@ -52,7 +69,21 @@ internal sealed class RemoteTouchInput
             _flinging.Clear();
             if (_finger >= 0)
             {
-                return; // a second finger: the first one stays the pointer
+                // A second finger, for pinches: it goes to the window as a finger, and the first one is the mouse where it
+                // went down, unless it pans.
+                if (_second < 0 && _mode is (Mode.Undecided or Mode.Mouse) && _platform.WindowAt(_downX, _downY) is { } touched)
+                {
+                    if (_mode == Mode.Undecided)
+                    {
+                        Press();
+                    }
+
+                    _second = id;
+                    _secondWindow = touched;
+                    SendSecond(TouchEventKind.Down, x, y, time);
+                }
+
+                return;
             }
 
             _finger = id;
@@ -74,6 +105,12 @@ internal sealed class RemoteTouchInput
             }
 
             RemoteTextInput.SetTouchTarget(id, keyboard);
+            return;
+        }
+
+        if (id == _second)
+        {
+            SendSecond(kind switch { 0 => TouchEventKind.Move, 2 => TouchEventKind.Up, _ => TouchEventKind.Cancel }, x, y, time);
             return;
         }
 

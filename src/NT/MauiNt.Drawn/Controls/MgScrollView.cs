@@ -235,6 +235,8 @@ public class MgScrollView : MgView
 
 	protected override void OnPointerWheel(MgPointerEventArgs e)
 	{
+		if (!AllowsUserScroll)
+			return;
 		var dx = e.WheelDelta.X;
 		var dy = e.WheelDelta.Y;
 		// A horizontal-only scroller takes the vertical wheel too.
@@ -256,7 +258,13 @@ public class MgScrollView : MgView
 	/// <summary>Mouse drags scroll too (a carousel), not only touch and pen.</summary>
 	public bool AllowsMouseDrag { get; set; }
 
-	bool Drags(MgPointerEventArgs e) => e.Device != MgPointerDevice.Mouse || AllowsMouseDrag;
+	/// <summary>
+	/// Whether the user can scroll: a drag, the wheel, or a scroll bar. What is inside takes its input either way, and the
+	/// application can scroll (a CarouselView without IsSwipeEnabled).
+	/// </summary>
+	public bool AllowsUserScroll { get; set; } = true;
+
+	bool Drags(MgPointerEventArgs e) => AllowsUserScroll && (e.Device != MgPointerDevice.Mouse || AllowsMouseDrag);
 
 	MgPointerEventArgs? _press;
 	bool _pressStopsScroll;
@@ -285,6 +293,9 @@ public class MgScrollView : MgView
 		return wants;
 	}
 
+	/// <summary>Another gesture on this view takes the press: it no longer scrolls.</summary>
+	private protected void StopDrag() => _dragging = false;
+
 	/// <summary>A drag across the scrolling direction, such as a horizontal one on a vertical list.</summary>
 	protected internal override bool YieldsDrag(MgPointerEventArgs e)
 	{
@@ -300,6 +311,8 @@ public class MgScrollView : MgView
 	/// <summary>Whether a drag by (dx, dy) (finger movement) would move the content, along its main axis.</summary>
 	bool CanScrollToward(double dx, double dy)
 	{
+		if (!AllowsUserScroll)
+			return false;
 		if (Math.Abs(dy) >= Math.Abs(dx))
 			return ScrollsVertically && (dy < 0 ? ChildrenOffset.Y < MaxY - 0.5 : ChildrenOffset.Y > 0.5);
 		return ScrollsHorizontally && (dx < 0 ? ChildrenOffset.X < MaxX - 0.5 : ChildrenOffset.X > 0.5);
@@ -529,6 +542,8 @@ public class MgScrollView : MgView
 	/// <summary>True for the vertical bar, false for the horizontal one, null for neither.</summary>
 	bool? BarAt(Point p)
 	{
+		if (!AllowsUserScroll)
+			return null;
 		if (ShowsVerticalBar && p.X >= Width - BarThickness - 3 * BarMargin && p.X <= Width)
 			return true;
 		if (ShowsHorizontalBar && p.Y >= Height - BarThickness - 3 * BarMargin && p.Y <= Height)

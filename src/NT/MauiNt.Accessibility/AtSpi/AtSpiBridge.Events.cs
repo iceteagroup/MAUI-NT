@@ -37,10 +37,10 @@ internal sealed partial class AtSpiBridge
 
 	void EmitWindow(string id, string member) => Emit(PathOf(id), WindowEvents, member, "", 0, 0, NoData);
 
-	void Announce(string id, string text, MgLiveSetting politeness)
+	protected override void Announce(string id, string text, MgLiveSetting politeness)
 		=> EmitObject(PathOf(id), "Announcement", "", politeness == MgLiveSetting.Assertive ? 2 : 1, 0, new Variant("s", text));
 
-	void EmitDifferences(AccessibilitySnapshot before, AccessibilitySnapshot after)
+	protected override void Report(AccessibilitySnapshot before, AccessibilitySnapshot after)
 	{
 		EmitChildren(RootPath, before.Windows, after.Windows);
 		foreach (var id in before.Windows.Except(after.Windows))

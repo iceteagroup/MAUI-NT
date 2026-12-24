@@ -16,6 +16,9 @@ namespace Microsoft.Maui.Controls
 	[System.ComponentModel.ToolboxItem(false)]
 	public partial class TitleBar : TemplatedView, ITitleBar, ISafeAreaView
 	{
+		// MAUI NT: one build for every desktop. (OperatingSystem.IsMacOS isn't in netstandard2.0.)
+		static readonly bool ButtonsOnLeft = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX);
+
 		public const string TemplateRootName = "PART_Root";
 
 		public const string TitleBarIcon = "PART_Icon";
@@ -656,7 +659,9 @@ namespace Microsoft.Maui.Controls
 			{
 				Property = MarginProperty,
 				TargetName = TemplateRootName,
-				Value = new Thickness(0, 0, WindowsMargin, 0)  // System buttons on right in Windows
+				Value = ButtonsOnLeft
+					? new Thickness(MacCatalystMargin, 0, 0, 0)  // System buttons on left in macOS
+					: new Thickness(0, 0, WindowsMargin, 0)  // System buttons on right in Windows
 			});
 
 			flowDirectionGroup.States.Add(ltrState);
@@ -668,7 +673,9 @@ namespace Microsoft.Maui.Controls
 			{
 				Property = MarginProperty,
 				TargetName = TemplateRootName,
-				Value = new Thickness(WindowsMargin, 0, 0, 0)  // System buttons on left in Windows RTL
+				Value = ButtonsOnLeft
+					? new Thickness(MacCatalystMargin, 0, 0, 0)
+					: new Thickness(WindowsMargin, 0, 0, 0)  // System buttons on left in Windows RTL
 			});
 
 			flowDirectionGroup.States.Add(rtlState);

@@ -39,6 +39,13 @@ internal sealed unsafe class SdlWindow : IPlatformWindow, IPlatformSurface
     private int _popupY;
     private GCHandle _hitTestHandle;
 
+    public bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max)
+    {
+        static int Length(double? value) => value is > 0 and < 32767 ? (int)Math.Round(value.Value) : 0;
+        return Sdl.SetWindowMinimumSize(_window, Length(min?.Width), Length(min?.Height))
+            && Sdl.SetWindowMaximumSize(_window, Length(max?.Width), Length(max?.Height));
+    }
+
     internal SdlWindow(SdlPlatform platform, PlatformWindowOptions options, IPlatformWindowClient client)
     {
         _platform = platform;
@@ -77,6 +84,11 @@ internal sealed unsafe class SdlWindow : IPlatformWindow, IPlatformSurface
         if (_window == IntPtr.Zero)
         {
             throw new InvalidOperationException("MAUI NT: SDL_CreateWindow failed: " + Sdl.GetError());
+        }
+
+        if (options.Kind == PlatformWindowKind.TopLevel && (options.MinSize is not null || options.MaxSize is not null))
+        {
+            SetSizeLimits(options.MinSize, options.MaxSize);
         }
 
         if (_parent is null && options.Position is { } position)

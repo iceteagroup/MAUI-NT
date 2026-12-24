@@ -182,7 +182,12 @@ public class MgSwitchView : MgToggleBase
 
 	public event EventHandler<bool>? Toggled;
 
+	/// <summary>The track's color when it is on.</summary>
 	public Color? TrackColor { get; set; }
+
+	/// <summary>The track's color when it is off, instead of the theme's with its outline.</summary>
+	public Color? OffColor { get; set; }
+
 	public Color? ThumbColor { get; set; }
 
 	protected internal override bool? SemanticChecked => IsOn;
@@ -216,9 +221,9 @@ public class MgSwitchView : MgToggleBase
 		var onColor = TrackColor?.ToRender() ?? theme.Primary;
 
 		var paint = new RenderPaint { IsAntialias = true };
-		paint.Color = Lerp(theme.SurfaceVariant, onColor, p).WithOpacity(opacity);
+		paint.Color = Lerp(OffColor?.ToRender() ?? theme.SurfaceVariant, onColor, p).WithOpacity(opacity);
 		canvas.DrawRoundRect(track, 16, 16, paint);
-		if (p < 1)
+		if (p < 1 && OffColor is null)
 		{
 			paint.Style = RenderPaintStyle.Stroke;
 			paint.StrokeWidth = 2;

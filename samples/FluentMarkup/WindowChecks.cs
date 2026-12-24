@@ -7,6 +7,7 @@ using MauiNt.Platform.Headless;
 using MauiNt.Platform.Windowing;
 using MauiNt.Testing;
 using Microsoft.Maui.Platform.MauiGraphics;
+using MauiGraphicsButton = Microsoft.Maui.Platform.MauiGraphics.Controls.MgWindowButton;
 
 namespace FluentMarkup;
 
@@ -20,6 +21,7 @@ static class WindowChecks
 	{
 		Closing(app, check);
 		TitleBar(app, check);
+		StandardTitleBar(app, check);
 		Selection(app, check);
 		ChatSelection(app, check);
 		PageKeys(app, check);
@@ -101,6 +103,110 @@ static class WindowChecks
 
 		NtWindow.SetTitleBarView(window, null);
 		check("the system's title bar comes back", native.Chrome is null && !NtWindow.GetHasTitleBar(window));
+	}
+
+	// .NET MAUI's own Window.TitleBar.
+	static void StandardTitleBar(HeadlessApp app, Action<string, bool> check)
+	{
+		var pressed = 0;
+		var go = new Button { AutomationId = "TitleGo", Text = "Go", HeightRequest = 30 };
+		go.Clicked += (_, _) => pressed++;
+		var search = new Entry { WidthRequest = 160, HorizontalOptions = LayoutOptions.Center };
+		var own = new Label { Text = "own", WidthRequest = 40, BackgroundColor = Colors.Olive };
+		var bar = new TitleBar { Title = "My app", Subtitle = "Orders", HeightRequest = 48, BackgroundColor = Colors.Navy, ForegroundColor = Colors.White, LeadingContent = go, Content = search, TrailingContent = own };
+		var page = new ContentPage { Content = new Grid { BackgroundColor = Colors.Beige } };
+		page.MenuBarItems.Add(new MenuBarItem { Text = "File" });
+		var window = app.Show(page);
+		var native = Newest();
+		var root = ((MgView)page.Handler!.PlatformView!).Root!;
+		void Settle()
+		{
+			app.DoEvents();
+			root.UpdateLayout(); // (the next frame's)
+			app.DoEvents();
+		}
+		double Top(VisualElement element) => ((MgView)element.Handler!.PlatformView!).BoundsInRoot().Top;
+		Point Middle(VisualElement element) => ((MgView)element.Handler!.PlatformView!).BoundsInRoot().Center;
+		PlatformHitTest At(double x, double y) => native.HitTest(x * native.Scale, y * native.Scale);
+		void Press(MauiGraphicsButton button)
+		{
+			var frame = root.WindowButtons.Frame;
+			var (x, y) = ((frame.X + 23 + 46 * (int)button) * native.Scale, 20 * native.Scale);
+			native.MouseMove(x, y);
+			native.MouseDown(x, y);
+			native.MouseUp(x, y);
+			app.DoEvents();
+		}
+
+		window.TitleBar = bar;
+		Settle();
+		var width = native.ClientSize.Width / native.Scale;
+		check("Window.TitleBar takes the system's title bar away", native.Chrome is { CaptionHeight: 48 } && root.ShowsTitleBar && !NtWindow.GetHasTitleBar(window));
+		check("it is above the menu bar and the page", Top(bar) == 0 && root.TitleBarHeight == 48 && root.MenuBar.Frame.Top == 48 && Top(page) == 80);
+		var title = Middle(go).X + go.Width / 2 + 30;
+		check("its title is the caption", At(title, 24) == PlatformHitTest.Caption);
+		check("the empty part of its content is the caption", At(Middle(search).X - 120, 24) == PlatformHitTest.Caption);
+		check("a field in it takes its press", At(Middle(search).X, 24) == PlatformHitTest.Client);
+		app.Click("TitleGo");
+		check("a button in it is found and pressed", pressed == 1);
+		check("a label in it drags the window, until the application says it doesn't", At(Middle(own).X, 24) == PlatformHitTest.Caption);
+		bar.PassthroughElements.Add(own);
+		check("PassthroughElements take their press", At(Middle(own).X, 24) == PlatformHitTest.Client);
+		check("the page under it is the page", At(title, 200) == PlatformHitTest.Client);
+		if (!OperatingSystem.IsMacOS())
+		{
+			check("the window has its buttons", root.WindowButtons.IsVisible && root.WindowButtons.Frame.Right == width && At(width - 69, 24) == PlatformHitTest.MaximizeButton && At(width - 23, 24) == PlatformHitTest.Client);
+			Press(MauiGraphicsButton.Maximize);
+			check("maximize maximizes", NtWindow.GetState(window) == PlatformWindowState.Maximized && root.WindowButtons.IsMaximized);
+			Press(MauiGraphicsButton.Maximize);
+			check("and restores", NtWindow.GetState(window) == PlatformWindowState.Normal && !root.WindowButtons.IsMaximized);
+			window.IsMaximizable = false;
+			Press(MauiGraphicsButton.Maximize);
+			check("a window that isn't maximizable has it disabled", NtWindow.GetState(window) == PlatformWindowState.Normal && At(width - 69, 24) == PlatformHitTest.Client);
+			window.IsMaximizable = true;
+			Press(MauiGraphicsButton.Minimize);
+			check("minimize minimizes", NtWindow.GetState(window) == PlatformWindowState.Minimized);
+			app.Application.ActivateWindow(window);
+		}
+
+		var modal = new ContentPage { Content = new Label { Text = "Modal" } };
+		_ = window.Navigation.PushModalAsync(modal, false);
+		Settle();
+		check("a modal page is under it", Top(modal) == 48 && At(title, 24) == PlatformHitTest.Caption);
+		_ = window.Navigation.PopModalAsync(false);
+		Settle();
+
+		page.MenuBarItems.Clear();
+		bar.HeightRequest = -1;
+		Settle();
+		check("it is 32 units high at least", root.TitleBarHeight >= 32 && Top(page) == root.TitleBarHeight && native.Chrome is { } chrome && chrome.CaptionHeight == root.TitleBarHeight);
+		bar.IsVisible = false;
+		Settle();
+		check("hidden, the page has its place and its top is the caption", Top(page) == 0 && native.Chrome is not null && At(title, 16) == PlatformHitTest.Caption && At(title, 60) == PlatformHitTest.Client);
+		bar.IsVisible = true;
+		Settle();
+		check("shown again, it is back", Top(page) >= 32);
+
+		window.TitleBar = null;
+		Settle();
+		check("without it the system's title bar comes back", native.Chrome is null && !root.ShowsTitleBar && !root.WindowButtons.IsVisible && Top(page) == 0);
+
+		var closing = 0;
+		var other = new Window(new ContentPage()) { TitleBar = new TitleBar { Title = "Other" } };
+		other.Closing += (_, _) => closing++;
+		app.Application.OpenWindow(other);
+		app.DoEvents();
+		native = Newest();
+		root = ((MgView)other.Page!.Handler!.PlatformView!).Root!;
+		Settle();
+		check("a window can have it from the start", native.Chrome is not null && root.TitleBarHeight == 32);
+		if (!OperatingSystem.IsMacOS())
+		{
+			Press(MauiGraphicsButton.Close);
+			check("close closes the window, and asks first", closing == 1 && !app.Windows.Contains(other));
+		}
+		else
+			app.Application.CloseWindow(other);
 	}
 
 	static void Selection(HeadlessApp app, Action<string, bool> check)

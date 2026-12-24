@@ -111,6 +111,7 @@ public sealed class HeadlessWindow : IPlatformWindow, IPlatformSurface
         _parent = options.Owner as HeadlessWindow;
         _applicationMain = options.ApplicationMain && options.Kind == PlatformWindowKind.TopLevel;
         _requested = (options.Width, options.Height);
+        SizeLimits = (options.MinSize, options.MaxSize);
         Scale = owner.Scale;
         _size = new PixelSize(Math.Max(1, (int)Math.Round(options.Width * Scale)), Math.Max(1, (int)Math.Round(options.Height * Scale)));
         _position = options.Position is { } p ? new PixelPoint((int)Math.Round(p.X * Scale), (int)Math.Round(p.Y * Scale)) : new PixelPoint(0, 0);
@@ -278,6 +279,16 @@ public sealed class HeadlessWindow : IPlatformWindow, IPlatformSurface
             _position = position;
             _client.OnMoved(_position);
         }
+    }
+
+    /// <summary>Gets the client sizes the user could resize the window to (logical units).</summary>
+    public ((double Width, double Height)? Min, (double Width, double Height)? Max) SizeLimits { get; private set; }
+
+    /// <inheritdoc/>
+    public bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max)
+    {
+        SizeLimits = (min, max);
+        return true;
     }
 
     /// <summary>Resizes the client area as the user would (a resize drag), in device pixels.</summary>

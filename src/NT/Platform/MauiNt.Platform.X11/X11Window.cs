@@ -45,8 +45,8 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
     private readonly bool _minimizable;
     private readonly bool _topmost;
     private readonly bool _modal;
-    private readonly (double Width, double Height)? _minSize;
-    private readonly (double Width, double Height)? _maxSize;
+    private (double Width, double Height)? _minSize;
+    private (double Width, double Height)? _maxSize;
     private readonly Lock _frameLock = new();
     private readonly X11ClickCounter _clicks = new();
     private readonly HashSet<uint> _pressedKeys = new();
@@ -337,6 +337,17 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
     /// <summary>Gets the EWMH window type atom name of the window (for tests).</summary>
     internal string? WindowTypeName => _connection.GetWindowProperty(XWindow, _connection.Atoms["_NET_WM_WINDOW_TYPE"], Xlib.XA_ATOM) is { Length: > 0 } type ? _connection.Atoms.Name((IntPtr)type[0]) : null;
 
+    public bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max)
+    {
+        (_minSize, _maxSize) = (min, max);
+        if (XWindow != IntPtr.Zero)
+        {
+            SetSizeHints(positioned: false);
+        }
+
+        return true;
+    }
+
     private void SetSizeHints(bool positioned)
     {
         var hints = new XSizeHints { Flags = Xlib.PWinGravity, WinGravity = Xlib.StaticGravity };
@@ -362,7 +373,7 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
                 hints.MinHeight = Math.Max(1, (int)Math.Round(min.Height * _scale));
             }
 
-            if (_maxSize is { } max && !double.IsInfinity(max.Width) && !double.IsInfinity(max.Height))
+            if (_maxSize is { } max)
             {
                 hints.Flags |= Xlib.PMaxSize;
                 hints.MaxWidth = (int)Math.Min(32767, Math.Round(max.Width * _scale));

@@ -81,6 +81,10 @@ public class MgView
 
 	public Paint? Background { get => _background; set => SetRef(ref _background, value); }
 
+	RenderImage? _backgroundImage;
+	/// <summary>An image over the <see cref="Background"/>, covering the node (Page.BackgroundImageSource).</summary>
+	public RenderImage? BackgroundImage { get => _backgroundImage; set => SetRef(ref _backgroundImage, value); }
+
 	/// <summary>MAUI's IView.Clip geometry, in local coordinates.</summary>
 	public IShape? Clip { get => _clip; set => SetRef(ref _clip, value); }
 
@@ -822,11 +826,16 @@ public class MgView
 	/// <summary>Fills <see cref="Background"/> over the bounds. Controls with a shaped background override it.</summary>
 	protected virtual void DrawBackground(MgCanvas canvas)
 	{
-		if (_background is null || _background.IsNullOrEmpty())
-			return;
-		var paint = MgPaints.Fill(_background, Bounds);
+		var paint = _background is null || _background.IsNullOrEmpty() ? null : MgPaints.Fill(_background, Bounds);
 		if (paint is not null)
 			canvas.DrawRect(Bounds.ToRenderRect(), paint);
+		if (_backgroundImage is not { } image || Width <= 0 || Height <= 0)
+			return;
+		var save = canvas.Save();
+		canvas.ClipRect(Bounds.ToRenderRect());
+		canvas.DrawImage(image, Controls.MgImages.AspectRect(Aspect.AspectFill, new Size(image.Width, image.Height), Bounds).ToRenderRect(),
+			new RenderPaint { IsAntialias = true });
+		canvas.RestoreToCount(save);
 	}
 
 	/// <summary>Draws the node's own content in local coordinates, under its children.</summary>

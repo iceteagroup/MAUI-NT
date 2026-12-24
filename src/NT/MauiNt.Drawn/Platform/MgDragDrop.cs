@@ -96,10 +96,10 @@ internal sealed class MgDragSession
 		return null;
 	}
 
-	static IEnumerable<DropGestureRecognizer> DropRecognizers(View view)
+	internal static IEnumerable<DropGestureRecognizer> DropRecognizers(View view)
 		=> view.GestureRecognizers.OfType<DropGestureRecognizer>().Where(d => d.AllowDrop);
 
-	static void Each(View view, Action<DropGestureRecognizer> action)
+	internal static void Each(View view, Action<DropGestureRecognizer> action)
 	{
 		foreach (var drop in DropRecognizers(view).ToList())
 			action(drop);
@@ -107,10 +107,50 @@ internal sealed class MgDragSession
 
 	// MAUI's position-carrying constructors are internal; UnsafeAccessor binds them at compile time (no reflection).
 	[UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-	static extern DragEventArgs NewDragEventArgs(DataPackage data, Func<IElement?, Point?>? getPosition, PlatformDragEventArgs? platformArgs);
+	internal static extern DragEventArgs NewDragEventArgs(DataPackage data, Func<IElement?, Point?>? getPosition, PlatformDragEventArgs? platformArgs);
 
 	[UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-	static extern DropEventArgs NewDropEventArgs(DataPackageView? view, Func<IElement?, Point?>? getPosition, PlatformDropEventArgs? platformArgs);
+	internal static extern DropEventArgs NewDropEventArgs(DataPackageView? view, Func<IElement?, Point?>? getPosition, PlatformDropEventArgs? platformArgs);
+}
+
+/// <summary>A drag from the system over a view with a <see cref="DropGestureRecognizer"/>: raises DragOver, DragLeave and Drop on it.</summary>
+internal sealed record MgSystemDrop(View View) : IMgFileDropTarget
+{
+	/// <summary>The target for a view that allows drops.</summary>
+	public static MgSystemDrop? TargetFor(object? view)
+		=> view is View { IsEnabled: true } target && MgDragSession.DropRecognizers(target).Any() ? new MgSystemDrop(target) : null;
+
+	static DataPackage Package(IReadOnlyList<string> files, string? text)
+	{
+		var data = new DataPackage { Text = text };
+		if (files.Count > 0)
+			data.Properties[MgDropData.FilesProperty] = files;
+		return data;
+	}
+
+	bool DragOver(DataPackage data, Point position)
+	{
+		var args = MgDragSession.NewDragEventArgs(data, MgGesturePositions.From(position), null);
+		MgDragSession.Each(View, drop => drop.SendDragOver(args));
+		return args.AcceptedOperation != DataPackageOperation.None;
+	}
+
+	public bool OnFileDragOver(IReadOnlyList<string> files, Point position) => DragOver(Package(files, null), position);
+
+	public void OnFileDragLeave()
+		=> MgDragSession.Each(View, drop => drop.SendDragLeave(new DragEventArgs(new DataPackage())));
+
+	public bool OnFilesDropped(IReadOnlyList<string> files, string? text, Point position)
+	{
+		var data = Package(files, text);
+		if (!DragOver(data, position))
+			return false;
+		foreach (var drop in MgDragSession.DropRecognizers(View).ToList())
+			Send(drop);
+		return true;
+
+		async void Send(DropGestureRecognizer drop) => await drop.SendDrop(MgDragSession.NewDropEventArgs(data.View, MgGesturePositions.From(position), null));
+	}
 }
 
 /// <summary>The dragged view's snapshot, under the pointer where it was grabbed, above everything and transparent to input.</summary>

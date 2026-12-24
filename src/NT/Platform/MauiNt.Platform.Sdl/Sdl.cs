@@ -206,6 +206,16 @@ internal static unsafe partial class Sdl
     [return: MarshalAs(UnmanagedType.U1)]
     internal static partial bool SetWindowSize(IntPtr window, int w, int h);
 
+    /// <summary>SDL_SetWindowMinimumSize: window coordinates; 0 for no limit.</summary>
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowMinimumSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    internal static partial bool SetWindowMinimumSize(IntPtr window, int w, int h);
+
+    /// <summary>SDL_SetWindowMaximumSize: window coordinates; 0 for no limit.</summary>
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowMaximumSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    internal static partial bool SetWindowMaximumSize(IntPtr window, int w, int h);
+
     [LibraryImport(Library, EntryPoint = "SDL_SetWindowParent")]
     [return: MarshalAs(UnmanagedType.U1)]
     internal static partial bool SetWindowParent(IntPtr window, IntPtr parent);

@@ -209,14 +209,9 @@ internal sealed unsafe class MacWindow : IPlatformWindow, IPlatformSurface
             }
 
             ObjC.Send(_window, "setCollectionBehavior:", (nint)(_owner is null ? AppKit.NSWindowCollectionBehaviorFullScreenPrimary : AppKit.NSWindowCollectionBehaviorFullScreenAuxiliary));
-            if (options.MinSize is { } min)
+            if (options.MinSize is not null || options.MaxSize is not null)
             {
-                ObjC.Send(_window, "setContentMinSize:", new NSSize(Math.Max(1, min.Width), Math.Max(1, min.Height)));
-            }
-
-            if (options.MaxSize is { } max && !double.IsInfinity(max.Width) && !double.IsInfinity(max.Height))
-            {
-                ObjC.Send(_window, "setContentMaxSize:", new NSSize(Math.Min(100000, max.Width), Math.Min(100000, max.Height)));
+                ApplySizeLimits(options.MinSize, options.MaxSize);
             }
         }
 
@@ -719,6 +714,25 @@ internal sealed unsafe class MacWindow : IPlatformWindow, IPlatformSurface
         {
             ObjC.Send(buttons[i], "setFrameOrigin:", _buttonOrigins[i]);
         }
+    }
+
+    public bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max)
+    {
+        if (_isPopup || _closed)
+        {
+            return false;
+        }
+
+        ApplySizeLimits(min, max);
+        return true;
+    }
+
+    private void ApplySizeLimits((double Width, double Height)? min, (double Width, double Height)? max)
+    {
+        (double minWidth, double minHeight) = min ?? (1, 1);
+        (double maxWidth, double maxHeight) = max ?? (double.PositiveInfinity, double.PositiveInfinity);
+        ObjC.Send(_window, "setContentMinSize:", new NSSize(Math.Max(1, minWidth), Math.Max(1, minHeight)));
+        ObjC.Send(_window, "setContentMaxSize:", new NSSize(Math.Min(100000, maxWidth), Math.Min(100000, maxHeight)));
     }
 
     public bool SetState(PlatformWindowState state)

@@ -189,6 +189,13 @@ public interface IPlatformWindow : IDisposable
     /// <summary>Moves the client area (logical units, screen coordinates).</summary>
     void Move(double x, double y);
 
+    /// <summary>
+    /// Changes the client sizes the user can resize the window to after it was created (logical units, as
+    /// <see cref="PlatformWindowOptions.MinSize"/> and <see cref="PlatformWindowOptions.MaxSize"/>: infinity for no limit along
+    /// one axis, null for none). Returns false when the platform cannot (the default).
+    /// </summary>
+    bool SetSizeLimits((double Width, double Height)? min, (double Width, double Height)? max) => false;
+
     /// <summary>Asks the system to capture the pointer for this window (or releases it).</summary>
     void SetCapture(bool capture);
 
@@ -419,13 +426,7 @@ public interface IPlatformWindowClient
     /// A touch screen event: the toolkit's touch events and manipulations, the primary finger promoted to the mouse when its
     /// touch is not handled. The default reports the primary finger as the left mouse button, and the others not.
     /// </summary>
-    void OnTouch(in TouchEvent e) => PromoteTouch(this, e);
-
-    /// <summary>
-    /// Reports a touch as the mouse (the primary finger as the left button, the others not): what <see cref="OnTouch"/> does
-    /// by default, for a client that handles only some touches itself.
-    /// </summary>
-    static void PromoteTouch(IPlatformWindowClient client, in TouchEvent e)
+    void OnTouch(in TouchEvent e)
     {
         if (!e.Primary)
         {
@@ -435,15 +436,15 @@ public interface IPlatformWindowClient
         switch (e.Kind)
         {
             case TouchEventKind.Down:
-                client.OnPointer(new PointerEvent(PointerEventKind.Move, e.X, e.Y, PointerButton.None, 0, 0, 0, KeyModifiers.None, e.Timestamp));
-                client.OnPointer(new PointerEvent(PointerEventKind.ButtonDown, e.X, e.Y, PointerButton.Left, 1, 0, 0, KeyModifiers.None, e.Timestamp));
+                OnPointer(new PointerEvent(PointerEventKind.Move, e.X, e.Y, PointerButton.None, 0, 0, 0, KeyModifiers.None, e.Timestamp));
+                OnPointer(new PointerEvent(PointerEventKind.ButtonDown, e.X, e.Y, PointerButton.Left, 1, 0, 0, KeyModifiers.None, e.Timestamp));
                 break;
             case TouchEventKind.Move:
-                client.OnPointer(new PointerEvent(PointerEventKind.Move, e.X, e.Y, PointerButton.None, 0, 0, 0, KeyModifiers.None, e.Timestamp));
+                OnPointer(new PointerEvent(PointerEventKind.Move, e.X, e.Y, PointerButton.None, 0, 0, 0, KeyModifiers.None, e.Timestamp));
                 break;
             default:
-                client.OnPointer(new PointerEvent(PointerEventKind.ButtonUp, e.X, e.Y, PointerButton.Left, 1, 0, 0, KeyModifiers.None, e.Timestamp));
-                client.OnPointer(new PointerEvent(PointerEventKind.Leave, e.X, e.Y, PointerButton.None, 0, 0, 0, KeyModifiers.None, e.Timestamp));
+                OnPointer(new PointerEvent(PointerEventKind.ButtonUp, e.X, e.Y, PointerButton.Left, 1, 0, 0, KeyModifiers.None, e.Timestamp));
+                OnPointer(new PointerEvent(PointerEventKind.Leave, e.X, e.Y, PointerButton.None, 0, 0, 0, KeyModifiers.None, e.Timestamp));
                 break;
         }
     }
