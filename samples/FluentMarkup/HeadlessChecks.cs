@@ -32,6 +32,7 @@ static class HeadlessChecks
 			fail.Clicked += (_, _) => throw new InvalidOperationException("handler failed");
 			var window = app.Show(new ContentPage { Content = new VerticalStackLayout { Padding = 16, Spacing = 8, Children = { name, ok, fail, status } } });
 			Check("Show opens a window", app.Windows.Count == 2);
+			TabColorChecks.Run(app, Check);
 
 			app.Type("NameEntry", "Linus");
 			Check("Type types into the entry", app.Find<Entry>("NameEntry").Text == "Linus");
