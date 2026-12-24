@@ -479,5 +479,24 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			var toolbar = (Toolbar)toolbarElement.Toolbar;
 			Assert.Equal("Return", toolbar.BackButtonAccessibilityLabel);
 		}
+
+		// dotnet/maui#42118
+		[Fact]
+		public async Task CollectedToolbarsLeaveTheirSharedBrush()
+		{
+			var brush = new SolidColorBrush(Colors.Red);
+
+			[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			WeakReference CreateToolbar() => new(new Toolbar(new ContentPage()) { BarBackground = brush });
+
+			for (var i = 0; i < 10; i++)
+				Assert.False(await CreateToolbar().WaitForCollect(), "Toolbar should not be alive!");
+			GC.WaitForPendingFinalizers();
+
+			var field = typeof(BindableObject).GetField(nameof(BindableObject.PropertyChanged), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+			var handlers = (Delegate)field.GetValue(brush);
+			Assert.True(handlers is null || handlers.GetInvocationList().Length <= 1, "The brush kept the handlers of collected toolbars");
+		}
+
 	}
 }
