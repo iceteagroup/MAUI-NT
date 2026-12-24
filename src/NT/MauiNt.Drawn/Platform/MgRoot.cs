@@ -1055,7 +1055,33 @@ public sealed partial class MgRoot : MgView
 			if (captured.DrawsPointerState)
 				captured.Invalidate();
 		}
+		_longPress.Pressed(e, target, handler, _pointers.Count == 1, args => TakeLongPress(state, args));
 		return handler is not null;
+	}
+
+	readonly MgLongPress _longPress = new();
+
+	/// <summary>The press became a long one: the view that has it loses it, unless it drags, pans or edits text with it.</summary>
+	static void TakeLongPress(PointerState state, MgPointerEventArgs e)
+	{
+		if (state.Capture is not { } capture)
+			return;
+		var drags = capture.VirtualView is Microsoft.Maui.Controls.View { GestureRecognizers: { } recognizers }
+			&& recognizers.Any(r => r is Microsoft.Maui.Controls.DragGestureRecognizer { CanDrag: true });
+		if (!drags && !capture.TakesOverDescendantDrags && !capture.AcceptsTextInput)
+			CancelCapture(state, e);
+	}
+
+	static void CancelCapture(PointerState state, MgPointerEventArgs e)
+	{
+		if (state.Capture is not { } capture)
+			return;
+		state.Capture = null;
+		capture.IsPressed = false;
+		e.Position = capture.FromRoot(e.WindowPosition);
+		capture.RaisePointerCanceled(e);
+		if (capture.DrawsPointerState)
+			capture.Invalidate();
 	}
 
 	static bool SelectsText(MgView view, MgPointerDevice device) => device != MgPointerDevice.Touch && view is Controls.MgLabelView { IsSelectable: true };
@@ -1072,11 +1098,7 @@ public sealed partial class MgRoot : MgView
 				var interceptor = FindInterceptor(state, capture, position, e);
 				if (interceptor is not null)
 				{
-					capture.IsPressed = false;
-					e.Position = capture.FromRoot(position);
-					capture.RaisePointerCanceled(e);
-					if (capture.DrawsPointerState)
-						capture.Invalidate();
+					CancelCapture(state, e);
 					state.Capture = capture = interceptor;
 					state.Intercepted = true;
 				}
@@ -1084,6 +1106,12 @@ public sealed partial class MgRoot : MgView
 
 			e.Position = capture.FromRoot(position);
 			capture.RaisePointerMoved(e);
+			_longPress.Moved(id, position, state.Intercepted || capture is Controls.MgScrollView { ScrollsWithPress: true });
+			return true;
+		}
+		if (_longPress.IsRecognized(id))
+		{
+			_longPress.Moved(id, position, false);
 			return true;
 		}
 
@@ -1138,10 +1166,12 @@ public sealed partial class MgRoot : MgView
 
 	public bool OnPointerReleased(long id, Point position, MgPointerDevice device, MgPointerButtons button, MgKeyModifiers modifiers)
 	{
-		var e = new MgPointerEventArgs(id, position, device, button, modifiers) { };
+		var longPress = _longPress.IsRecognized(id);
+		var e = new MgPointerEventArgs(id, position, device, button, modifiers) { WasLongPress = longPress };
 		if (MgContextFlyouts.OnPointerReleased(this, id, position))
 			return true;
-		var handled = false;
+		_longPress.Ended(id, position);
+		var handled = longPress;
 		if (_pointers.Remove(id, out var state) && state.Capture is { } capture)
 		{
 			e.ClickCount = _lastClick.Count;
@@ -1170,6 +1200,7 @@ public sealed partial class MgRoot : MgView
 	public void OnPointerCanceled(long id)
 	{
 		MgContextFlyouts.OnPointerCanceled(this, id);
+		_longPress.Ended(id, null);
 		if (_pointers.Remove(id, out var state) && state.Capture is { } capture)
 		{
 			var e = new MgPointerEventArgs(id, Point.Zero, MgPointerDevice.Mouse, MgPointerButtons.None, MgKeyModifiers.None);

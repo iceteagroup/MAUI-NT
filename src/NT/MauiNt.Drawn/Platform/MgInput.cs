@@ -65,6 +65,9 @@ public sealed class MgPointerEventArgs : EventArgs
 	/// <summary>The press gave its view the keyboard focus.</summary>
 	internal bool GaveFocus { get; set; }
 
+	/// <summary>The press that ends here was a long one: it isn't a tap any more.</summary>
+	internal bool WasLongPress { get; init; }
+
 	public bool Handled { get; set; }
 
 	/// <summary>Position of the same event in another node's coordinates.</summary>

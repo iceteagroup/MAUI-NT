@@ -12,6 +12,7 @@ namespace Microsoft.Maui.Platform.MauiGraphics;
 /// The first pointer pressed drives tap, pan, swipe and drag. A second touch on the view turns the gesture into a pinch
 /// (canceling a pan in progress). Ctrl+wheel, which is how browsers and trackpads report a pinch on desktops, pinches
 /// too. A drag starts once the press moves past the slop with a mouse or pen, or after a long press on touch.
+/// (Long press recognizers are the window's, see <see cref="MgLongPress"/>.)
 /// <para>
 /// Arbitration: a view whose only press recognizers are taps yields its press to the nearest ancestor that pans or
 /// swipes once the pointer moves past <see cref="PanSlop"/> (as UIKit and WinUI do). The ancestor's manager notes the
@@ -335,7 +336,7 @@ internal sealed class MgGestureManager : IDisposable
 
 		var inside = e.Position.X >= 0 && e.Position.Y >= 0 && e.Position.X <= _node.Width && e.Position.Y <= _node.Height;
 		var moved = Math.Sqrt(dx * dx + dy * dy) >= PanSlop;
-		if (!inside || moved || !_view.IsEnabled)
+		if (!inside || moved || !_view.IsEnabled || e.WasLongPress)
 			return;
 
 		var button = e.Buttons.HasFlag(MgPointerButtons.Secondary) ? ButtonsMask.Secondary : ButtonsMask.Primary;

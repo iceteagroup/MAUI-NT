@@ -135,6 +135,9 @@ static class HeadlessChecks
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			ItemsUpdatingScrollChecks.Run(app, Check);
 
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			LongPressChecks.Run(app, Check);
+
 		using (var again = HeadlessApp.Start(Program.CreateMauiApp))
 			Check("Dispose closed the window; Start joins the running app", again.Windows.Count == 1);
 

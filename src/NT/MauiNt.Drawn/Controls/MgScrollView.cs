@@ -406,6 +406,9 @@ public class MgScrollView : MgView
 	/// <summary>A touch drag ended with <paramref name="velocity"/> (units per second). Return true to take over (paging snaps instead of flinging).</summary>
 	protected virtual bool OnDragReleased(Vector2 velocity) => false;
 
+	/// <summary>True once a drag has moved the content, not for a press that is only held.</summary>
+	internal bool ScrollsWithPress => _dragging && _pressMoved;
+
 	/// <summary>True while a touch drag is scrolling.</summary>
 	protected bool IsDragging => _dragging;
 
