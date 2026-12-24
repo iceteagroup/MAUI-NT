@@ -58,6 +58,7 @@ static class HeadlessChecks
 			Check("WaitUntil runs delayed work", ticked);
 			CarouselPositionChecks.Run(app, Check);
 
+			FlyoutMenuButtonChecks.Run(app, Check);
 			var frameTimes = 0;
 			using (var listener = new System.Diagnostics.Metrics.MeterListener())
 			{

@@ -408,6 +408,9 @@ public class FlyoutPageHandler : MgViewHandler<IFlyoutView, MgFlyoutView>
 	{
 		if (VirtualView.Detail?.Handler is NavigationPageHandler navigation)
 			navigation.RefreshBar();
+		// A FlyoutPage that a navigation page shows has its menu button in that page's bar.
+		if ((VirtualView as Element)?.Parent is NavigationPage { Handler: NavigationPageHandler outer })
+			outer.RefreshBar();
 	}
 
 	public static void MapFlyout(FlyoutPageHandler handler, IFlyoutView view)
