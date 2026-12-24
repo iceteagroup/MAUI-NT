@@ -34,13 +34,17 @@ static class ShellChromeChecks
 		Shell.SetTabBarTitleColor(shell, Colors.Red);
 		var title = new Label { Text = "Title view" };
 		Shell.SetTitleView(shell, title);
-		app.Show(shell);
+		var window = app.Show(shell);
 		var view = (MgShellView)shell.Handler!.PlatformView!;
 		var bar = view.BottomTabs;
 		check("the Shell's tab bar colors reach the bar, from a style too", bar.IsVisible && Equals(bar.BarBackgroundColor, Colors.Lime) && Equals(bar.SelectedColor, Colors.Red) && Equals(bar.UnselectedColor, Colors.Gray));
 		check("the Shell's title view shows", view.Bar.TitleView == title);
 
+		app.DoEvents();
+		var before = app.Screenshot(window);
 		Shell.SetTabBarBackgroundColor(page, Colors.Blue);
+		app.DoEvents();
+		check("the bar is drawn again with a color that changes", !before.AsSpan().SequenceEqual(app.Screenshot(window)));
 		check("a page's tab bar color wins, while it is shown", Equals(bar.BarBackgroundColor, Colors.Blue));
 		page.ClearValue(Shell.TabBarBackgroundColorProperty);
 		Shell.SetTabBarBackgroundColor(shell, Colors.Yellow);

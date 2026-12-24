@@ -686,6 +686,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		bottom.BarBackgroundColor = NearestColor(Shell.GetTabBarBackgroundColor);
 		bottom.UnselectedColor = NearestColor(Shell.GetTabBarUnselectedColor);
 		bottom.SelectedColor = NearestColor(e => Shell.GetTabBarTitleColor(e) ?? Shell.GetTabBarForegroundColor(e));
+		bottom.Invalidate();
 	}
 
 	void UpdateChrome()
