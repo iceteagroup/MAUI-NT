@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 using MauiNt.Accessibility.AtSpi;
+using MauiNt.Accessibility.UiAutomation;
 using MauiNt.Platform;
 using Microsoft.Maui.Platform.MauiGraphics;
 
@@ -11,19 +12,27 @@ namespace MauiNt.Accessibility;
 
 /// <summary>
 /// Starts the accessibility bridge of this system (docs/ACCESSIBILITY.md) when a desktop backend creates its first
-/// window (<see cref="PlatformAccessibility.EnsureDesktopBridge"/>): AT-SPI2 on Linux and other Unix desktops. Windows
-/// (UI Automation) and macOS (NSAccessibility) have none yet.
+/// window (<see cref="PlatformAccessibility.EnsureDesktopBridge"/>): UI Automation on Windows, AT-SPI2 on Linux and other
+/// Unix desktops. macOS (NSAccessibility) has none yet.
 /// </summary>
 internal sealed class DesktopAccessibility : IDesktopAccessibilityBridgeFactory
 {
 	public IDisposable? Start()
 	{
-		if (!OperatingSystem.IsLinux() && !OperatingSystem.IsFreeBSD())
-			return null;
 		if (IPlatformApplication.Current is not MgMauiApplication application || Dispatcher.GetForCurrentThread() is not { } dispatcher)
 			return null;
-		var bridge = new AtSpiBridge(application, dispatcher);
-		bridge.Start();
-		return bridge;
+		if (OperatingSystem.IsWindows())
+		{
+			var bridge = new UiaBridge(application, dispatcher);
+			bridge.Start();
+			return bridge;
+		}
+		if (OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD())
+		{
+			var bridge = new AtSpiBridge(application, dispatcher);
+			bridge.Start();
+			return bridge;
+		}
+		return null;
 	}
 }

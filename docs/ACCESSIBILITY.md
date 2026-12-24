@@ -8,11 +8,11 @@ bridge per system hands it to the screen readers.
 | System | Bridge | State |
 |---|---|---|
 | Linux (X11, Wayland, SDL) | AT-SPI2 over D-Bus: Orca and every libatspi client. `src/NT/MauiNt.Accessibility/AtSpi` | works on X11 |
-| Windows | UI Automation (Narrator, NVDA, JAWS) | not yet: the backends call `PlatformAccessibility.Win32GetObject`, nothing sets it |
+| Windows | UI Automation: Narrator, NVDA, JAWS and UI test tools. `src/NT/MauiNt.Accessibility/UiAutomation` | checked under Wine, not yet on Windows |
 | macOS | NSAccessibility (VoiceOver) | not yet: the backend calls `PlatformAccessibility.MacOS`, nothing sets it |
 | Android, iOS, browser | TalkBack, VoiceOver, ARIA | not yet |
 
-An application does nothing to get the Linux bridge: `MauiNt` references `MauiNt.Accessibility`, and the desktop backends
+An application does nothing to get its system's bridge: `MauiNt` references `MauiNt.Accessibility`, and the desktop backends
 load it by name with their first window (`PlatformAccessibility.EnsureDesktopBridge`). A trimmed or Native AOT application
 keeps it too (`MauiNt.Trimming.props`). `MAUINT_ACCESSIBILITY=0`, or the `MauiNt.Accessibility` AppContext switch set to
 `false`, turns it off. `MAUINT_ACCESSIBILITY_TRACE=1` writes what the bridge does to standard error.
@@ -21,6 +21,10 @@ What an application should do is name what has no text: `SemanticProperties.Desc
 and check boxes, or `AutomationProperties.LabeledBy` with the label beside them. `MauiNt.Automation.AccessibilityAudit`
 finds the ones without (docs/TESTING.md).
 
+Both bridges are an `AccessibilityBridge`: the UI thread takes snapshots of the windows' trees, the system's threads answer
+from the latest and ask for a new one when the scene changed, actions and edits are queued to the UI thread, and events are
+the differences between two snapshots.
+
 ## Linux: AT-SPI2
 
 Ported from WPF NT's bridge, which reads automation peers where this one reads `MgSemanticNode`s. It uses the platform
@@ -28,9 +32,7 @@ layer's own D-Bus client: no native library, no package.
 
 - **Start**: in the background, the application doesn't wait. The accessibility bus is `AT_SPI_BUS_ADDRESS`, or what
   `org.a11y.Bus` on the session bus answers; without one the bridge stays off.
-- **Threads**: the UI thread takes snapshots of the windows' trees, the D-Bus thread answers from the latest and asks for a
-  new one when the scene changed. Actions and edits are queued to the UI thread. While nobody listens for events, trees are
-  read only when a client asks.
+- **Threads**: the D-Bus thread answers. While nobody listens for events, trees are read only when a client asks.
 - **Tree**: the application (named after its entry assembly), its windows, and each window's nodes. While a dialog or modal
   page is up, its window holds only that. Content scrolled out of view is in the tree without the `showing` state; a
   virtualized list has the items it has realized, with their place in the whole list (`posinset`, `setsize`).
@@ -58,3 +60,52 @@ Native AOT one for example. On Ubuntu it needs `apt-get install dbus at-spi2-cor
 - A list's `Collection` size: Orca says how many items are realized ("List with 8 items"), then each item's place.
 - Text attributes (fonts, colors), links inside a label, table headers.
 - `SetSemanticFocus`: AT-SPI has no request that moves a screen reader's cursor.
+
+## Windows: UI Automation
+
+- **Start**: the Win32 and SDL backends hand `WM_GETOBJECT` to `PlatformAccessibility.Win32GetObject`, which returns the
+  window's provider. Until a client asks for a window, nothing is read or followed.
+- **COM**: the provider interfaces are source-generated (`GeneratedComInterface`), so trimmed applications have them, and
+  Native AOT ones should. A provider holds a node's id, and reads the latest snapshot.
+- **Threads**: UI Automation calls the providers on its own threads. Events are raised on a thread of the bridge's, because
+  raising one can wait for the client.
+- **Tree**: the window, whose handle adds the title bar, and its nodes, with runtime ids that stay the same. Unnamed layouts
+  are only in the raw view.
+- **Patterns**: Invoke, Toggle, Value, RangeValue, ExpandCollapse, Selection and SelectionItem, Grid and GridItem,
+  ScrollItem, Window (dialogs), Text and Text2 with ranges (fields), and the context menu
+  (`IRawElementProviderSimple2`).
+- **Properties** beyond the usual ones: heading level, landmark, live setting, place in the set, required and invalid,
+  dialog, `LabeledBy`. The help text is the description, else the placeholder. A password's value is empty, and its text is
+  bullets.
+- **Events**: focus (also the highlighted entry of an open menu or picker list), properties, structure, text and its
+  selection, selected items, menus and dialogs that open or close, live regions, and notifications for
+  `SemanticScreenReader.Announce` (Windows 10, version 1709, or later).
+
+### Checking it
+
+`eng/NT/uia/UiaCheck` starts `samples/HelloMauiNt` and reads and drives it. On Windows:
+
+```
+dotnet publish samples/HelloMauiNt -f net10.0 -r win-x64 --self-contained -o hello
+dotnet publish eng/NT/uia/UiaCheck -r win-x64 --self-contained -o uiacheck
+uiacheck\UiaCheck.exe hello\HelloMauiNt.exe
+uiacheck\UiaCheck.exe --inside hello\HelloMauiNt.exe
+```
+
+The first run is a UI Automation client, as a screen reader is. The second runs inside the application and calls the
+providers' COM interfaces without a client. By hand: start Narrator (Ctrl+Win+Enter) or NVDA and Tab through an application,
+or look at its tree in Accessibility Insights or Inspect.
+
+It has run under Wine 9.0 only (with a font in `C:\windows\Fonts`). Wine's client can read the tree and the properties, but it
+has no patterns, no focus and no hit test, and it received none of the events: the first run skips those there and lists
+them. The second run covers them, except for the events, whose calls were read in Wine's log
+(`WINEDEBUG=trace+uiautomation`).
+
+### Not yet
+
+- **A run on Windows**, with Narrator and NVDA, and a Native AOT build there.
+- The SDL backend calls the same bridge, but was not run with it.
+- The Scroll pattern: a list scrolls by its items (ScrollItem). Items that aren't realized are not in the tree.
+- Text attributes other than read-only, and the Text pattern on labels.
+- Custom actions (swipe items). The day the keyboard is on in an open calendar, and the column of a time picker.
+- `SetSemanticFocus`: UI Automation has no request that moves a screen reader's cursor.

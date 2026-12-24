@@ -54,7 +54,7 @@ samples/HelloMauiNt on Linux (X11): a XAML page with MAUI's own controls, drawn 
 | `src/NT/MauiNt` | The host: MAUI windows, input, the UI loop and fonts on the NT platform layer; device integration (Essentials) and the MCP agent. |
 | `src/NT/MauiNt.Themes` | The theme system: Fluent, Material, Bootstrap, Breeze, Aero2, iOS and Android themes, light and dark, and the theme builder's model. |
 | `src/NT/MauiNt.Modern` | The modern controls: charts, gauges, KPIs, Kanban, Gantt, scheduler, org chart, map, query builder, command palette...; and the fluent markup layer (`Markup/`, namespace `MauiNt.Markup`, [docs/MARKUP.md](docs/MARKUP.md)) |
-| `src/NT/MauiNt.Accessibility` | The bridge from the drawn scene to the system's screen readers: AT-SPI2 on Linux ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)). |
+| `src/NT/MauiNt.Accessibility` | The bridge from the drawn scene to the system's screen readers: AT-SPI2 on Linux, UI Automation on Windows ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)). |
 | `src/NT/MauiNt.Automation` | The automation API the controls publish (actions and data) for MCP, scripts and UI tests. |
 | `src/NT/MauiNt.Runner` | `maui-nt`: runs, scripts, tests and screenshots applications, serves the remote backend and the MCP server. |
 | `src/NT/Platform` | The NT platform layer: X11, Wayland, Windows, macOS, SDL, headless, remote (browser), WebAssembly, Android and iOS backends. |
