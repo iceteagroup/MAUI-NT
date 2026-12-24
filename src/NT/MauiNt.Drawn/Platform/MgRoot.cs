@@ -1018,7 +1018,11 @@ public sealed partial class MgRoot : MgView
 			if (focusTarget is { IsFocusable: false, IsEffectivelyEnabled: true })
 				FocusLabel(focusTarget);
 			else
+			{
+				var focused = FocusedView;
 				Focus(focusTarget);
+				e.GaveFocus = FocusedView != focused;
+			}
 		}
 
 		// A touch or pen press may become a long press that opens a context flyout.

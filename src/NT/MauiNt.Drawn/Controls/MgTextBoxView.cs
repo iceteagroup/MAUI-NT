@@ -509,6 +509,7 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 			TouchFocusLost();
 		if (focused)
 		{
+			_selectionAtFocus = (_caret, _anchor);
 			_caretVisible = true;
 			StartBlink();
 		}
@@ -571,7 +572,9 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 
 	bool _selectingLines;
 	bool _dragged;
+	bool _keepsSelection;
 	Point _pressPosition;
+	(int Caret, int Anchor) _selectionAtFocus;
 
 	protected override void OnPointerPressed(MgPointerEventArgs e)
 	{
@@ -589,6 +592,7 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		_selectingLines = false;
 		_pressPosition = e.Position;
 		_dragged = false;
+		_keepsSelection = false;
 		TouchPressed(e);
 		switch (e.ClickCount)
 		{
@@ -601,6 +605,10 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 				var (lineStart, lineEnd) = _isMultiline ? LineAt(index) : (0, _text.Length);
 				Select(lineStart, lineEnd);
 				_selectingLines = true;
+				break;
+			// The application selected text in its Focused handler, which this press ran
+			case 1 when e.GaveFocus && HasSelection && _selectionAtFocus != (_caret, _anchor):
+				_keepsSelection = true;
 				break;
 			default:
 				MoveCaret(index, e.Modifiers.HasFlag(MgKeyModifiers.Shift));
@@ -706,6 +714,10 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		}
 		else
 		{
+			// A drag selects from where it began, not from the selection that the press kept
+			if (_keepsSelection)
+				MoveCaret(IndexAt(_pressPosition), extend: false);
+			_keepsSelection = false;
 			MoveCaret(index, extend: true);
 		}
 	}
