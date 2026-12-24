@@ -42,6 +42,16 @@ public class MgItemsView : MgScrollView
 	protected internal override MgSemanticCollection? SemanticCollection => CollectionInfo?.Invoke();
 
 	protected internal override bool SemanticScrollToIndex(int index) => ScrollToIndex?.Invoke(index) ?? false;
+
+	/// <summary>The user picked an item (also the one that is selected already).</summary>
+	internal event Action<object?>? ItemTapped;
+
+	internal void RaiseItemTapped(object? item) => ItemTapped?.Invoke(item);
+
+	/// <summary>The page for assistive technology where the owner knows it better than the offset does (a carousel).</summary>
+	internal Func<(int Page, int Pages)>? PageInfo { get; set; }
+
+	public override (int Page, int Pages) PagePosition => PageInfo?.Invoke() ?? base.PagePosition;
 }
 
 /// <summary>Wraps one realized item: draws the selection and hover highlight and turns a tap into a selection.</summary>
@@ -547,6 +557,7 @@ internal class ItemsEngine
 			else
 			{
 				AddItems(Read(source), null);
+				OnItemRowsAdded();
 			}
 		}
 
@@ -558,6 +569,11 @@ internal class ItemsEngine
 
 		_lastRemainingTrigger = -1;
 		UpdateOffsets(0);
+	}
+
+	/// <summary>The rows of an ungrouped source are in <see cref="Rows"/>.</summary>
+	protected virtual void OnItemRowsAdded()
+	{
 	}
 
 	// ── Measuring and arranging ─────────────────────────────────────────────
@@ -612,6 +628,19 @@ internal class ItemsEngine
 		return Horizontal ? new Size(TotalExtent, CrossExtent(height)) : new Size(cross, TotalExtent);
 	}
 
+	/// <summary>The height of a vertical list's rows, measured only until they reach <paramref name="maximum"/>.</summary>
+	public double ContentHeight(double width, double maximum)
+	{
+		Measure(width, maximum);
+		var height = 0.0;
+		for (var i = 0; i < Rows.Count && height < maximum; i++)
+		{
+			MeasureRow(i, keepRealized: false);
+			height += Gap(i) + Rows[i].Size;
+		}
+		return Math.Min(height, maximum);
+	}
+
 	double CrossExtent(double constraint) => double.IsFinite(constraint) ? constraint : 200;
 
 	public void Arrange(Size size)
@@ -646,21 +675,28 @@ internal class ItemsEngine
 
 	bool _rebuilt;
 
+	/// <summary>The scroll offset as the application knows it, and a chance to change it: a looping carousel starts over.</summary>
+	protected virtual Point OnOffsetChanged(Point offset) => offset;
+
 	public void OnScrolled(Point offset)
 	{
+		offset = OnOffsetChanged(offset);
 		RealizeVisible();
 		var view = Owner;
 		var (first, center, last) = VisibleItems();
-		view.SendScrolled(new ItemsViewScrolledEventArgs
+		if (offset != _lastOffset)
 		{
-			HorizontalOffset = offset.X,
-			VerticalOffset = offset.Y,
-			HorizontalDelta = offset.X - _lastOffset.X,
-			VerticalDelta = offset.Y - _lastOffset.Y,
-			FirstVisibleItemIndex = first,
-			CenterItemIndex = center,
-			LastVisibleItemIndex = last,
-		});
+			view.SendScrolled(new ItemsViewScrolledEventArgs
+			{
+				HorizontalOffset = offset.X,
+				VerticalOffset = offset.Y,
+				HorizontalDelta = offset.X - _lastOffset.X,
+				VerticalDelta = offset.Y - _lastOffset.Y,
+				FirstVisibleItemIndex = first,
+				CenterItemIndex = center,
+				LastVisibleItemIndex = last,
+			});
+		}
 		_lastOffset = offset;
 		CheckRemainingItems(last);
 		OnScrolledCore(offset);
@@ -710,7 +746,10 @@ internal class ItemsEngine
 		if (_arranging || Rows.Count == 0)
 		{
 			if (Rows.Count == 0)
+			{
 				ReleaseAll(recycle: true);
+				OnRealized();
+			}
 			return;
 		}
 		_arranging = true;
@@ -744,6 +783,28 @@ internal class ItemsEngine
 		finally
 		{
 			_arranging = false;
+		}
+		OnRealized();
+	}
+
+	/// <summary>The views for the current offset are realized and arranged.</summary>
+	protected virtual void OnRealized()
+	{
+	}
+
+	/// <summary>The realized views of the items, with their rows, in order.</summary>
+	protected IEnumerable<(int Row, View View)> RealizedItems()
+		=> _realized.Values.Where(r => r is { IsItem: true, View: View }).OrderBy(r => r.Key).Select(r => (r.Key.Row, (View)r.View));
+
+	/// <summary>The realized views belong to other rows now, <paramref name="by"/> rows on, that have the same items.</summary>
+	protected void MoveRealizedRows(int by)
+	{
+		var moved = _realized.Values.ToList();
+		_realized.Clear();
+		foreach (var realized in moved)
+		{
+			realized.Key = (realized.Key.Row + by, realized.Key.Cell);
+			_realized[realized.Key] = realized;
 		}
 	}
 
@@ -1105,9 +1166,7 @@ internal class ItemsEngine
 		OnItemTappedCore(item);
 	}
 
-	protected virtual void OnItemTappedCore(object? item)
-	{
-	}
+	protected virtual void OnItemTappedCore(object? item) => Node.RaiseItemTapped(item);
 
 	public void WatchSelectedItems()
 	{
@@ -1167,9 +1226,13 @@ internal class ItemsEngine
 		return groups[groupIndex].First().FirstItemIndex + index;
 	}
 
+	/// <summary>The row that a scroll to an item goes to; -1 without one.</summary>
+	protected virtual int RowOfItem(int index, bool animated)
+		=> Rows.FindIndex(r => r.Kind == RowKind.Items && index >= r.FirstItemIndex && index < r.FirstItemIndex + r.Items.Count);
+
 	protected void ScrollToItemIndex(int index, ScrollToPosition position, bool animated)
 	{
-		var rowIndex = Rows.FindIndex(r => r.Kind == RowKind.Items && index >= r.FirstItemIndex && index < r.FirstItemIndex + r.Items.Count);
+		var rowIndex = RowOfItem(index, animated);
 		if (rowIndex < 0)
 			return;
 		// Measure up to the target so its offset is exact.
@@ -1182,7 +1245,8 @@ internal class ItemsEngine
 		var row = Rows[rowIndex];
 		var size = SizeOf(rowIndex);
 		var current = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
-		var target = position switch
+		// A carousel's pages have one place only, between the peek insets.
+		var target = Owner is CarouselView ? row.Offset - Insets.Leading : position switch
 		{
 			ScrollToPosition.Start => row.Offset,
 			ScrollToPosition.Center => row.Offset - (MainLength - size) / 2,
@@ -1200,7 +1264,8 @@ internal class ItemsEngine
 
 /// <summary>
 /// CarouselView: one item per page (the viewport less PeekAreaInsets), snapping to pages on swipe, mouse drag and
-/// wheel, with Position and CurrentItem kept in step both ways.
+/// wheel, with Position and CurrentItem kept in step both ways. With Loop (the default) and more than one item it goes on
+/// from the last item to the first and back.
 /// </summary>
 public class CarouselViewHandler : ItemsViewHandler<CarouselView>
 {
@@ -1209,6 +1274,7 @@ public class CarouselViewHandler : ItemsViewHandler<CarouselView>
 		{
 			[nameof(CarouselView.ItemsLayout)] = (h, _) => h.Engine.UpdateLayoutSettings(),
 			[nameof(CarouselView.PeekAreaInsets)] = (h, _) => h.Engine.Reset(),
+			[nameof(CarouselView.Loop)] = (h, _) => h.Engine.Reset(),
 			[nameof(CarouselView.Position)] = (h, v) => ((CarouselEngine)h.Engine).ScrollToPosition(v.Position, v.IsScrollAnimated),
 			[nameof(CarouselView.CurrentItem)] = (h, v) => ((CarouselEngine)h.Engine).ScrollToItem(v.CurrentItem, v.IsScrollAnimated),
 			[nameof(CarouselView.IsSwipeEnabled)] = (h, v) => h.PlatformView.InputTransparent = !v.IsSwipeEnabled,
@@ -1236,6 +1302,7 @@ public class CarouselViewHandler : ItemsViewHandler<CarouselView>
 	{
 		base.ConnectHandler(platformView);
 		platformView.DragReleased = velocity => ((CarouselEngine)Engine).OnDragReleased(velocity);
+		platformView.PageInfo = () => ((CarouselEngine)Engine).PageInfo;
 		platformView.ScrollFinished += OnScrollFinished;
 	}
 
@@ -1274,7 +1341,114 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 
 	double PageStride => PageSize + ItemSpacing;
 
-	int CurrentPage => FlatItems.Count == 0 ? -1 : (int)Math.Clamp(Math.Round((Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y) / PageStride), 0, FlatItems.Count - 1);
+	double Offset => Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+
+	// ── Looping ─────────────────────────────────────────────────────────────
+	// The rows before the first item and after the last repeat the items from the other end. When a scroll gets there, it goes
+	// on at the same item's own row, one round away; the realized views move along, so nothing is seen of it.
+
+	/// <summary>How many rows are repeated on each side: more than are ever visible at once.</summary>
+	const int LoopRows = 8;
+
+	int _loopRows;
+
+	/// <summary>The row at the offset. Each row is a page.</summary>
+	int CurrentRow => FlatItems.Count == 0 ? -1 : (int)Math.Clamp(Math.Round(Offset / PageStride), 0, Rows.Count - 1);
+
+	/// <summary>The index of the current row's item.</summary>
+	int CurrentPage => CurrentRow is >= 0 and var row ? Rows[row].FirstItemIndex : -1;
+
+	public (int Page, int Pages) PageInfo => (Math.Max(0, _position) + 1, Math.Max(1, FlatItems.Count));
+
+	protected override void OnItemRowsAdded()
+	{
+		var count = Rows.Count;
+		_loopRows = Carousel.Loop && count > 1 ? LoopRows : 0;
+		if (_loopRows == 0)
+			return;
+		Row Copy(int index)
+		{
+			var row = Rows[(index % count + count) % count];
+			return new Row { Kind = row.Kind, Items = row.Items, FirstItemIndex = row.FirstItemIndex };
+		}
+		var before = Enumerable.Range(-LoopRows, LoopRows).Select(Copy).ToList();
+		var after = Enumerable.Range(count, LoopRows).Select(Copy).ToList();
+		Rows.InsertRange(0, before);
+		Rows.AddRange(after);
+	}
+
+	protected override Point OnOffsetChanged(Point offset)
+	{
+		if (_loopRows == 0)
+			return offset;
+		var count = FlatItems.Count;
+		var row = CurrentRow;
+		var rounds = row < _loopRows ? 1 : row >= _loopRows + count ? -1 : 0;
+		if (rounds != 0 && !IsArrangePending)
+		{
+			// (a few items are repeated several times over)
+			while (row + rounds * count < _loopRows || row + rounds * count >= _loopRows + count)
+				rounds += Math.Sign(rounds);
+			var by = rounds * count;
+			Node.MoveOffset(Horizontal ? by * PageStride : 0, Horizontal ? 0 : by * PageStride);
+			MoveRealizedRows(by);
+		}
+		// For the application the first item is at 0.
+		var first = _loopRows * PageStride;
+		return Horizontal ? new Point(Node.ScrollOffset.X - first, 0) : new Point(0, Node.ScrollOffset.Y - first);
+	}
+
+	/// <summary>An animated scroll takes the shorter way, past the last or the first item where that is shorter.</summary>
+	protected override int RowOfItem(int index, bool animated)
+	{
+		if (index < 0 || index >= FlatItems.Count)
+			return -1;
+		var own = _loopRows + index;
+		if (_loopRows == 0 || !animated)
+			return own;
+		var current = CurrentRow;
+		return new[] { own, own - FlatItems.Count, own + FlatItems.Count }
+			.Where(row => row >= 0 && row < Rows.Count)
+			.MinBy(row => Math.Abs(row - current));
+	}
+
+	// ── Visible views and visual states ─────────────────────────────────────
+
+	protected override void OnRealized()
+	{
+		if (IsArrangePending)
+			return;
+		var current = CurrentRow;
+		var visible = new List<View>();
+		foreach (var (row, view) in RealizedItems())
+		{
+			VisualStateManager.GoToState(view, (row - current) switch
+			{
+				0 => CarouselView.CurrentItemVisualState,
+				-1 => CarouselView.PreviousItemVisualState,
+				1 => CarouselView.NextItemVisualState,
+				_ => CarouselView.DefaultItemVisualState,
+			});
+			var start = Rows[row].Offset - Offset;
+			if (start < MainLength - 0.5 && start + PageSize > 0.5)
+				visible.Add(view);
+		}
+
+		var views = Carousel.VisibleViews;
+		for (var i = views.Count - 1; i >= 0; i--)
+		{
+			if (!visible.Contains(views[i]))
+				views.RemoveAt(i);
+		}
+		for (var i = 0; i < visible.Count; i++)
+		{
+			var at = views.IndexOf(visible[i]);
+			if (at < 0)
+				views.Insert(Math.Min(i, views.Count), visible[i]);
+			else if (at != i && i < views.Count)
+				views.Move(at, i);
+		}
+	}
 
 	public void ScrollToPosition(int position, bool animated)
 	{
@@ -1380,16 +1554,16 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 		timer.Tick += (_, _) =>
 		{
 			_scrollTarget = -1;
-			SnapTo(CurrentPage);
+			SnapTo(CurrentRow);
 		};
 		return timer;
 	}
 
-	void SnapTo(int page)
+	void SnapTo(int row)
 	{
-		if (page < 0)
+		if (row < 0)
 			return;
-		var target = page * PageStride;
+		var target = row * PageStride;
 		if (Horizontal)
 			Node.ScrollTo(target, 0, true);
 		else
@@ -1399,11 +1573,9 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 	public bool OnDragReleased(Vector2 velocity)
 	{
 		var speed = Horizontal ? velocity.X : velocity.Y;
-		var offset = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
-		var exact = offset / PageStride;
-		var page = Math.Abs(speed) > 300 ? (speed > 0 ? Math.Ceiling(exact) : Math.Floor(exact)) : Math.Round(exact);
-		SnapTo((int)Math.Clamp(page, 0, Math.Max(0, FlatItems.Count - 1)));
+		var exact = Offset / PageStride;
+		var row = Math.Abs(speed) > 300 ? (speed > 0 ? Math.Ceiling(exact) : Math.Floor(exact)) : Math.Round(exact);
+		SnapTo((int)Math.Clamp(row, 0, Math.Max(0, Rows.Count - 1)));
 		return true;
 	}
-
 }

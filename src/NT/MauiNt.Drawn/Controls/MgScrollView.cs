@@ -151,7 +151,7 @@ public class MgScrollView : MgView
 
 
 	/// <summary>"Page 2 of 5" style position for assistive technology after a page scroll (1-based page, page count).</summary>
-	public (int Page, int Pages) PagePosition
+	public virtual (int Page, int Pages) PagePosition
 	{
 		get
 		{
@@ -181,6 +181,20 @@ public class MgScrollView : MgView
 	{
 		base.OnSizeChanged();
 		Clamp();
+	}
+
+	/// <summary>
+	/// Moves the offset without scrolling: the same content is at the new place (a looping carousel that starts over). A drag
+	/// or an animation goes on from there.
+	/// </summary>
+	internal void MoveOffset(double dx, double dy)
+	{
+		Point Moved(Point p) => new(p.X + dx, p.Y + dy);
+		ChildrenOffset = Moved(ChildrenOffset);
+		_offsetAtPress = Moved(_offsetAtPress);
+		if (_animation is { } a)
+			_animation = a with { From = Moved(a.From), To = Moved(a.To) };
+		Invalidate();
 	}
 
 	/// <summary>Scrolls to an offset, animated or at once; <see cref="ScrollFinished"/> follows.</summary>
