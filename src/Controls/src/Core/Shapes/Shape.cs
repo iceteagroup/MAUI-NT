@@ -353,6 +353,102 @@ namespace Microsoft.Maui.Controls.Shapes
 
 		internal void TransformPathForBounds(PathF path, Graphics.Rect viewBounds, double strokeInset)
 		{
+			// TODO: not using this.GetPath().Bounds.Size;
+			//       since default GetBoundsByFlattening(0.001) returns incorrect results for curves
+			RectF pathBounds = path.GetBoundsByFlattening(1);
+
+			viewBounds.X += strokeInset / 2;
+			viewBounds.Y += strokeInset / 2;
+			viewBounds.Width -= strokeInset;
+			viewBounds.Height -= strokeInset;
+
+			Matrix3x2 transform;
+
+			if (Aspect == Stretch.None)
+			{
+				float translateX = 0;
+				float translateY = 0;
+
+				// Check if path needs to be shifted right to fit within view bounds (left edge)
+				if (viewBounds.Left > pathBounds.Left)
+				{
+					translateX = (float)(viewBounds.Left - pathBounds.Left);
+				}
+				// Check if path needs to be shifted left to fit within view bounds (right edge)
+				else if (pathBounds.Right > viewBounds.Right)
+				{
+					translateX = (float)(viewBounds.Right - pathBounds.Right);
+				}
+
+				// Check if path needs to be shifted down to fit within view bounds (top edge)
+				if (viewBounds.Top > pathBounds.Top)
+				{
+					translateY = (float)(viewBounds.Top - pathBounds.Top);
+				}
+				// Check if path needs to be shifted up to fit within view bounds (bottom edge)
+				else if (pathBounds.Bottom > viewBounds.Bottom)
+				{
+					translateY = (float)(viewBounds.Bottom - pathBounds.Bottom);
+				}
+
+				if (translateX != 0 || translateY != 0)
+				{
+					transform = Matrix3x2.CreateTranslation(translateX, translateY);
+				}
+				else
+				{
+					transform = Matrix3x2.Identity;
+				}
+			}
+			else
+			{
+				transform = Matrix3x2.Identity;
+
+				float calculatedWidth = (float)(viewBounds.Width / pathBounds.Width);
+				float calculatedHeight = (float)(viewBounds.Height / pathBounds.Height);
+
+				float widthScale = float.IsNaN(calculatedWidth) || float.IsInfinity(calculatedWidth) ? 0 : calculatedWidth;
+				float heightScale = float.IsNaN(calculatedHeight) || float.IsInfinity(calculatedHeight) ? 0 : calculatedHeight;
+
+				switch (Aspect)
+				{
+					case Stretch.None:
+						break;
+
+					case Stretch.Fill:
+						transform *= Matrix3x2.CreateScale(widthScale, heightScale);
+
+						transform *= Matrix3x2.CreateTranslation(
+							(float)(viewBounds.Left - widthScale * pathBounds.Left),
+							(float)(viewBounds.Top - heightScale * pathBounds.Top));
+						break;
+
+					case Stretch.Uniform:
+						float minScale = Math.Min(widthScale, heightScale);
+
+						transform *= Matrix3x2.CreateScale(minScale, minScale);
+
+						transform *= Matrix3x2.CreateTranslation(
+							(float)(viewBounds.Left - minScale * pathBounds.Left +
+							(viewBounds.Width - minScale * pathBounds.Width) / 2),
+							(float)(viewBounds.Top - minScale * pathBounds.Top +
+							(viewBounds.Height - minScale * pathBounds.Height) / 2));
+						break;
+
+					case Stretch.UniformToFill:
+						float maxScale = Math.Max(widthScale, heightScale);
+
+						transform *= Matrix3x2.CreateScale(maxScale, maxScale);
+
+						transform *= Matrix3x2.CreateTranslation(
+							(float)(viewBounds.Left - maxScale * pathBounds.Left),
+							(float)(viewBounds.Top - maxScale * pathBounds.Top));
+						break;
+				}
+			}
+
+			if (!transform.IsIdentity)
+				path.Transform(transform);
 		}
 
 		protected override void OnBindingContextChanged()
@@ -399,6 +495,7 @@ namespace Microsoft.Maui.Controls.Shapes
 			result.Height = boundsByFlattening.Height;
 			result.Width = boundsByFlattening.Width;
 
+			var hasMargin = this is Line or Path or Polyline;
 			var strokeInset = GetPathStrokeInset();
 			widthConstraint -= strokeInset;
 			heightConstraint -= strokeInset;
@@ -428,11 +525,14 @@ namespace Microsoft.Maui.Controls.Shapes
 					break;
 
 				case Stretch.Uniform:
-					double minScale = Math.Min(scaleX, scaleY);
-					if (!double.IsInfinity(minScale))
+					// The requested size and the limits of the layout decide. An unlimited direction follows the other.
+					var uniformScale = Math.Min(
+						GetUniformScale(result.Width, WidthRequest, widthConstraint, hasMargin ? Margin.HorizontalThickness : 0, strokeInset),
+						GetUniformScale(result.Height, HeightRequest, heightConstraint, hasMargin ? Margin.VerticalThickness : 0, strokeInset));
+					if (!double.IsInfinity(uniformScale))
 					{
-						result.Height *= minScale;
-						result.Width *= minScale;
+						result.Height *= uniformScale;
+						result.Width *= uniformScale;
 					}
 					break;
 
@@ -451,13 +551,27 @@ namespace Microsoft.Maui.Controls.Shapes
 
 			result.Height += strokeInset;
 			result.Width += strokeInset;
-			if (this is Line or Path or Polyline)
+			if (Aspect == Stretch.Uniform)
+			{
+				if (WidthRequest >= 0)
+					result.Width = WidthRequest;
+				if (HeightRequest >= 0)
+					result.Height = HeightRequest;
+			}
+			if (hasMargin)
 			{
 				result.Height += Margin.VerticalThickness;
 				result.Width += Margin.HorizontalThickness;
 			}
 
 			return result;
+		}
+
+		// How much the path can grow or shrink in one direction. The constraint is already without the stroke.
+		static double GetUniformScale(double pathSize, double request, double constraint, double margin, double strokeInset)
+		{
+			var available = request >= 0 ? request - strokeInset : constraint - margin;
+			return pathSize > 0 ? Math.Max(0, available) / pathSize : double.PositiveInfinity;
 		}
 
 		internal virtual double WidthForPathComputation
