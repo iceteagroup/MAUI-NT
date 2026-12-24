@@ -64,6 +64,7 @@ public class NavigationPageHandler : MgViewHandler<IStackNavigationView, MgNavig
 	{
 		platformView.Bar.Leading.Clicked -= OnLeading;
 		platformView.KeyDown -= OnKeyDown;
+		platformView.Bar.SetToolbarItems([]);
 		Watch(null);
 		base.DisconnectHandler(platformView);
 	}
