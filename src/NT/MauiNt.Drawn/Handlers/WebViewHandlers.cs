@@ -10,6 +10,8 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 	public static IPropertyMapper<IWebView, WebViewHandler> Mapper =
 		new PropertyMapper<IWebView, WebViewHandler>(MgViewHandler.ViewMapper)
 		{
+			// Before the source: it applies to the first page too.
+			[nameof(IWebView.UserAgent)] = MapUserAgent,
 			[nameof(IWebView.Source)] = MapSource,
 		};
 
@@ -36,7 +38,11 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 		var host = MauiContext?.Services.GetService(typeof(IMgWindowHost)) as IMgNativeViews;
 		var web = host?.CreateWebView();
 		if (web is not null)
+		{
+			web.Navigating += OnNavigating;
 			web.Navigated += OnNavigated;
+			web.HistoryChanged += OnHistoryChanged;
+		}
 		platformView.Native = web;
 	}
 
@@ -45,21 +51,43 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 	{
 		if (platformView.Native is IMgWebView web)
 		{
+			web.Navigating -= OnNavigating;
 			web.Navigated -= OnNavigated;
+			web.HistoryChanged -= OnHistoryChanged;
 			web.Dispose();
 		}
 		platformView.Native = null;
 		base.DisconnectHandler(platformView);
 	}
 
-	void OnNavigated(object? sender, string? url)
+	void OnNavigating(object? sender, MgWebNavigating e)
 	{
 		if (CurrentView is { } view)
-			view.Navigated(WebNavigationEvent.NewPage, url ?? "", WebNavigationResult.Success);
+			e.Cancel = view.Navigating(e.Kind, e.Url);
+	}
+
+	void OnNavigated(object? sender, MgWebNavigated e) => CurrentView?.Navigated(e.Kind, e.Url, e.Result);
+
+	void OnHistoryChanged(object? sender, EventArgs e)
+	{
+		if (CurrentView is not { } view || Web is not { } web)
+			return;
+		view.CanGoBack = web.CanGoBack;
+		view.CanGoForward = web.CanGoForward;
 	}
 
 	protected override Size MeasureNative(double widthConstraint, double heightConstraint)
 		=> new(double.IsFinite(widthConstraint) ? widthConstraint : 300, double.IsFinite(heightConstraint) ? heightConstraint : 150);
+
+	public static void MapUserAgent(WebViewHandler handler, IWebView view)
+	{
+		if (handler.Web is not { } web)
+			return;
+		if (view.UserAgent is { } agent)
+			web.UserAgent = agent;
+		else if (web.UserAgent is { } engines)
+			view.UserAgent = engines;
+	}
 
 	public static void MapSource(WebViewHandler handler, IWebView view)
 	{

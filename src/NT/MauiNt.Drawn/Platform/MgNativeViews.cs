@@ -15,8 +15,20 @@ public interface IMgNativeView : IDisposable
 
 public interface IMgWebView : IMgNativeView
 {
-	/// <summary>A page finished loading (the URL when the host can tell, cross-origin pages hide it).</summary>
-	event EventHandler<string?>? Navigated;
+	/// <summary>A page is about to load, before the host asks for it; <see cref="MgWebNavigating.Cancel"/> keeps the page that is shown.</summary>
+	event EventHandler<MgWebNavigating>? Navigating;
+
+	/// <summary>A page finished loading, failed or was canceled (cross-origin pages hide their URL from some hosts).</summary>
+	event EventHandler<MgWebNavigated>? Navigated;
+
+	/// <summary><see cref="CanGoBack"/> or <see cref="CanGoForward"/> may have changed.</summary>
+	event EventHandler? HistoryChanged;
+
+	bool CanGoBack { get; }
+	bool CanGoForward { get; }
+
+	/// <summary>The browser's user agent; null before the engine knows it. Applies from the next page on.</summary>
+	string? UserAgent { get; set; }
 
 	void LoadUrl(string url);
 	void LoadHtml(string html, string? baseUrl);
@@ -24,6 +36,22 @@ public interface IMgWebView : IMgNativeView
 	void GoForward();
 	void Reload();
 	Task<string?> EvaluateJavaScriptAsync(string script);
+}
+
+/// <summary>A navigation that <see cref="IMgWebView.Navigating"/> can call off.</summary>
+public sealed class MgWebNavigating(WebNavigationEvent kind, string url) : EventArgs
+{
+	public WebNavigationEvent Kind { get; } = kind;
+	public string Url { get; } = url;
+	public bool Cancel { get; set; }
+}
+
+/// <summary>The end of a navigation (<see cref="IMgWebView.Navigated"/>).</summary>
+public sealed class MgWebNavigated(WebNavigationEvent kind, string url, WebNavigationResult result) : EventArgs
+{
+	public WebNavigationEvent Kind { get; } = kind;
+	public string Url { get; } = url;
+	public WebNavigationResult Result { get; } = result;
 }
 
 /// <summary>A web view showing the app's own page with .NET MAUI's window.HybridWebView bridge.</summary>

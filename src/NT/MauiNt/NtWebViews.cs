@@ -4,6 +4,8 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Maui;
 using Microsoft.Maui.Platform.MauiGraphics;
 using Microsoft.Maui.Platform.MauiGraphics.Controls;
 using MauiNt.Platform.Web;
@@ -85,6 +87,8 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 		if (!_disposed)
 			action();
 	});
+
+	protected bool IsUiThread => _loop.IsUiThread;
 
 	// ── IMgNativeView ────────────────────────────────────────────────────────
 
@@ -201,7 +205,9 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 	{
 	}
 
-	public void OnHistoryChanged(bool canGoBack, bool canGoForward)
+	public void OnHistoryChanged(bool canGoBack, bool canGoForward) => OnUi(() => HistoryChange(canGoBack, canGoForward));
+
+	protected virtual void HistoryChange(bool canGoBack, bool canGoForward)
 	{
 	}
 
@@ -209,7 +215,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 	{
 	}
 
-	public void OnNavigationCompleted(ulong navigationId, bool success, int httpStatusCode, PlatformWebError error)
+	public virtual void OnNavigationCompleted(ulong navigationId, bool success, int httpStatusCode, PlatformWebError error)
 		=> OnUi(() => NavigationCompleted(success, error));
 
 	protected abstract void NavigationCompleted(bool success, PlatformWebError error);
@@ -303,23 +309,126 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient
 /// <summary>A MAUI WebView's page.</summary>
 internal sealed class NtPlainWebView : NtWebView, IMgWebView
 {
+	// The navigations under way, by the engine's id: what asked for them, and their address.
+	readonly ConcurrentDictionary<ulong, (WebNavigationEvent Kind, string Url)> _navigations = new();
+	WebNavigationEvent _asked = WebNavigationEvent.NewPage;
+	string? _userAgent;
 	string? _source;
 
 	internal NtPlainWebView(IPlatformWindow window) : base(window, false)
 	{
 	}
 
-	public event EventHandler<string?>? Navigated;
+	public event EventHandler<MgWebNavigating>? Navigating;
 
-	public void LoadUrl(string url) => View.Navigate(url);
+	public event EventHandler<MgWebNavigated>? Navigated;
 
-	public void LoadHtml(string html, string? baseUrl) => View.LoadHtml(html);
+	public event EventHandler? HistoryChanged;
 
-	public void GoBack() => View.GoBack();
+	public bool CanGoBack { get; private set; }
 
-	public void GoForward() => View.GoForward();
+	public bool CanGoForward { get; private set; }
 
-	public void Reload() => View.Reload();
+	public string? UserAgent
+	{
+		get => _userAgent ?? (View.UserAgent is { Length: > 0 } agent ? agent : null);
+		set
+		{
+			if (value is null || value == UserAgent)
+				return;
+			_userAgent = value;
+			View.ApplySettings(new PlatformWebSettings { UserAgent = value });
+		}
+	}
+
+	public void LoadUrl(string url) => Go(WebNavigationEvent.NewPage, () => View.Navigate(url));
+
+	public void LoadHtml(string html, string? baseUrl) => Go(WebNavigationEvent.NewPage, () => View.LoadHtml(WithBase(html, baseUrl)));
+
+	public void GoBack()
+	{
+		if (CanGoBack)
+			Go(WebNavigationEvent.Back, View.GoBack);
+	}
+
+	public void GoForward()
+	{
+		if (CanGoForward)
+			Go(WebNavigationEvent.Forward, View.GoForward);
+	}
+
+	public void Reload() => Go(WebNavigationEvent.Refresh, View.Reload);
+
+	void Go(WebNavigationEvent kind, Action navigate)
+	{
+		_asked = kind;
+		navigate();
+	}
+
+	/// <summary>The page with a base element, which relative addresses in it follow; a page with its own keeps that.</summary>
+	internal static string WithBase(string html, string? baseUrl)
+	{
+		if (string.IsNullOrEmpty(baseUrl) || Regex.IsMatch(html, @"<base\s", RegexOptions.IgnoreCase))
+			return html;
+		var element = $"<base href=\"{System.Net.WebUtility.HtmlEncode(baseUrl)}\">";
+		// In the head, else before what isn't the document type (text before that would put the page in quirks mode).
+		foreach (var place in new[] { @"<head(\s[^>]*)?>", @"<html(\s[^>]*)?>", @"^\s*<!doctype[^>]*>" })
+		{
+			if (Regex.Match(html, place, RegexOptions.IgnoreCase) is { Success: true } match)
+				return html.Insert(match.Index + match.Length, element);
+		}
+		return element + html;
+	}
+
+	// The engines wait for the answer, except that WebView2 needs it at once; it asks on the UI thread.
+	public override void OnNavigationStarting(PlatformWebNavigation navigation, Action<bool> decide)
+	{
+		if (!navigation.IsMainFrame)
+			decide(true);
+		else if (IsUiThread)
+			Decide();
+		else
+			OnUi(Decide);
+
+		void Decide()
+		{
+			// A redirect goes on with what asked for the page.
+			var kind = _navigations.TryGetValue(navigation.Id, out var known) ? known.Kind : _asked;
+			_asked = WebNavigationEvent.NewPage;
+			_navigations[navigation.Id] = (kind, navigation.Uri);
+			var e = new MgWebNavigating(kind, navigation.Uri);
+			try
+			{
+				Navigating?.Invoke(this, e);
+			}
+			finally
+			{
+				decide(!e.Cancel);
+			}
+		}
+	}
+
+	public override void OnNavigationCompleted(ulong navigationId, bool success, int httpStatusCode, PlatformWebError error) => OnUi(() =>
+	{
+		// Android's WebView doesn't announce a step in the history: what was asked for tells.
+		var (kind, url) = _navigations.TryRemove(navigationId, out var known) ? known : (_asked, _source ?? "");
+		_asked = WebNavigationEvent.NewPage;
+		var result = success
+			? WebNavigationResult.Success
+			: error switch
+			{
+				PlatformWebError.OperationCanceled => WebNavigationResult.Cancel,
+				PlatformWebError.Timeout => WebNavigationResult.Timeout,
+				_ => WebNavigationResult.Failure,
+			};
+		Navigated?.Invoke(this, new MgWebNavigated(kind, success ? _source ?? url : url, result));
+	});
+
+	protected override void HistoryChange(bool canGoBack, bool canGoForward)
+	{
+		(CanGoBack, CanGoForward) = (canGoBack, canGoForward);
+		HistoryChanged?.Invoke(this, EventArgs.Empty);
+	}
 
 	// The script's value as the native platforms give it (a string's text, other values as JSON): WebView wraps the
 	// caller's script in JSON.stringify and takes the quotes off.
@@ -343,8 +452,6 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 
 	protected override void NavigationCompleted(bool success, PlatformWebError error)
 	{
-		if (success)
-			Navigated?.Invoke(this, _source);
 	}
 }
 
