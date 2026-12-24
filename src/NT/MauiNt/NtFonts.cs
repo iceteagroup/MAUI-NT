@@ -29,6 +29,8 @@ internal sealed class NtFontProvider : IMgFontProvider
 	static readonly string[] Serif = ["Noto Serif", "DejaVu Serif", "Liberation Serif", "Times New Roman", "Georgia", "Times", "FreeSerif"];
 	static readonly string[] Monospace = ["Cascadia Mono", "Consolas", "SF Mono", "Menlo", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", "Courier New", "FreeMono", "Droid Sans Mono", "Cutive Mono"];
 
+	static readonly string s_ownDirectory = Path.Combine(AppContext.BaseDirectory, "Fonts");
+
 	public NtFontProvider(IReadOnlyList<string> directories) => _directories = directories;
 
 	sealed record FontEntry(string Path, int Index, string Family, string? TypographicFamily, int Weight, bool Italic, bool Color);
@@ -124,7 +126,10 @@ internal sealed class NtFontProvider : IMgFontProvider
 			return face;
 		try
 		{
-			face = Typeface.FromFile(entry.Path, entry.Index);
+			// The application's own fonts are copied: a build or an update may overwrite them in place while it runs.
+			face = entry.Path.StartsWith(s_ownDirectory, StringComparison.Ordinal)
+				? Typeface.FromData(File.ReadAllBytes(entry.Path), entry.Index)
+				: Typeface.FromFile(entry.Path, entry.Index);
 		}
 		catch (Exception)
 		{
@@ -140,7 +145,7 @@ internal sealed class NtFontProvider : IMgFontProvider
 	{
 		var entries = new List<FontEntry>();
 		var seen = new HashSet<string>(StringComparer.Ordinal);
-		foreach (var directory in _directories.Append(Path.Combine(AppContext.BaseDirectory, "Fonts")))
+		foreach (var directory in _directories.Append(s_ownDirectory))
 		{
 			if (!Directory.Exists(directory))
 				continue;

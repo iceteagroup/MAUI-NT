@@ -96,6 +96,9 @@ public sealed unsafe class Typeface
 	/// <summary>The whole font file (a collection: with every face, this one at <see cref="FaceIndex"/>), in memory that lives as long as the app.</summary>
 	public ReadOnlySpan<byte> Data => new(_data.Pointer, _data.Length);
 
+	/// <summary>This face as a font file of its own: <see cref="Data"/>, or the face copied out of its collection.</summary>
+	internal ReadOnlySpan<byte> GetFaceData() => IsCollection(Data) ? ExtractFace(Data, FaceIndex) : Data;
+
 	/// <summary>The HarfBuzz font at this instance's variations, scaled to font units.</summary>
 	public HbFont HarfBuzzFont => _font;
 
@@ -185,7 +188,8 @@ public sealed unsafe class Typeface
 	/// <summary>
 	/// Loads a face of a font file, or null when there is none HarfBuzz can read. The file is mapped, not copied: only the
 	/// parts text uses take memory, which the system shares with other applications and can take back. A collection's
-	/// face is read in place (<see cref="FaceIndex"/>).
+	/// face is read in place (<see cref="FaceIndex"/>). For files nobody writes to while the application runs: Windows
+	/// refuses to overwrite a mapped file, and elsewhere reading one that was cut short ends the process.
 	/// </summary>
 	public static Typeface? FromFile(string path, int index = 0)
 	{
