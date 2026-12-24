@@ -23,7 +23,9 @@ namespace Microsoft.Maui.Graphics.Text
 		{
 			if (attributedText != null && !string.IsNullOrEmpty(attributedText.Text))
 			{
-				bool encode = attributedText.Text.IndexOf("]]", StringComparison.Ordinal) != -1;
+				// An XML reader turns \r\n and \r into \n, also in CDATA, which would move the runs
+				bool encode = attributedText.Text.IndexOf("]]", StringComparison.Ordinal) != -1
+					|| attributedText.Text.IndexOf("\r", StringComparison.Ordinal) != -1;
 
 				writer.Write($"<{XmlNames.AttributedText}>");
 				if (encode)

@@ -64,7 +64,8 @@ namespace Microsoft.Maui.Graphics.Text
 			var textLength = text.Length;
 			_runs.Optimize(textLength);
 
-			return new AttributedText(text, _runs, true);
+			// A copy, because the next Read clears the list
+			return new AttributedText(text, new List<IAttributedTextRun>(_runs), true);
 		}
 
 		protected void ElementStarted()
