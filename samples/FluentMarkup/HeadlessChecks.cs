@@ -37,6 +37,7 @@ static class HeadlessChecks
 			Check("Type types into the entry", app.Find<Entry>("NameEntry").Text == "Linus");
 			app.Click("OkButton");
 			Check("Click runs the handler", app.Find<Label>("Status").Text == "Hello, Linus");
+			ToolbarThemeChecks.Run(app, Check);
 
 			try
 			{
