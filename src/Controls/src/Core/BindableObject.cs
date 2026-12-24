@@ -834,6 +834,9 @@ namespace Microsoft.Maui.Controls
 		// some properties have the new context's values and others still the old one's.
 		private protected bool IsApplyingBindingContext { get; private set; }
 
+		// Whether a property that was just set is going through its binding. What the source sets meanwhile is its answer.
+		private protected bool IsApplyingBinding => _applying;
+
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		void ApplyBinding(BindablePropertyContext context, bool fromBindingContextChanged)
 		{
