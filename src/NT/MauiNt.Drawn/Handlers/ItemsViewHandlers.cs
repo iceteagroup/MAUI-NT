@@ -755,8 +755,11 @@ internal class ItemsEngine
 		if (_arranging || _resetPending || !_realized.TryGetValue(realized.Key, out var current) || current != realized)
 			return;
 		var row = Rows[realized.Key.Row];
-		if (row.Kind == RowKind.Empty || !double.IsNaN(ItemMainSize(row)))
+		if (!double.IsNaN(ItemMainSize(row)))
 			return;
+		// The empty view takes what the header and the footer leave.
+		if (Rows.FirstOrDefault(r => r.Kind == RowKind.Empty) is { } empty)
+			empty.Size = double.NaN;
 		if (row.Kind == RowKind.Items && Owner is StructuredItemsView { ItemSizingStrategy: ItemSizingStrategy.MeasureFirstItem })
 		{
 			// Every item has the first one's size: only that one counts, and then for all of them.
@@ -826,7 +829,7 @@ internal class ItemsEngine
 		var row = Rows[index];
 		if (row.Kind == RowKind.Empty)
 		{
-			row.Size = MainLength > 1 ? MainLength : 200;
+			row.Size = EmptySize(index);
 			return;
 		}
 		var fixedSize = ItemMainSize(row);
@@ -860,6 +863,29 @@ internal class ItemsEngine
 			_measuredFirst = size;
 			_estimate = Math.Max(1, size);
 		}
+	}
+
+	/// <summary>The empty view takes the space that the header and the footer leave, or more when its content needs it.</summary>
+	double EmptySize(int index)
+	{
+		var needed = 0.0;
+		if (Realize(index, 0) is { } realized)
+		{
+			var measured = Horizontal ? realized.View.Measure(double.PositiveInfinity, _cross) : realized.View.Measure(_cross, double.PositiveInfinity);
+			needed = Horizontal ? measured.Width : measured.Height;
+		}
+		if (MainLength <= 1)
+			return Math.Max(200, needed);
+		var others = 0.0;
+		for (var i = 0; i < Rows.Count; i++)
+		{
+			if (i == index)
+				continue;
+			if (double.IsNaN(Rows[i].Size))
+				MeasureRow(i, keepRealized: true);
+			others += Rows[i].Size;
+		}
+		return Math.Max(MainLength - others - Insets.Leading - Insets.Trailing, needed);
 	}
 
 	double _measuredFirst;
