@@ -7,6 +7,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using MauiNt.Platform.Windowing;
 using static MauiNt.Platform.Web.WebKitGtk.WebKitApi;
@@ -61,6 +62,15 @@ internal sealed unsafe class WebKitGtkView : IPlatformWebView
     private string _statusText = "";
     private bool _disposed;
 
+    // Input (GTK thread; the drag's answer is awaited on the UI thread).
+    private const int DragAnswerMilliseconds = 50;
+    private const int DropAnswerMilliseconds = 500;
+    private readonly WebKitGtkInputMethod _inputMethod;
+    private readonly ManualResetEventSlim _dragAnswered = new(true);
+    private volatile IPlatformWebInputClient? _inputClient;
+    private volatile int _dragEffect;
+    private WebKitGtkDrop? _drop;
+
     internal WebKitGtkView(WebKitGtkContext context, IPlatformWebViewClient client)
     {
         _context = context;
@@ -76,6 +86,7 @@ internal sealed unsafe class WebKitGtkView : IPlatformWebView
 
         Connect(_contentManager, "script-message-received::" + MessageHandler, (nint)(delegate* unmanaged<nint, nint, nint, void>)&OnScriptMessage, self);
         AddScript(PlatformWeb.BridgeScript("function(m){window.webkit.messageHandlers." + MessageHandler + ".postMessage(m);}"));
+        AddScript(WebKitGtkDragScript.Source(MessageHandler));
 
         // g_object_new (WEBKIT_TYPE_WEB_VIEW, "web-context", context, "user-content-manager", manager)
         byte[] contextName = Utf8("web-context"), managerName = Utf8("user-content-manager");
@@ -119,6 +130,11 @@ internal sealed unsafe class WebKitGtkView : IPlatformWebView
         Connect(_view, "create", (nint)(delegate* unmanaged<nint, nint, nint, nint>)&OnCreate, self);
         Connect(_view, "close", (nint)(delegate* unmanaged<nint, nint, void>)&OnClose, self);
         Connect(webkit_web_view_get_back_forward_list(_view), "changed", (nint)(delegate* unmanaged<nint, nint, nint, nint, void>)&OnHistoryChanged, self);
+
+        _inputMethod = new WebKitGtkInputMethod(
+            _view,
+            (x, y, width, height) => _inputClient?.OnCaretMoved(new PlatformWebRect(x / _scale, y / _scale, width / _scale, height / _scale)),
+            () => _inputClient?.OnCompositionReset());
 
         _window = gtk_offscreen_window_new();
         Connect(_window, "damage-event", (nint)(delegate* unmanaged<nint, nint, nint, int>)&OnDamage, self);
@@ -660,6 +676,17 @@ internal sealed unsafe class WebKitGtkView : IPlatformWebView
             {
                 _client.OnDomContentLoaded(_currentNavigation);
             }
+            else if (kind == "drag")
+            {
+                if (WebKitGtkDragScript.Read(root, _zoom) is { } drag && _inputClient is { } input)
+                {
+                    input.OnDragStarted(drag);
+                }
+                else
+                {
+                    EndDragCore(PlatformDragEffects.None);
+                }
+            }
             else if (kind == "message" && _settings.WebMessageEnabled)
             {
                 // The page the view shows, as WebKit knows it, not the page's own claim (u): a page can post the bridge's
@@ -667,8 +694,9 @@ internal sealed unsafe class WebKitGtkView : IPlatformWebView
                 _client.OnWebMessage(root.GetProperty("d").GetString() ?? "null", FromUtf8(webkit_web_view_get_uri(_view)) ?? "");
             }
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {
+            // Not a message of the bridge: the page posted it.
         }
     }
 
@@ -1296,6 +1324,127 @@ internal sealed unsafe class WebKitGtkView : IPlatformWebView
         }
     });
 
+    public void SetInputClient(IPlatformWebInputClient? client) => _inputClient = client;
+
+    public void SetComposition(string text, int caret) => OnGtk(() => _inputMethod.SetComposition(text, caret));
+
+    public void CommitComposition(string text) => OnGtk(() => _inputMethod.Commit(text));
+
+    public void SendTouch(PlatformWebTouchEvent e) => OnGtk(() =>
+    {
+        nint window = gtk_widget_get_window(_view);
+        if (window == 0)
+        {
+            return;
+        }
+
+        // GdkEventTouch: time 20, x 24, y 32, axes 40, state 48, sequence 56, emulating_pointer 64, device 72, x_root 80,
+        // y_root 88. The sequence is only compared: a number that is never null. No finger emulates the pointer: GTK would
+        // press the button for it as well, besides the click WebKit makes of a tap.
+        double x = e.X * _scale, y = e.Y * _scale;
+        nint ev = NewEvent(
+            e.Kind switch
+            {
+                TouchEventKind.Down => GDK_TOUCH_BEGIN,
+                TouchEventKind.Move => GDK_TOUCH_UPDATE,
+                TouchEventKind.Up => GDK_TOUCH_END,
+                _ => GDK_TOUCH_CANCEL,
+            },
+            window,
+            pointer: true);
+        WriteXY(ev, 20, (uint)Environment.TickCount, x, y);
+        *(uint*)(ev + 48) = State(e.Modifiers);
+        *(nint*)(ev + 56) = (nint)(uint)e.Id + 1;
+        *(double*)(ev + 80) = x;
+        *(double*)(ev + 88) = y;
+        Dispatch(ev);
+    });
+
+    public PlatformDragEffects SendDrag(PlatformWebDragEvent e)
+    {
+        if (e.Kind == PlatformWebDragKind.Leave)
+        {
+            OnGtk(EndDrop);
+            return PlatformDragEffects.None;
+        }
+
+        if (e.Kind == PlatformWebDragKind.Over)
+        {
+            // The page answers from its own process. The drag waits a moment for it, so that its cursor is right; a page
+            // that takes longer is asked on, but no longer waited for until it answers.
+            bool wait = _dragAnswered.IsSet;
+            if (wait)
+            {
+                _dragAnswered.Reset();
+            }
+
+            OnGtk(() => MoveDrag(e));
+            if (wait)
+            {
+                _dragAnswered.Wait(DragAnswerMilliseconds);
+            }
+
+            return (PlatformDragEffects)_dragEffect;
+        }
+
+        _dragAnswered.Wait(DropAnswerMilliseconds);
+        var effect = (PlatformDragEffects)_dragEffect;
+        OnGtk(() =>
+        {
+            if (effect != PlatformDragEffects.None && _drop is not null && gtk_widget_get_window(_window) is nint window && window != 0)
+            {
+                if (e.Data.Html is not null && !_drop.HasHtml)
+                {
+                    EndDrop();
+                    MoveDrag(e);
+                }
+
+                _drop?.Send(GDK_DROP_START, window, e.X * _scale, e.Y * _scale);
+                _drop?.Release();
+                _drop = null;
+            }
+
+            EndDrop();
+        });
+        return effect;
+    }
+
+    private void MoveDrag(PlatformWebDragEvent e)
+    {
+        nint window = gtk_widget_get_window(_window);
+        _drop ??= window == 0 ? null : WebKitGtkDrop.Create(e.Data, e.AllowedEffects, AnswerDrag);
+        if (_drop is null)
+        {
+            AnswerDrag(PlatformDragEffects.None);
+            return;
+        }
+
+        _drop.Send(GDK_DRAG_MOTION, window, e.X * _scale, e.Y * _scale);
+    }
+
+    private void AnswerDrag(PlatformDragEffects effect)
+    {
+        _dragEffect = (int)effect;
+        _dragAnswered.Set();
+    }
+
+    // The drag leaves the page.
+    private void EndDrop()
+    {
+        if (_drop is not null)
+        {
+            _drop.Send(GDK_DRAG_LEAVE, gtk_widget_get_window(_window), 0, 0);
+            _drop.Release();
+            _drop = null;
+        }
+
+        AnswerDrag(PlatformDragEffects.None);
+    }
+
+    public void EndDrag(PlatformDragEffects effect) => OnGtk(() => EndDragCore(effect));
+
+    private void EndDragCore(PlatformDragEffects effect) => Evaluate(WebKitGtkDragScript.End(effect), null);
+
     private void SendKeyEvent(int type, uint keyval, uint state, string? text)
     {
         nint window = gtk_widget_get_window(_view);
@@ -1415,7 +1564,10 @@ internal sealed unsafe class WebKitGtkView : IPlatformWebView
             }
 
             _userScripts.Clear();
+            _drop?.Release();
+            _drop = null;
             gtk_widget_destroy(_window);
+            _inputMethod.Dispose();
             g_object_unref(_contentManager);
             lock (_frameLock)
             {

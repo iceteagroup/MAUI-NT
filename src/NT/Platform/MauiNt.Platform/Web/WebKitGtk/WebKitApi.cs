@@ -28,7 +28,14 @@ internal static unsafe class WebKitApi
     internal const int GDK_ENTER_NOTIFY = 10;
     internal const int GDK_LEAVE_NOTIFY = 11;
     internal const int GDK_FOCUS_CHANGE = 12;
+    internal const int GDK_DRAG_LEAVE = 23;
+    internal const int GDK_DRAG_MOTION = 24;
+    internal const int GDK_DROP_START = 26;
     internal const int GDK_SCROLL = 31;
+    internal const int GDK_TOUCH_BEGIN = 37;
+    internal const int GDK_TOUCH_UPDATE = 38;
+    internal const int GDK_TOUCH_END = 39;
+    internal const int GDK_TOUCH_CANCEL = 40;
 
     // GdkModifierType
     internal const uint GDK_SHIFT_MASK = 1;
@@ -78,6 +85,11 @@ internal static unsafe class WebKitApi
     internal static delegate* unmanaged<GValue*, nint, void> g_value_set_object;
     internal static delegate* unmanaged<GValue*, void> g_value_unset;
     internal static delegate* unmanaged<nint, nuint, int> g_type_check_instance_is_a;
+    internal static delegate* unmanaged<nuint, byte*, uint, nint, uint, nint, int, nuint> g_type_register_static_simple;
+    internal static delegate* unmanaged<nuint, GTypeQuery*, void> g_type_query;
+    internal static delegate* unmanaged<byte*, nuint, uint> g_signal_lookup;
+    internal static delegate* unmanaged<GValue*, uint, uint, GValue*, void> g_signal_emitv;
+    internal static delegate* unmanaged<nint, nint, nint> g_list_append;
     internal static delegate* unmanaged<nint, nint, nint, nint> g_memory_input_stream_new_from_data;
     internal static delegate* unmanaged<nint, byte*, nuint, nuint*, nint, nint*, int> g_input_stream_read_all;
 
@@ -110,6 +122,14 @@ internal static unsafe class WebKitApi
     internal static delegate* unmanaged<nint, uint, nint*, int*, int> gdk_keymap_get_entries_for_keyval;
     internal static delegate* unmanaged<uint, uint> gdk_unicode_to_keyval;
     internal static delegate* unmanaged<byte*, uint> gdk_keyval_from_name;
+    internal static delegate* unmanaged<nint> gtk_invisible_new;
+    internal static delegate* unmanaged<nint, void> gtk_widget_realize;
+    internal static delegate* unmanaged<nint, nint, uint, int> gtk_selection_owner_set;
+    internal static delegate* unmanaged<nint, nint, nint, uint, void> gtk_selection_add_target;
+    internal static delegate* unmanaged<nint, nint> gtk_selection_data_get_target;
+    internal static delegate* unmanaged<nint, nint, int, byte*, int, void> gtk_selection_data_set;
+    internal static delegate* unmanaged<byte*, int, nint> gdk_atom_intern;
+    internal static delegate* unmanaged<nuint> gdk_drag_context_get_type;
 
     // cairo
     internal static delegate* unmanaged<nint, int, int, int, int, nint> cairo_image_surface_create_for_data;
@@ -153,6 +173,8 @@ internal static unsafe class WebKitApi
     internal static delegate* unmanaged<uint> webkit_get_minor_version;
     internal static delegate* unmanaged<uint> webkit_get_micro_version;
     internal static delegate* unmanaged<nuint> webkit_web_view_get_type;
+    internal static delegate* unmanaged<nuint> webkit_input_method_context_get_type;
+    internal static delegate* unmanaged<nint, nint, void> webkit_web_view_set_input_method_context;
     internal static delegate* unmanaged<nuint> webkit_website_data_manager_get_type;
     internal static delegate* unmanaged<nint> webkit_website_data_manager_new_ephemeral;
     internal static delegate* unmanaged<nint, nint> webkit_web_context_new_with_website_data_manager;
@@ -371,6 +393,11 @@ internal static unsafe class WebKitApi
             g_value_set_object = (delegate* unmanaged<GValue*, nint, void>)Get(gobject, "g_value_set_object");
             g_value_unset = (delegate* unmanaged<GValue*, void>)Get(gobject, "g_value_unset");
             g_type_check_instance_is_a = (delegate* unmanaged<nint, nuint, int>)Get(gobject, "g_type_check_instance_is_a");
+            g_type_register_static_simple = (delegate* unmanaged<nuint, byte*, uint, nint, uint, nint, int, nuint>)Get(gobject, "g_type_register_static_simple");
+            g_type_query = (delegate* unmanaged<nuint, GTypeQuery*, void>)Get(gobject, "g_type_query");
+            g_signal_lookup = (delegate* unmanaged<byte*, nuint, uint>)Get(gobject, "g_signal_lookup");
+            g_signal_emitv = (delegate* unmanaged<GValue*, uint, uint, GValue*, void>)Get(gobject, "g_signal_emitv");
+            g_list_append = (delegate* unmanaged<nint, nint, nint>)Get(glib, "g_list_append");
             g_memory_input_stream_new_from_data = (delegate* unmanaged<nint, nint, nint, nint>)Get(gio, "g_memory_input_stream_new_from_data");
             g_input_stream_read_all = (delegate* unmanaged<nint, byte*, nuint, nuint*, nint, nint*, int>)Get(gio, "g_input_stream_read_all");
 
@@ -402,6 +429,14 @@ internal static unsafe class WebKitApi
             gdk_keymap_get_entries_for_keyval = (delegate* unmanaged<nint, uint, nint*, int*, int>)Get(gdk, "gdk_keymap_get_entries_for_keyval");
             gdk_unicode_to_keyval = (delegate* unmanaged<uint, uint>)Get(gdk, "gdk_unicode_to_keyval");
             gdk_keyval_from_name = (delegate* unmanaged<byte*, uint>)Get(gdk, "gdk_keyval_from_name");
+            gtk_invisible_new = (delegate* unmanaged<nint>)Get(gtk, "gtk_invisible_new");
+            gtk_widget_realize = (delegate* unmanaged<nint, void>)Get(gtk, "gtk_widget_realize");
+            gtk_selection_owner_set = (delegate* unmanaged<nint, nint, uint, int>)Get(gtk, "gtk_selection_owner_set");
+            gtk_selection_add_target = (delegate* unmanaged<nint, nint, nint, uint, void>)Get(gtk, "gtk_selection_add_target");
+            gtk_selection_data_get_target = (delegate* unmanaged<nint, nint>)Get(gtk, "gtk_selection_data_get_target");
+            gtk_selection_data_set = (delegate* unmanaged<nint, nint, int, byte*, int, void>)Get(gtk, "gtk_selection_data_set");
+            gdk_atom_intern = (delegate* unmanaged<byte*, int, nint>)Get(gdk, "gdk_atom_intern");
+            gdk_drag_context_get_type = (delegate* unmanaged<nuint>)Get(gdk, "gdk_drag_context_get_type");
 
             cairo_image_surface_create_for_data = (delegate* unmanaged<nint, int, int, int, int, nint>)Get(cairo, "cairo_image_surface_create_for_data");
             cairo_create = (delegate* unmanaged<nint, nint>)Get(cairo, "cairo_create");
@@ -446,6 +481,8 @@ internal static unsafe class WebKitApi
             }
 
             webkit_web_view_get_type = (delegate* unmanaged<nuint>)Get(webkit, "webkit_web_view_get_type");
+            webkit_input_method_context_get_type = (delegate* unmanaged<nuint>)Get(webkit, "webkit_input_method_context_get_type");
+            webkit_web_view_set_input_method_context = (delegate* unmanaged<nint, nint, void>)Get(webkit, "webkit_web_view_set_input_method_context");
             webkit_website_data_manager_get_type = (delegate* unmanaged<nuint>)Get(webkit, "webkit_website_data_manager_get_type");
             webkit_website_data_manager_new_ephemeral = (delegate* unmanaged<nint>)Get(webkit, "webkit_website_data_manager_new_ephemeral");
             webkit_web_context_new_with_website_data_manager = (delegate* unmanaged<nint, nint>)Get(webkit, "webkit_web_context_new_with_website_data_manager");
@@ -633,6 +670,16 @@ internal struct GValue
     public nuint Type;
     public ulong Data0;
     public ulong Data1;
+}
+
+/// <summary>GObject's <c>GTypeQuery</c>: the sizes of a type's class and instance structures.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct GTypeQuery
+{
+    public nuint Type;
+    public byte* TypeName;
+    public uint ClassSize;
+    public uint InstanceSize;
 }
 
 /// <summary>GDK's <c>GdkRGBA</c>.</summary>

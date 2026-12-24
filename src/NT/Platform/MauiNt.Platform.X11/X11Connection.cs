@@ -88,6 +88,9 @@ internal sealed unsafe class X11Connection : IDisposable
     /// <summary>Gets the XInput opcode when XInput 2.1 or later is available (smooth scrolling), else -1.</summary>
     internal int XiOpcode { get; private set; } = -1;
 
+    /// <summary>Gets whether the server reports touches (XInput 2.2).</summary>
+    internal bool HasTouch { get; private set; }
+
     /// <summary>Gets the RandR event base, or -1.</summary>
     internal int RandrEventBase { get; private set; } = -1;
 
@@ -324,7 +327,7 @@ internal sealed unsafe class X11Connection : IDisposable
                 {
                     var device = (XIDeviceEvent*)cookie->Data;
                     LastEventTime = device->Time;
-                    if (cookie->EvType is XInput2.XI_ButtonPress or XInput2.XI_ButtonRelease)
+                    if (cookie->EvType is XInput2.XI_ButtonPress or XInput2.XI_ButtonRelease or XInput2.XI_TouchBegin or XInput2.XI_TouchEnd)
                     {
                         LastUserTime = device->Time;
                     }
@@ -514,6 +517,7 @@ internal sealed unsafe class X11Connection : IDisposable
                 if (XInput2.XIQueryVersion(Display, ref major, ref minor) == 0 && (major > 2 || (major == 2 && minor >= 1)))
                 {
                     XiOpcode = opcode;
+                    HasTouch = major > 2 || minor >= 2;
                     QueryScrollValuators();
 
                     // Device changes (a mouse plugged in) refresh the scroll valuators.

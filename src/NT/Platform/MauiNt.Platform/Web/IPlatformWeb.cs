@@ -216,6 +216,41 @@ public interface IPlatformWebView : IDisposable
     /// <summary>For frames: text typed (after the key's down event).</summary>
     void SendText(string text);
 
+    /// <summary>
+    /// For frames: sets who hears about the page's caret, its input method and the drags it starts. The default ignores
+    /// it: the engines with a view of their own have the system's input themselves.
+    /// </summary>
+    void SetInputClient(IPlatformWebInputClient? client)
+    {
+    }
+
+    /// <summary>
+    /// For frames: shows the text the input method composes at the page's caret, underlined, with the input method's caret
+    /// at <paramref name="caret"/> in it (the page's composition events). Empty text ends the composition and enters nothing.
+    /// </summary>
+    void SetComposition(string text, int caret)
+    {
+    }
+
+    /// <summary>For frames: enters the text the input method composed, in place of the composition.</summary>
+    void CommitComposition(string text) => SendText(text);
+
+    /// <summary>For frames: a finger on the view. The page gets its touch events and the engine its gestures (tap, scroll, zoom).</summary>
+    void SendTouch(PlatformWebTouchEvent e)
+    {
+    }
+
+    /// <summary>
+    /// For frames: a drag from outside the page, or one the page started (<see cref="IPlatformWebInputClient.OnDragStarted"/>),
+    /// moves over the view, leaves it or drops there. Returns the effect the page chose, or None when it takes no drop there.
+    /// </summary>
+    PlatformDragEffects SendDrag(PlatformWebDragEvent e) => PlatformDragEffects.None;
+
+    /// <summary>For frames: the drag the page started is over (the page's <c>dragend</c>), with the effect it had.</summary>
+    void EndDrag(PlatformDragEffects effect)
+    {
+    }
+
     /// <summary>Gives the view the keyboard focus or takes it away.</summary>
     void SetFocus(bool focused);
 
@@ -326,6 +361,70 @@ public readonly record struct PlatformWebPointerEvent(
 /// keys pressed with Control, Alt or Meta ("c" for Ctrl+C).
 /// </summary>
 public readonly record struct PlatformWebKeyEvent(string Key, bool IsDown, bool IsRepeat, PlatformWebModifiers Modifiers);
+
+/// <summary>
+/// A finger on a frame-presenting view (logical units, view coordinates). <see cref="Id"/> tells the fingers apart while
+/// they touch.
+/// </summary>
+public readonly record struct PlatformWebTouchEvent(TouchEventKind Kind, int Id, double X, double Y, PlatformWebModifiers Modifiers);
+
+/// <summary>What is dragged over a page.</summary>
+public sealed class PlatformWebDragData
+{
+    /// <summary>Gets the local files.</summary>
+    public IReadOnlyList<string> Files { get; init; } = Array.Empty<string>();
+
+    /// <summary>Gets the addresses that are not files.</summary>
+    public IReadOnlyList<string> Uris { get; init; } = Array.Empty<string>();
+
+    /// <summary>Gets the plain text, or null.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>Gets the HTML markup, or null.</summary>
+    public string? Html { get; init; }
+
+    /// <summary>Gets whether there is nothing of these.</summary>
+    public bool IsEmpty => Files.Count == 0 && Uris.Count == 0 && Text is null && Html is null;
+}
+
+/// <summary>The kind of a drag event over a page.</summary>
+public enum PlatformWebDragKind
+{
+    /// <summary>The drag entered the view or moved over it.</summary>
+    Over,
+
+    /// <summary>The drag left the view, or was canceled.</summary>
+    Leave,
+
+    /// <summary>The data was dropped.</summary>
+    Drop,
+}
+
+/// <summary>A drag over a frame-presenting view (logical units, view coordinates).</summary>
+public readonly record struct PlatformWebDragEvent(PlatformWebDragKind Kind, double X, double Y, PlatformWebDragData Data, PlatformDragEffects AllowedEffects);
+
+/// <summary>
+/// A drag the page started (<c>dragstart</c> on a draggable element, a link, an image or the selection): its data and
+/// effects, and the dragged element's rectangle relative to the pointer (logical units), whose picture follows the pointer.
+/// </summary>
+public sealed record PlatformWebDragStart(PlatformWebDragData Data, PlatformDragEffects AllowedEffects, PlatformWebRect Element);
+
+/// <summary>
+/// Hears about the input of a frame-presenting view, on the engine's thread. Set on the view
+/// (<see cref="IPlatformWebView.SetInputClient"/>), because it is the window's input that the view gives back, not the page's
+/// notifications an application may want to see (<see cref="IPlatformWebViewClient"/>).
+/// </summary>
+public interface IPlatformWebInputClient
+{
+    /// <summary>The caret of the page's text field moved (logical units, view coordinates): input methods show their candidates there.</summary>
+    void OnCaretMoved(PlatformWebRect caret);
+
+    /// <summary>The page ended the composition itself (a click elsewhere, the field lost the focus): the input method must forget it.</summary>
+    void OnCompositionReset();
+
+    /// <summary>The page started a drag with the pressed pointer; the host moves it (<see cref="IPlatformWebView.SendDrag"/>) and ends it (<see cref="IPlatformWebView.EndDrag"/>).</summary>
+    void OnDragStarted(PlatformWebDragStart drag);
+}
 
 /// <summary>A navigation about to start.</summary>
 public sealed class PlatformWebNavigation

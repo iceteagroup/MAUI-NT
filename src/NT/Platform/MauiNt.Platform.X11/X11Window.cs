@@ -59,6 +59,7 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
     private string _title;
     private PixelSize _size;
     private PixelPoint _position;
+    private X11Touch? _touch;
     private double _scale;
     private bool _mapped;
     private bool _visible;
@@ -227,8 +228,31 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
         X11Connection.SetMaskBit(bits, XInput2.XI_Motion);
         X11Connection.SetMaskBit(bits, XInput2.XI_Enter);
         X11Connection.SetMaskBit(bits, XInput2.XI_Leave);
+        if (_touch is not null)
+        {
+            X11Connection.SetMaskBit(bits, XInput2.XI_TouchBegin);
+            X11Connection.SetMaskBit(bits, XInput2.XI_TouchUpdate);
+            X11Connection.SetMaskBit(bits, XInput2.XI_TouchEnd);
+        }
+
         var eventMask = new XIEventMask { DeviceId = XInput2.XIAllMasterDevices, MaskLength = 4, Mask = bits };
         XInput2.XISelectEvents(_display, XWindow, &eventMask, 1);
+    }
+
+    /// <summary>
+    /// Selects XInput 2.2 touch events. Without them, as every window starts, the X server sends the first finger as the
+    /// pointer and nothing of the others; with them it sends no pointer events for a touch.
+    /// </summary>
+    public void EnableTouch()
+    {
+        if (_touch is not null || _closed || !_connection.HasTouch)
+        {
+            return;
+        }
+
+        _touch = new X11Touch();
+        SelectXInput();
+        Xlib.XFlush(_display);
     }
 
     private void SetProperties(bool positioned)
@@ -1163,6 +1187,14 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
             return;
         }
 
+        // A window that takes touches still gets the first finger as the pointer when a grab, such as the window manager's on
+        // a click, had it first: the touch itself is all it needs. (Emulated wheel buttons are the scroll valuators'.)
+        if (_touch is not null && (e->Flags & XInput2.XIPointerEmulated) != 0
+            && (type == XInput2.XI_Motion || (type is XInput2.XI_ButtonPress or XInput2.XI_ButtonRelease && e->Detail <= 3)))
+        {
+            return;
+        }
+
         uint state = (uint)e->ModsEffective;
         switch (type)
         {
@@ -1186,7 +1218,89 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
             case XInput2.XI_ButtonRelease:
                 OnButton(type == XInput2.XI_ButtonPress, (uint)e->Detail, e->EventX, e->EventY, state, (long)e->Time, (e->Flags & XInput2.XIPointerEmulated) != 0, e->SourceId);
                 break;
+
+            case XInput2.XI_TouchBegin:
+            case XInput2.XI_TouchUpdate:
+            case XInput2.XI_TouchEnd:
+                OnTouch(e, type);
+                break;
         }
+    }
+
+    private void OnTouch(XIDeviceEvent* e, int type)
+    {
+        if (_touch is not { } touch)
+        {
+            return;
+        }
+
+        TouchEventKind kind = type switch
+        {
+            XInput2.XI_TouchBegin => TouchEventKind.Down,
+            XInput2.XI_TouchUpdate => TouchEventKind.Move,
+            _ => TouchEventKind.Up,
+        };
+        if (kind == TouchEventKind.Down)
+        {
+            touch.Begin(e->Detail);
+        }
+
+        bool primary = touch.IsPrimary(e->Detail);
+        if (primary && ChromeTouch(kind, e))
+        {
+            touch.End(e->Detail, kind);
+            return;
+        }
+
+        touch.End(e->Detail, kind);
+        _client.OnTouch(new TouchEvent(kind, e->Detail, e->EventX, e->EventY, primary, Environment.TickCount));
+    }
+
+    // Custom chrome under a finger: the window manager's move and resize follow the pointer, which a touch the window gets
+    // itself doesn't move. The window follows the finger here instead; two taps on the caption maximize it.
+    private bool ChromeTouch(TouchEventKind kind, XIDeviceEvent* e)
+    {
+        X11Touch touch = _touch!;
+        if (kind == TouchEventKind.Down)
+        {
+            PlatformHitTest hit = _chrome is null ? PlatformHitTest.Client : _client.HitTest(e->EventX, e->EventY);
+            if (X11Input.MoveResizeDirection(hit) is null)
+            {
+                return false;
+            }
+
+            X11SystemSettings settings = _connection.Platform.Settings;
+            int clicks = _clicks.Press(PointerButton.Left, e->EventX, e->EventY, (long)e->Time, settings.DoubleClickTime, settings.DoubleClickDistance);
+            if (hit == PlatformHitTest.Caption && clicks == 2)
+            {
+                SetState(_state == PlatformWindowState.Maximized ? PlatformWindowState.Normal : PlatformWindowState.Maximized);
+                return true;
+            }
+
+            touch.StartChrome(hit, e->RootX, e->RootY, new PixelRect(_position.X, _position.Y, _size.Width, _size.Height));
+            return true;
+        }
+
+        if (!touch.IsOnChrome)
+        {
+            return false;
+        }
+
+        if (kind == TouchEventKind.Move && _state == PlatformWindowState.Normal)
+        {
+            PixelRect frame = touch.Frame(e->RootX, e->RootY);
+            if (frame.X != _position.X || frame.Y != _position.Y)
+            {
+                Move(frame.X / _scale, frame.Y / _scale);
+            }
+
+            if (frame.Width != _size.Width || frame.Height != _size.Height)
+            {
+                Resize(frame.Width / _scale, frame.Height / _scale);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Handles an XInput 2 enter or leave.</summary>

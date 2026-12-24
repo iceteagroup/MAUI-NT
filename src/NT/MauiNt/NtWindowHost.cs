@@ -661,6 +661,40 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		return root.OnFileDrop(kind, new MauiPoint(e.X / scale, e.Y / scale), e.Files, e.Text);
 	}
 
+	PlatformDragEffects IPlatformWindowClient.OnDragDrop(in FileDropEvent e)
+	{
+		if (_root is not { } root)
+			return PlatformDragEffects.None;
+		var kind = e.Kind switch
+		{
+			FileDropEventKind.Enter => MgFileDropKind.Enter,
+			FileDropEventKind.Over => MgFileDropKind.Over,
+			FileDropEventKind.Leave => MgFileDropKind.Leave,
+			_ => MgFileDropKind.Drop,
+		};
+		var scale = Scale;
+		// (a system that doesn't tell the effects allows what FileDropEvent says)
+		var allowed = e.AllowedEffects != PlatformDragEffects.None ? e.AllowedEffects
+			: e.Files.Count > 0 ? PlatformDragEffects.Copy | PlatformDragEffects.Link
+			: PlatformDragEffects.Copy | PlatformDragEffects.Move;
+		var data = new MgDragData { Files = e.Files, Uris = e.Content?.Uris ?? [], Text = e.Text, Html = e.Content?.Html };
+		return (PlatformDragEffects)root.OnDrag(kind, new MauiPoint(e.X / scale, e.Y / scale), data, (MgDragEffects)allowed);
+	}
+
+	void IPlatformWindowClient.OnTouch(in TouchEvent e)
+	{
+		var scale = Scale;
+		var kind = e.Kind switch
+		{
+			TouchEventKind.Down => MgTouchKind.Down,
+			TouchEventKind.Move => MgTouchKind.Move,
+			TouchEventKind.Up => MgTouchKind.Up,
+			_ => MgTouchKind.Cancel,
+		};
+		if (_root?.OnTouch(kind, e.Id, new MauiPoint(e.X / scale, e.Y / scale)) != true)
+			IPlatformWindowClient.PromoteTouch(this, e);
+	}
+
 	void IPlatformWindowClient.OnKey(in KeyEvent e)
 	{
 		if (_root is not { } root)
@@ -696,9 +730,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 				root.OnCompositionChanged(e.Text, e.Caret < 0 ? e.Text.Length : e.Caret);
 				break;
 			default:
-				root.OnCompositionChanged(string.Empty, 0);
-				if (e.Kind == CompositionEventKind.Commit && e.Text.Length > 0)
-					root.OnTextInput(e.Text);
+				root.OnCompositionCommitted(e.Kind == CompositionEventKind.Commit ? e.Text : string.Empty);
 				break;
 		}
 	}

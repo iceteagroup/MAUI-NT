@@ -81,6 +81,35 @@ public interface IMgFramedNativeView : IMgNativeView
 	void OnText(string text);
 
 	void OnFocusChanged(bool focused);
+
+	/// <summary>The held pointer was taken away (the window lost the focus): no release follows.</summary>
+	void OnPointerCanceled() { }
+
+	/// <summary>Text the input method is composing, with its caret; empty when the composition ends without text.</summary>
+	void OnComposition(string text, int cursor) { }
+
+	/// <summary>The text the input method composed, in place of the composition.</summary>
+	void OnCompositionCommitted(string text) => OnText(text);
+
+	/// <summary>Where the caret of the page's text field is (the node's coordinates), or null when that isn't known.</summary>
+	Rect? CaretBounds => null;
+
+	/// <summary>A finger on the view at <paramref name="position"/> (the node's coordinates); false when the view takes no touch, which then acts as the mouse.</summary>
+	bool OnTouch(MgTouchKind kind, int id, Point position) => false;
+
+	/// <summary>A drag over the view (the node's coordinates): the effect the page chose, None when it takes no drop there.</summary>
+	MgDragEffects OnDrag(MgFileDropKind kind, Point position, MgDragData data, MgDragEffects allowed) => MgDragEffects.None;
+
+	/// <summary>Draws what goes over the frame (the picture of a drag the page started).</summary>
+	void DrawOver(MgCanvas canvas) { }
+}
+
+public enum MgTouchKind
+{
+	Down,
+	Move,
+	Up,
+	Cancel,
 }
 
 public enum MgNativePointerKind
@@ -118,7 +147,7 @@ public interface IMgNativeViews
 /// window bounds, clipped by clipping ancestors (scroll views), and hides it when it's covered by a modal page or an
 /// overlay, or detached. Without a native view (the host can't make one) it draws a placeholder.
 /// </summary>
-public class MgNativeViewHost : MgView
+public class MgNativeViewHost : MgView, IMgTextInputClient, IMgDragTarget
 {
 	IMgNativeView? _native;
 	string _placeholder = "";
@@ -206,6 +235,7 @@ public class MgNativeViewHost : MgView
 		{
 			if (framed.Frame is { } frame)
 				canvas.DrawImage(frame, Bounds.ToRenderRect());
+			framed.DrawOver(canvas);
 			return;
 		}
 		if (_native is not null || _placeholder.Length == 0)
@@ -234,6 +264,7 @@ public class MgNativeViewHost : MgView
 	protected override void OnPointerPressed(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Down, e);
 	protected override void OnPointerMoved(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Move, e);
 	protected override void OnPointerReleased(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Up, e);
+	protected override void OnPointerCanceled(MgPointerEventArgs e) => Framed?.OnPointerCanceled();
 	protected override void OnPointerWheel(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Wheel, e);
 	protected override void OnPointerEntered(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Enter, e);
 	protected override void OnPointerExited(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Leave, e);
@@ -254,6 +285,22 @@ public class MgNativeViewHost : MgView
 	}
 
 	protected internal override void OnTextInput(string text) => Framed?.OnText(text);
+
+	protected internal override void OnCompositionChanged(string text, int cursor) => Framed?.OnComposition(text, cursor);
+
+	protected internal override void OnCompositionCommitted(string text) => Framed?.OnCompositionCommitted(text);
+
+	/// <summary>Where the page's caret is, for the input method's candidate window.</summary>
+	public override Rect? TextInputCaretBounds => Framed?.CaretBounds;
+
+	MgTextInputState IMgTextInputClient.GetTextInputState(Rect caretInWindow)
+		=> new(caretInWindow, Keyboard.Default, IsMultiline: false, IsPassword: false, string.Empty, 0, 0);
+
+	/// <summary>Whether the page takes touches itself (its engine draws into the window).</summary>
+	internal bool OnTouch(MgTouchKind kind, int id, Point position) => Framed?.OnTouch(kind, id, position) == true;
+
+	MgDragEffects IMgDragTarget.OnDrag(MgFileDropKind kind, Point position, MgDragData data, MgDragEffects allowed)
+		=> Framed?.OnDrag(kind, position, data, allowed) ?? MgDragEffects.None;
 
 	protected override void OnFocusChanged(bool focused) => Framed?.OnFocusChanged(focused);
 }

@@ -32,8 +32,87 @@ public enum MgFileDropKind
 	Drop,
 }
 
+/// <summary>What a drop does with the data.</summary>
+[Flags]
+public enum MgDragEffects
+{
+	None = 0,
+	Copy = 1,
+	Move = 2,
+	Link = 4,
+}
+
+/// <summary>What is dragged: files, addresses, text and HTML.</summary>
+public sealed class MgDragData
+{
+	public IReadOnlyList<string> Files { get; init; } = [];
+
+	/// <summary>Addresses that are not files.</summary>
+	public IReadOnlyList<string> Uris { get; init; } = [];
+
+	public string? Text { get; init; }
+
+	public string? Html { get; init; }
+}
+
+/// <summary>A node that takes drags itself (a page drawn into the window): it says at each point which effect a drop there has.</summary>
+internal interface IMgDragTarget
+{
+	MgDragEffects OnDrag(MgFileDropKind kind, Point position, MgDragData data, MgDragEffects allowed);
+}
+
 public sealed partial class MgRoot
 {
+	IMgDragTarget? _dragTarget;
+	MgDragEffects _dragEffect;
+
+	/// <summary>
+	/// A drag over the window (window units); returns the effect a drop there has. A page the window draws answers for
+	/// itself; where it takes nothing, and everywhere else, the drag is <see cref="OnFileDrop"/>'s. A web view that is an
+	/// <see cref="IMgFileDropTarget"/> gets the drag instead of its page.
+	/// </summary>
+	public MgDragEffects OnDrag(MgFileDropKind kind, Point position, MgDragData data, MgDragEffects allowed)
+	{
+		if (kind == MgFileDropKind.Leave)
+		{
+			LeaveDragTarget();
+			OnFileDrop(kind, position, [], null);
+			return MgDragEffects.None;
+		}
+		var node = HitTestWindow(position);
+		var target = node?.VirtualView is IMgFileDropTarget ? null : node as IMgDragTarget;
+		if (target != _dragTarget)
+			LeaveDragTarget();
+		if (target is not null)
+		{
+			var local = node!.FromRoot(position);
+			if (kind != MgFileDropKind.Drop || _dragTarget is null)
+			{
+				_dragTarget = target;
+				_dragEffect = target.OnDrag(MgFileDropKind.Over, local, data, allowed);
+			}
+			if (_dragEffect != MgDragEffects.None)
+			{
+				// (what took the drag under the page before is no longer asked)
+				OnFileDrop(MgFileDropKind.Leave, position, [], null);
+				if (kind != MgFileDropKind.Drop)
+					return _dragEffect;
+				_dragTarget = null;
+				return target.OnDrag(kind, local, data, allowed);
+			}
+			if (kind == MgFileDropKind.Drop)
+				LeaveDragTarget();
+		}
+		return OnFileDrop(kind, position, data.Files, data.Text) ? MgDragEffects.Copy : MgDragEffects.None;
+	}
+
+	void LeaveDragTarget()
+	{
+		_dragTarget?.OnDrag(MgFileDropKind.Leave, Point.Zero, new MgDragData(), MgDragEffects.None);
+		_dragTarget = null;
+		_dragEffect = MgDragEffects.None;
+	}
+
 	IMgFileDropTarget? _fileDropTarget;
 
 	/// <summary>A drag of files or text from the system (window units); returns whether a view takes it.</summary>
