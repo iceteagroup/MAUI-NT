@@ -114,12 +114,13 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 			var localName = propertyName.LocalName;
 			var parentType = module.ImportReference((node.Parent as ElementNode).XmlType.GetTypeReference(context.Cache, module, (IXmlLineInfo)node));
 
+			//The value goes to a local of the property's own type: a value type must not be boxed
 			var bpRef = SetPropertiesVisitor.GetBindablePropertyReference(parentType, propertyName.NamespaceURI, ref localName, out _, context, (IXmlLineInfo)node);
 			//BindableProperty
 			if (bpRef != null)
 			{
 				var targetTypeRef = module.ImportReference(bpRef.GetBindablePropertyType(context.Cache, node as IXmlLineInfo, module));
-				foreach (var instruction in stringResourceNode.PushConvertedValue(context, bpRef, requiredServices => stringResourceNode.PushServiceProvider(context, requiredServices, bpRef: bpRef), true, false))
+				foreach (var instruction in stringResourceNode.PushConvertedValue(context, bpRef, requiredServices => stringResourceNode.PushServiceProvider(context, requiredServices, bpRef: bpRef), boxValueTypes: false, unboxValueTypes: true))
 					yield return instruction;
 				var vardef = new VariableDefinition(targetTypeRef);
 				yield return Create(Stloc, vardef);
@@ -137,8 +138,8 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 						propertyType,
 						[propertyRef, propertyType.ResolveCached(context.Cache)],
 						requiredServices => stringResourceNode.PushServiceProvider(context, requiredServices, propertyRef: propertyRef),
-						boxValueTypes: true,
-						unboxValueTypes: false))
+						boxValueTypes: false,
+						unboxValueTypes: true))
 					yield return instruction;
 				var vardef = new VariableDefinition(propertyType);
 				yield return Create(Stloc, vardef);
