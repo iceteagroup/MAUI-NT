@@ -42,7 +42,7 @@ own bridge from the container to the static facades keeps them (an application's
 | `Connectivity` | the network | `System.Net.NetworkInformation`, with change events |
 | `Battery` | the battery | `/sys/class/power_supply`, `pmset` on macOS; none: full, on AC |
 | `Screenshot` | the drawn window | the drawn window (PNG or JPEG) |
-| `SemanticScreenReader` | TalkBack, VoiceOver | AT-SPI, UI Automation, NSAccessibility through the window's bridge |
+| `SemanticScreenReader` | TalkBack, VoiceOver | AT-SPI on Linux, through the window's bridge ([ACCESSIBILITY.md](ACCESSIBILITY.md)); Windows and macOS have none yet |
 | `TextToSpeech` | the system voice | `spd-say` (speech-dispatcher), `say`, SAPI through PowerShell |
 | `WebAuthenticator` | custom tabs, ASWebAuthenticationSession | the browser with a loopback redirect (RFC 8252): the callback must be `http://127.0.0.1:<port>/...` |
 | `Accelerometer` (shake), `Gyroscope`, `Magnetometer`, `Compass`, `Barometer`, `OrientationSensor` | `SensorManager`, Core Motion; in a phone's browser `devicemotion`/`deviceorientation` (accelerometer, gyroscope, compass, orientation) | not supported |

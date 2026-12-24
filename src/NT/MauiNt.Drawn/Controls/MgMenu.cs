@@ -151,13 +151,14 @@ public sealed class MgMenu : MgOverlay
 	// The entries read as menu items (separators are skipped); activating one taps it.
 	protected internal override void AddVirtualSemantics(List<MgVirtualSemantic> items)
 	{
-		items.AddRange(_rows.Select(r => new MgVirtualSemantic(
+		items.AddRange(_rows.Select((r, i) => new MgVirtualSemantic(
 			MgSemanticRole.MenuItem,
 			r.Entry.IsSeparator ? "" : r.Entry.Children is { Count: > 0 } ? $"{r.Entry.Text}, submenu" : r.Entry.Shortcut is { } shortcut ? $"{r.Entry.Text}, {shortcut}" : r.Entry.Text,
 			new Rect(_card.X + r.Bounds.X, _card.Y + r.Bounds.Y, r.Bounds.Width, r.Bounds.Height),
 			r.Entry.IsChecked ? true : null)
 		{
 			Enabled = r.Entry.IsEnabled,
+			IsFocused = i == _highlight && IsFocused,
 		}));
 	}
 

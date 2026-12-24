@@ -1,11 +1,12 @@
 <Project>
   <!--
-    A trimmed or Native AOT application keeps the NT backends of its system (docs/AOT.md). The platform layer loads them
+    A trimmed or Native AOT application keeps the NT backends of its system (docs/AOT.md) and, on Linux, the
+    accessibility bridge they load (docs/ACCESSIBILITY.md). The platform layer loads them
     by name (PlatformServices: MAUINT_PLATFORM, or the display it finds), so nothing references them and the trimmer
     would leave only the headless backend.
   -->
   <ItemGroup Condition="'$(PublishAot)' == 'true' or '$(PublishTrimmed)' == 'true'">
-    <TrimmerRootAssembly Include="MauiNt.Platform.X11;MauiNt.Platform.Wayland;MauiNt.Platform.Sdl" Condition="$(RuntimeIdentifier.StartsWith('linux')) or $(RuntimeIdentifier.StartsWith('freebsd'))" />
+    <TrimmerRootAssembly Include="MauiNt.Platform.X11;MauiNt.Platform.Wayland;MauiNt.Platform.Sdl;MauiNt.Accessibility" Condition="$(RuntimeIdentifier.StartsWith('linux')) or $(RuntimeIdentifier.StartsWith('freebsd'))" />
     <TrimmerRootAssembly Include="MauiNt.Platform.Windows;MauiNt.Platform.WebView2;MauiNt.Platform.Sdl" Condition="$(RuntimeIdentifier.StartsWith('win'))" />
     <TrimmerRootAssembly Include="MauiNt.Platform.MacOS;MauiNt.Platform.Sdl" Condition="$(RuntimeIdentifier.StartsWith('osx'))" />
     <TrimmerRootAssembly Include="MauiNt.Platform.Remote" Condition="'$(RuntimeIdentifier)' != ''" />

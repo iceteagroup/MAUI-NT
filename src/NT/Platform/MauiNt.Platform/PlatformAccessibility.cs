@@ -12,11 +12,11 @@ namespace MauiNt.Platform;
 /// <summary>
 /// Desktop accessibility (docs/ACCESSIBILITY.md): desktop backends that have no accessibility of their own (SDL) call
 /// <see cref="EnsureDesktopBridge"/> on the UI thread when they create their first window. It loads the
-/// <c>MauiNt.Accessibility</c> assembly when the application ships it and starts its bridge: AT-SPI2 on Linux, the
-/// window's UI Automation provider (<see cref="Win32GetObject"/>) on Windows.
+/// <c>MauiNt.Accessibility</c> assembly when the application ships it and starts its bridge: AT-SPI2 on Linux. Windows
+/// (<see cref="Win32GetObject"/>) and macOS (<see cref="MacOS"/>) have none yet.
 /// </summary>
 /// <remarks>
-/// The bridge assembly references PresentationFramework (it reads the toolkit's automation peers), so backends reach it by
+/// The bridge assembly references MauiNt.Drawn (it reads the drawn scene's semantics), so backends reach it by
 /// name. <c>MAUINT_ACCESSIBILITY=0</c> (or the <c>MauiNt.Accessibility</c> AppContext switch set to false) turns it off.
 /// </remarks>
 public static class PlatformAccessibility

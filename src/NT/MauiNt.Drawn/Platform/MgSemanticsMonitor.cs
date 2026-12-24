@@ -213,8 +213,8 @@ public sealed class MgSemanticsMonitor : IDisposable
 	public MgSemanticNode? HitTest(Point windowPoint)
 		=> MgSemanticActions.HitTest(Nodes.Where(n => !n.IsOffscreen).ToList(), windowPoint);
 
-	/// <summary>The node holding keyboard focus, or null.</summary>
-	public MgSemanticNode? Focused => Nodes.FirstOrDefault(n => n.IsFocused);
+	/// <summary>The node holding keyboard focus (the part the keyboard is on, inside a focused menu or list), or null.</summary>
+	public MgSemanticNode? Focused => Nodes.LastOrDefault(n => n.IsFocused);
 
 	/// <summary>Marks the tree stale (a bridge did something the scene may not draw at once).</summary>
 	public void Invalidate() => OnSceneChanged(null, EventArgs.Empty);
@@ -308,8 +308,8 @@ public sealed class MgSemanticsMonitor : IDisposable
 			.Where(c => c.Kind != MgSemanticChangeKind.None)
 			.ToList();
 		var childrenChanged = ChildLists(previous, current);
-		var oldFocus = previous.FirstOrDefault(n => n.IsFocused)?.Id;
-		var focused = current.FirstOrDefault(n => n.IsFocused);
+		var oldFocus = previous.LastOrDefault(n => n.IsFocused)?.Id;
+		var focused = current.LastOrDefault(n => n.IsFocused);
 		var focusMoved = oldFocus != focused?.Id;
 		var structure = previous.Count != current.Count
 			|| previous.Zip(current).Any(p => p.First.Id != p.Second.Id || p.First.Role != p.Second.Role);

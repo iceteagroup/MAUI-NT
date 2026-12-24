@@ -28,6 +28,7 @@ Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/package
 | Modern controls | [MODERN.md](docs/MODERN.md) |
 | Fluent markup: pages written as C# expressions, without XAML | [MARKUP.md](docs/MARKUP.md) |
 | Visual inheritance: XAML pages and views that derive from XAML classes | [VISUAL-INHERITANCE.md](docs/VISUAL-INHERITANCE.md) |
+| Accessibility: screen readers | [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | Device integration (Essentials on NT, no native interop) | [DEVICE.md](docs/DEVICE.md) |
 | MCP: driving applications from an AI agent | [MCP.md](docs/MCP.md) |
 | `maui-nt`, the runner | [RUNNER.md](docs/RUNNER.md) |
@@ -53,6 +54,7 @@ samples/HelloMauiNt on Linux (X11): a XAML page with MAUI's own controls, drawn 
 | `src/NT/MauiNt` | The host: MAUI windows, input, the UI loop and fonts on the NT platform layer; device integration (Essentials) and the MCP agent. |
 | `src/NT/MauiNt.Themes` | The theme system: Fluent, Material, Bootstrap, Breeze, Aero2, iOS and Android themes, light and dark, and the theme builder's model. |
 | `src/NT/MauiNt.Modern` | The modern controls: charts, gauges, KPIs, Kanban, Gantt, scheduler, org chart, map, query builder, command palette...; and the fluent markup layer (`Markup/`, namespace `MauiNt.Markup`, [docs/MARKUP.md](docs/MARKUP.md)) |
+| `src/NT/MauiNt.Accessibility` | The bridge from the drawn scene to the system's screen readers: AT-SPI2 on Linux ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)). |
 | `src/NT/MauiNt.Automation` | The automation API the controls publish (actions and data) for MCP, scripts and UI tests. |
 | `src/NT/MauiNt.Runner` | `maui-nt`: runs, scripts, tests and screenshots applications, serves the remote backend and the MCP server. |
 | `src/NT/Platform` | The NT platform layer: X11, Wayland, Windows, macOS, SDL, headless, remote (browser), WebAssembly, Android and iOS backends. |

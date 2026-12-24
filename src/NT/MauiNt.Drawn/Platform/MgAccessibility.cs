@@ -47,7 +47,7 @@ public sealed record MgSemanticNode(
 	public bool IsPassword { get; init; }
 	public bool IsFocusable { get; init; }
 
-	/// <summary>The node has the scene's keyboard focus.</summary>
+	/// <summary>The node has the scene's keyboard focus. A part the keyboard is on has it too, after the view that owns the part.</summary>
 	public bool IsFocused { get; init; }
 
 	/// <summary>What a bridge can ask of the item (<see cref="MgAccessibility.Perform"/>, <see cref="MgAccessibility.SetText"/>).</summary>
@@ -129,6 +129,9 @@ public readonly record struct MgVirtualSemantic(MgSemanticRole Role, string Labe
 	public string? Value { get; init; }
 
 	public string? Hint { get; init; }
+
+	/// <summary>The part the keyboard is on inside the focused view (the highlighted entry of an open menu or picker list).</summary>
+	public bool IsFocused { get; init; }
 }
 
 /// <summary>What an item of the accessibility tree supports; host bridges expose the matching platform actions.</summary>
@@ -371,6 +374,7 @@ public static class MgAccessibility
 					| (x.v.Expanded is not null ? MgSemanticCapabilities.ExpandCollapse : MgSemanticCapabilities.None)
 					| scrollCapability,
 				IsOffscreen = x.placed!.Value.Offscreen,
+				IsFocused = x.v.IsFocused,
 				Expanded = x.v.Expanded,
 				CollectionItem = x.v.CollectionItem,
 				IsRightToLeft = view.IsRightToLeft,

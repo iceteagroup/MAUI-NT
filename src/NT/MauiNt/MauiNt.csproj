@@ -25,6 +25,8 @@
     <ProjectReference Include="..\MauiNt.Automation\MauiNt.Automation.csproj" />
     <ProjectReference Include="..\MauiNt.Modern\MauiNt.Modern.csproj" />
     <ProjectReference Include="..\Platform\MauiNt.Platform\MauiNt.Platform.csproj" />
+    <!-- Screen readers (docs/ACCESSIBILITY.md): the desktop backends load it by name. -->
+    <ProjectReference Include="..\MauiNt.Accessibility\MauiNt.Accessibility.csproj" />
     <!-- Every desktop backend ships with the host: the platform layer picks the one that runs here. -->
     <ProjectReference Include="..\Platform\MauiNt.Platform.X11\MauiNt.Platform.X11.csproj" />
     <ProjectReference Include="..\Platform\MauiNt.Platform.Wayland\MauiNt.Platform.Wayland.csproj" />

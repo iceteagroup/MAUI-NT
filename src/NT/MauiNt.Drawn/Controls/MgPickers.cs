@@ -356,6 +356,7 @@ public sealed class MgListPopupRows : MgScrollView
 			.Select(x => new MgVirtualSemantic(MgSemanticRole.ListItem, _items[x.Index], x.Rect, x.Index == _selected)
 			{
 				CollectionItem = new MgSemanticCollectionItem(x.Index, _items.Count),
+				IsFocused = x.Index == _highlight && Parent is MgListPopup { IsFocused: true },
 			}));
 	}
 
