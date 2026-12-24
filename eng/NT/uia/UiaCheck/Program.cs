@@ -309,7 +309,12 @@ sealed class Events : IUIAutomationFocusChangedEventHandler, IUIAutomationEventH
 {
 	public ConcurrentQueue<(int Kind, string Name)> Seen { get; } = [];
 
-	void Add(int kind, IUIAutomationElement sender) => Seen.Enqueue((kind, sender.GetCurrentPropertyValueEx(30005, true) as string ?? ""));
+	void Add(int kind, IUIAutomationElement sender)
+	{
+		// Focus events come from every application, whose names (window titles, for example) don't belong in the output.
+		if (Equals(sender.GetCurrentPropertyValueEx(30024, true), "MAUI NT"))
+			Seen.Enqueue((kind, sender.GetCurrentPropertyValueEx(30005, true) as string ?? ""));
+	}
 
 	public void HandleFocusChangedEvent(IUIAutomationElement sender) => Add(20005, sender);
 

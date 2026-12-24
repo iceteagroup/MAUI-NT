@@ -133,7 +133,7 @@ internal static class StartupHook
 
 		Check(((IRawElementProviderSimple)root).GetHostRawElementProvider() is not null && root.GetRuntimeId() is null && root.GetBoundingRectangle() == default, "the window has its handle's provider");
 		Check(((IRawElementProviderSimple)button).GetHostRawElementProvider() is null && button.GetEmbeddedFragmentRoots() == 0, "a button doesn't");
-		Check(((IRawElementProviderSimple)button).GetProviderOptions() == 1, "provider options");
+		Check(((IRawElementProviderSimple)button).GetProviderOptions() == 2, "server-side providers");
 		var parent = button.Navigate(Parent)!;
 		var backward = new List<IRawElementProviderFragment>();
 		for (var child = parent.Navigate(LastChild); child is not null; child = child.Navigate(PreviousSibling))

@@ -329,8 +329,9 @@ internal static class UiaControlType
 /// <summary>UIAutomationCore.dll and SAFEARRAYs.</summary>
 internal static unsafe partial class UiaNative
 {
-	/// <summary>ProviderOptions_ServerSideProvider: called on UI Automation's own threads, which the snapshots allow.</summary>
-	public const int ServerSideProvider = 1;
+	/// <summary>ProviderOptions_ServerSideProvider: called on UI Automation's own threads, which the snapshots allow. With
+	/// ProviderOptions_ClientSideProvider (1) Windows reads the providers too, but drops their events without an error.</summary>
+	public const int ServerSideProvider = 2;
 
 	/// <summary>The first number of a runtime id that UI Automation completes with the window's.</summary>
 	public const int AppendRuntimeId = 3;

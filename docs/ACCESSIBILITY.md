@@ -8,7 +8,7 @@ bridge per system hands it to the screen readers.
 | System | Bridge | State |
 |---|---|---|
 | Linux (X11, Wayland, SDL) | AT-SPI2 over D-Bus: Orca and every libatspi client. `src/NT/MauiNt.Accessibility/AtSpi` | works on X11 |
-| Windows | UI Automation: Narrator, NVDA, JAWS and UI test tools. `src/NT/MauiNt.Accessibility/UiAutomation` | checked under Wine, not yet on Windows |
+| Windows | UI Automation: Narrator, NVDA, JAWS and UI test tools. `src/NT/MauiNt.Accessibility/UiAutomation` | `UiaCheck` passes on Windows 11, not yet heard with a screen reader |
 | macOS | NSAccessibility (VoiceOver) | not yet: the backend calls `PlatformAccessibility.MacOS`, nothing sets it |
 | Android, iOS, browser | TalkBack, VoiceOver, ARIA | not yet |
 
@@ -65,8 +65,8 @@ Native AOT one for example. On Ubuntu it needs `apt-get install dbus at-spi2-cor
 
 - **Start**: the Win32 and SDL backends hand `WM_GETOBJECT` to `PlatformAccessibility.Win32GetObject`, which returns the
   window's provider. Until a client asks for a window, nothing is read or followed.
-- **COM**: the provider interfaces are source-generated (`GeneratedComInterface`), so trimmed applications have them, and
-  Native AOT ones should. A provider holds a node's id, and reads the latest snapshot.
+- **COM**: the provider interfaces are source-generated (`GeneratedComInterface`), so trimmed and Native AOT
+  applications have them. A provider holds a node's id, and reads the latest snapshot.
 - **Threads**: UI Automation calls the providers on its own threads. Events are raised on a thread of the bridge's, because
   raising one can wait for the client.
 - **Tree**: the window, whose handle adds the title bar, and its nodes, with runtime ids that stay the same. Unnamed layouts
@@ -83,9 +83,11 @@ Native AOT one for example. On Ubuntu it needs `apt-get install dbus at-spi2-cor
 
 ### Checking it
 
-`eng/NT/uia/UiaCheck` starts `samples/HelloMauiNt` and reads and drives it. On Windows:
+`eng/NT/uia/UiaCheck` starts `samples/HelloMauiNt` and reads and drives it. On Windows (the first line once in a fresh clone,
+it builds the XAML compiler that the sample needs):
 
 ```
+dotnet build src/Controls/src/Build.Tasks/Controls.Build.Tasks.csproj
 dotnet publish samples/HelloMauiNt -f net10.0 -r win-x64 --self-contained -o hello
 dotnet publish eng/NT/uia/UiaCheck -r win-x64 --self-contained -o uiacheck
 uiacheck\UiaCheck.exe hello\HelloMauiNt.exe
@@ -96,15 +98,17 @@ The first run is a UI Automation client, as a screen reader is. The second runs 
 providers' COM interfaces without a client. By hand: start Narrator (Ctrl+Win+Enter) or NVDA and Tab through an application,
 or look at its tree in Accessibility Insights or Inspect.
 
-It has run under Wine 9.0 only (with a font in `C:\windows\Fonts`). Wine's client can read the tree and the properties, but it
+Both pass on Windows 11, and the first also with the sample trimmed and as Native AOT, on the Win32 and the SDL backend.
+Structure events are not covered: the sample's tree doesn't change during the check.
+
+It also runs under Wine 9.0 (with a font in `C:\windows\Fonts`). Wine's client can read the tree and the properties, but it
 has no patterns, no focus and no hit test, and it received none of the events: the first run skips those there and lists
 them. The second run covers them, except for the events, whose calls were read in Wine's log
 (`WINEDEBUG=trace+uiautomation`).
 
 ### Not yet
 
-- **A run on Windows**, with Narrator and NVDA, and a Native AOT build there.
-- The SDL backend calls the same bridge, but was not run with it.
+- **Listening to it** with Narrator, NVDA and JAWS.
 - The Scroll pattern: a list scrolls by its items (ScrollItem). Items that aren't realized are not in the tree.
 - Text attributes other than read-only, and the Text pattern on labels.
 - Custom actions (swipe items). The day the keyboard is on in an open calendar, and the column of a time picker.
