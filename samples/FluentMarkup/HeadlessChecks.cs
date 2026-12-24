@@ -68,6 +68,7 @@ static class HeadlessChecks
 				app.WaitUntil(() => frameTimes > 0, TimeSpan.FromSeconds(2));
 			}
 			Check("the MauiNt meter records frame times", frameTimes > 0);
+			SwipeRevealChecks.Run(app, Check);
 
 			var png = app.Screenshot(window);
 			Check("Screenshot is a PNG", png.Length > 100 && png[1] == (byte)'P' && png[2] == (byte)'N' && png[3] == (byte)'G');
