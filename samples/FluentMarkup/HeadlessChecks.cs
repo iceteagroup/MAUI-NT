@@ -51,6 +51,7 @@ static class HeadlessChecks
 				Check("a handler's exception fails the click", e.Message == "handler failed");
 			}
 
+			PanOverListChecks.Run(app, Check);
 			var ticked = false;
 			window.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(30), () => ticked = true);
 			app.WaitUntil(() => ticked);

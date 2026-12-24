@@ -331,6 +331,9 @@ public class MgView
 	/// </summary>
 	public bool YieldsDragToAncestors { get; set; }
 
+	/// <summary>Whether the node has no use for this drag, so that such an ancestor may take it.</summary>
+	protected internal virtual bool YieldsDrag(MgPointerEventArgs e) => false;
+
 	/// <summary>
 	/// The node pans or swipes (a gesture recognizer): it may take over a press held by a descendant that
 	/// <see cref="YieldsDragToAncestors"/>, through <see cref="InterceptPointerMoved"/>.

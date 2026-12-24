@@ -271,6 +271,18 @@ public class MgScrollView : MgView
 		return wants;
 	}
 
+	/// <summary>A drag across the scrolling direction, such as a horizontal one on a vertical list.</summary>
+	protected internal override bool YieldsDrag(MgPointerEventArgs e)
+	{
+		// (once the content follows the finger, it keeps the drag)
+		var scrolled = Math.Max(Math.Abs(ChildrenOffset.X - _offsetAtPress.X), Math.Abs(ChildrenOffset.Y - _offsetAtPress.Y));
+		if (scrolled > DragSlop || !Drags(e))
+			return false;
+		var dx = Math.Abs(e.WindowPosition.X - _pressStart.X);
+		var dy = Math.Abs(e.WindowPosition.Y - _pressStart.Y);
+		return Math.Max(dx, dy) > DragSlop && (dx > dy ? !ScrollsHorizontally : !ScrollsVertically);
+	}
+
 	/// <summary>Whether a drag by (dx, dy) (finger movement) would move the content, along its main axis.</summary>
 	bool CanScrollToward(double dx, double dy)
 	{
