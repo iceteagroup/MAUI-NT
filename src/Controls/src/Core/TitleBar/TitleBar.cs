@@ -656,7 +656,10 @@ namespace Microsoft.Maui.Controls
 			{
 				Property = MarginProperty,
 				TargetName = TemplateRootName,
-				Value = new Thickness(0, 0, WindowsMargin, 0)  // System buttons on right in Windows
+				// MAUI NT: one build for every desktop
+				Value = OperatingSystem.IsMacOS()
+					? new Thickness(MacCatalystMargin, 0, 0, 0)  // System buttons on left in macOS
+					: new Thickness(0, 0, WindowsMargin, 0)  // System buttons on right in Windows
 			});
 
 			flowDirectionGroup.States.Add(ltrState);
@@ -668,7 +671,9 @@ namespace Microsoft.Maui.Controls
 			{
 				Property = MarginProperty,
 				TargetName = TemplateRootName,
-				Value = new Thickness(WindowsMargin, 0, 0, 0)  // System buttons on left in Windows RTL
+				Value = OperatingSystem.IsMacOS()
+					? new Thickness(MacCatalystMargin, 0, 0, 0)
+					: new Thickness(WindowsMargin, 0, 0, 0)  // System buttons on left in Windows RTL
 			});
 
 			flowDirectionGroup.States.Add(rtlState);

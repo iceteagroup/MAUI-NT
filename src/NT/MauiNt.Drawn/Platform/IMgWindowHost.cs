@@ -63,6 +63,16 @@ public interface IMgPositionedWindowHost
 	void SetWindowFrame(Rect frame);
 }
 
+/// <summary>Implemented by hosts whose windows can give their title bar up for .NET MAUI's Window.TitleBar.</summary>
+public interface IMgTitleBarWindowHost
+{
+	/// <summary>
+	/// Window.TitleBar changed: the host takes the system's title bar away (or gives it back) and says with
+	/// <see cref="MgRoot.ShowsTitleBar"/> whether the scene draws the window's.
+	/// </summary>
+	void UpdateTitleBar();
+}
+
 /// <summary>Implemented by hosts whose windows can be brought to the front (Application.ActivateWindow).</summary>
 public interface IMgActivatableWindowHost
 {

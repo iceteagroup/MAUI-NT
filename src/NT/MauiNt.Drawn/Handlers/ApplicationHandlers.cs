@@ -60,6 +60,9 @@ public class WindowHandler : ElementHandler<IWindow, MgRoot>
 			[nameof(IWindow.Content)] = MapContent,
 			[nameof(IWindow.FlowDirection)] = MapFlowDirection,
 			[nameof(IMenuBarElement.MenuBar)] = MapMenuBar,
+			[nameof(Window.TitleBar)] = MapTitleBar,
+			[nameof(Window.IsMinimizable)] = MapWindowButtons,
+			[nameof(Window.IsMaximizable)] = MapWindowButtons,
 			[nameof(IWindow.X)] = MapFrame,
 			[nameof(IWindow.Y)] = MapFrame,
 			[nameof(IWindow.Width)] = MapFrame,
@@ -180,6 +183,24 @@ public class WindowHandler : ElementHandler<IWindow, MgRoot>
 		}
 		handler.PlatformView.MenuBar.Items = items;
 		handler.PlatformView.InvalidateLayout();
+	}
+
+	// Window.TitleBar, above the content, on hosts whose windows can give the system's title bar up (the desktops).
+	public static void MapTitleBar(WindowHandler handler, IWindow window)
+	{
+		if (window is not Window { TitleBar: var titleBar } || handler.PlatformView.Host is not IMgTitleBarWindowHost host)
+			return;
+		_ = handler.MauiContext ?? throw new InvalidOperationException("MauiContext not set.");
+		handler.PlatformView.SetTitleBar(titleBar is null ? null : (MgView)Microsoft.Maui.Platform.ElementExtensions.ToPlatform(titleBar, handler.MauiContext), titleBar);
+		host.UpdateTitleBar();
+	}
+
+	public static void MapWindowButtons(WindowHandler handler, IWindow window)
+	{
+		if (window is not Window { } virtualWindow)
+			return;
+		handler.PlatformView.WindowButtons.CanMinimize = virtualWindow.IsMinimizable;
+		handler.PlatformView.WindowButtons.CanMaximize = virtualWindow.IsMaximizable;
 	}
 
 	// Window.X/Y/Width/Height move and resize the platform window, where the host can (not the browser's page window).

@@ -21,7 +21,7 @@ namespace MauiNt;
 /// retained bitmap (only the damage is repainted) and presented to the platform window's surface; the platform's
 /// pointer, wheel, key, text and composition events go to the scene in device-independent units.
 /// </summary>
-internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgActivatableWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IMgContextMenu, IPlatformWindowClient
+internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgActivatableWindowHost, IMgTitleBarWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IMgContextMenu, IPlatformWindowClient
 {
 	readonly NtMauiApplication _application;
 	readonly IPlatformWindow _window;
@@ -169,6 +169,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	public void Attach(MgRoot root)
 	{
 		_root = root;
+		root.WindowButtons.Clicked += OnWindowButton;
 		// (before it is shown, so the system's title bar is never seen)
 		ApplyTitleBar();
 		root.OnHostResized();
@@ -434,8 +435,10 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	PlatformWindowState _state;
 	double _captionHeight = -1;
 	View? _titleBar;
+	// (_titleBar is Window.TitleBar, which the scene draws with the window buttons, and not a view of the page)
+	bool _standardTitleBar;
 
-	/// <summary>Gets whether the title bar is the application's.</summary>
+	/// <summary>Gets whether the title bar is the application's: a view of its page, or Window.TitleBar.</summary>
 	public bool HasTitleBar { get; private set; }
 
 	/// <summary>Brings the window to the state <see cref="NtWindow.StateProperty"/> was set to.</summary>
@@ -445,11 +448,15 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			return;
 		_state = state;
 		_window.SetState(state);
+		if (_root is { } root)
+			root.WindowButtons.IsMaximized = state == PlatformWindowState.Maximized;
 	}
 
 	void IPlatformWindowClient.OnStateChanged(PlatformWindowState state)
 	{
 		_state = state;
+		if (_root is { } root)
+			root.WindowButtons.IsMaximized = state == PlatformWindowState.Maximized;
 		if (!_closed && _root?.VirtualWindow is MauiWindow window)
 			NtWindow.SetState(window, state);
 	}
@@ -466,20 +473,51 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		_window.Show(activate: true);
 	}
 
-	/// <summary>Gives the window the title bar <see cref="NtWindow.TitleBarViewProperty"/> names, or the system's back.</summary>
+	void IMgTitleBarWindowHost.UpdateTitleBar() => ApplyTitleBar();
+
+	void OnWindowButton(MgWindowButton button)
+	{
+		if (_closed || _root?.VirtualWindow is not MauiWindow window)
+			return;
+		switch (button)
+		{
+			case MgWindowButton.Minimize:
+				NtWindow.SetState(window, PlatformWindowState.Minimized);
+				break;
+			case MgWindowButton.Maximize:
+				NtWindow.SetState(window, _state == PlatformWindowState.Maximized ? PlatformWindowState.Normal : PlatformWindowState.Maximized);
+				break;
+			default:
+				RequestClose();
+				break;
+		}
+	}
+
+	/// <summary>
+	/// Gives the window the title bar <see cref="NtWindow.TitleBarViewProperty"/> names, else .NET MAUI's
+	/// <see cref="MauiWindow.TitleBar"/>, or the system's back.
+	/// </summary>
 	internal void ApplyTitleBar()
 	{
 		if (_closed || _root?.VirtualWindow is not MauiWindow window)
 			return;
 		var titleBar = NtWindow.GetTitleBarView(window);
+		_standardTitleBar = titleBar is null && window.TitleBar is not null;
+		titleBar ??= window.TitleBar as View;
 		if (_titleBar != titleBar)
 		{
 			if (_titleBar is not null)
+			{
 				_titleBar.SizeChanged -= OnTitleBarResized;
+				_titleBar.PropertyChanged -= OnTitleBarPropertyChanged;
+			}
 			_titleBar = titleBar;
 			_captionHeight = -1;
 			if (titleBar is not null)
+			{
 				titleBar.SizeChanged += OnTitleBarResized;
+				titleBar.PropertyChanged += OnTitleBarPropertyChanged;
+			}
 		}
 
 		if (titleBar is null)
@@ -507,7 +545,25 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	void SetHasTitleBar(MauiWindow window, bool value)
 	{
 		HasTitleBar = value;
-		window.SetValue(NtWindow.HasTitleBarPropertyKey, value);
+		// (an application that draws window buttons of its own asks for a title bar of its own)
+		window.SetValue(NtWindow.HasTitleBarPropertyKey, value && !_standardTitleBar);
+		if (_root is not { } root)
+			return;
+		root.ShowsTitleBar = value && _standardTitleBar;
+		// macOS keeps its three window buttons.
+		root.WindowButtons.IsVisible = root.ShowsTitleBar && !OperatingSystem.IsMacOS();
+		root.WindowButtons.Foreground = (_titleBar as TitleBar)?.ForegroundColor;
+		root.InvalidateLayout();
+	}
+
+	void OnTitleBarPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+	{
+		if (_root is not { } root || !_standardTitleBar)
+			return;
+		if (e.PropertyName == nameof(TitleBar.ForegroundColor))
+			root.WindowButtons.Foreground = (_titleBar as TitleBar)?.ForegroundColor;
+		else if (e.PropertyName is nameof(View.IsVisible) or nameof(View.FlowDirection))
+			root.InvalidateLayout();
 	}
 
 	void OnTitleBarResized(object? sender, EventArgs e) => ApplyTitleBar();
@@ -521,6 +577,8 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 		if (_state == PlatformWindowState.Normal && Border(position) is { } border)
 			return border;
+		if (_standardTitleBar)
+			return HitTestTitleBar(root, position);
 		if (titleBar.Handler?.PlatformView is not MgView caption || caption.Root != root || !caption.BoundsInRoot().Contains(position))
 			return PlatformHitTest.Client;
 
@@ -542,6 +600,32 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		else if (hit is null && root.IsCovered(caption))
 			return PlatformHitTest.Client;
 		return PlatformHitTest.Caption;
+	}
+
+	// Window.TitleBar: the window buttons, what takes a press in the bar, and the rest is the caption. Where the bar is hidden (IsVisible
+	// false) the page has its place, and the top of the page is the caption.
+	PlatformHitTest HitTestTitleBar(MgRoot root, MauiPoint position)
+	{
+		root.UpdateLayout();
+		var buttons = root.WindowButtons;
+		if (buttons.IsVisible && buttons.Frame.Contains(position))
+			return buttons.CanMaximize && buttons.ButtonAt(buttons.FromRoot(position)) == MgWindowButton.Maximize ? PlatformHitTest.MaximizeButton : PlatformHitTest.Client;
+		if (position.Y >= (root.TitleBarHeight > 0 ? root.TitleBarHeight : MgRoot.MinimumTitleBarHeight) || root.Overlays.Any())
+			return PlatformHitTest.Client;
+
+		var titleBar = _titleBar as TitleBar;
+		for (var view = root.HitTestWindow(position); view is not null && view != root; view = view.Parent)
+		{
+			if (view.IsFocusable || view.HandlesInput || view.HandlesPointerNatively || IsPassthrough(view.VirtualView))
+				return PlatformHitTest.Client;
+		}
+		return PlatformHitTest.Caption;
+
+		// The elements the application added. (The template's own are the slots around LeadingContent, Content and TrailingContent, as wide as
+		// the bar: what takes a press in them does so by itself, and the window is dragged on the rest.)
+		bool IsPassthrough(IView? view)
+			=> view is not null && titleBar is not null && titleBar.PassthroughElements.Contains(view)
+				&& !(view is ContentView { Content: var content } && (content is null || content == titleBar.LeadingContent || content == titleBar.Content || content == titleBar.TrailingContent));
 	}
 
 	PlatformHitTest? Border(MauiPoint position)

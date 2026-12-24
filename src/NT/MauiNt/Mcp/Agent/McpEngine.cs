@@ -239,6 +239,8 @@ internal static class McpEngine
 			case McpPart:
 				yield break;
 			case MauiWindow window when !visual:
+				if (window.TitleBar is Element titleBar && ViewOf(titleBar)?.Root is { ShowsTitleBar: true })
+					yield return titleBar;
 				if (window.Page is { } page)
 					yield return page;
 				foreach (var modal in window.Navigation.ModalStack)
