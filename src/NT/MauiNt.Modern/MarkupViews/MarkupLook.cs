@@ -165,7 +165,7 @@ internal static class MarkupFonts
 		foreach (var (weight, italic) in new[] { (FontWeights.Regular, false), (FontWeights.Bold, false), (FontWeights.Regular, true), (FontWeights.Bold, true) })
 		{
 			var face = MgFonts.Resolve(family, weight, italic);
-			var data = face.Data;
+			var data = face.GetFaceData();
 			var hash = new HashCode();
 			hash.AddBytes(data[..Math.Min(4096, data.Length)]);
 			if (face.FamilyName != name || !added.Add((data.Length, hash.ToHashCode())))

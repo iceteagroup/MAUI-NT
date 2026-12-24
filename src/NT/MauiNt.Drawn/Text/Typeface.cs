@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Text;
 using HarfBuzzSharp;
@@ -34,7 +35,7 @@ public struct FontMetrics
 }
 
 /// <summary>
-/// One face of a font file, managed: the bytes stay in native memory for the life of the app, and HarfBuzz reads the
+/// One face of a font file, managed: the bytes stay in native memory, or mapped from the file, for the life of the app, and HarfBuzz reads the
 /// tables, coverage, metrics and variation axes from them. The renderer's native typeface is made from the same
 /// bytes (<see cref="PlatformTypeface"/>). A variable font's instances (<see cref="Clone"/>) share the bytes.
 /// </summary>
@@ -92,8 +93,11 @@ public sealed unsafe class Typeface
 	/// <summary>The face within its file (a .ttc collection holds several).</summary>
 	public int FaceIndex => _data.Index;
 
-	/// <summary>The whole font file, in native memory that lives as long as the app.</summary>
+	/// <summary>The whole font file (a collection: with every face, this one at <see cref="FaceIndex"/>), in memory that lives as long as the app.</summary>
 	public ReadOnlySpan<byte> Data => new(_data.Pointer, _data.Length);
+
+	/// <summary>This face as a font file of its own: <see cref="Data"/>, or the face copied out of its collection.</summary>
+	internal ReadOnlySpan<byte> GetFaceData() => IsCollection(Data) ? ExtractFace(Data, FaceIndex) : Data;
 
 	/// <summary>The HarfBuzz font at this instance's variations, scaled to font units.</summary>
 	public HbFont HarfBuzzFont => _font;
@@ -181,7 +185,22 @@ public sealed unsafe class Typeface
 		return FromData(memory.GetBuffer().AsSpan(0, (int)memory.Length));
 	}
 
-	public static Typeface? FromFile(string path, int index = 0) => File.Exists(path) ? FromData(File.ReadAllBytes(path), index) : null;
+	/// <summary>
+	/// Loads a face of a font file, or null when there is none HarfBuzz can read. The file is mapped, not copied: only the
+	/// parts text uses take memory, which the system shares with other applications and can take back. A collection's
+	/// face is read in place (<see cref="FaceIndex"/>). For files nobody writes to while the application runs: Windows
+	/// refuses to overwrite a mapped file, and elsewhere reading one that was cut short ends the process.
+	/// </summary>
+	public static Typeface? FromFile(string path, int index = 0)
+	{
+		if (!File.Exists(path))
+			return null;
+		var fontData = FontData.Map(path, index);
+		if (fontData is null)
+			return null;
+		var typeface = new Typeface(fontData, []);
+		return typeface.GlyphCount > 0 ? typeface : null;
+	}
 
 	/// <summary>
 	/// Whether the renderer draws a variable font's instances: true, since CoreText fonts take the instance's
@@ -355,23 +374,57 @@ public sealed unsafe class Typeface
 		public TypefaceAxis[] Axes = [];
 		public VerticalMetrics Metrics;
 
+		// The mapped file, for as long as the face reads it.
+		MemoryMappedFile? _file;
+		MemoryMappedViewAccessor? _view;
+
 		public static FontData? Create(ReadOnlySpan<byte> bytes, int index)
 		{
 			// Native memory for the life of the app: HarfBuzz and Mg both read it in place.
 			var pointer = (byte*)NativeMemory.Alloc((nuint)bytes.Length);
 			bytes.CopyTo(new Span<byte>(pointer, bytes.Length));
-			var blob = new Blob((nint)pointer, bytes.Length, MemoryMode.ReadOnly);
+			var data = Read(pointer, bytes.Length, index);
+			if (data is null)
+				NativeMemory.Free(pointer);
+			return data;
+		}
+
+		public static FontData? Map(string path, int index)
+		{
+			// Others may replace or delete the file meanwhile (a font package's update).
+			using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1);
+			if (stream.Length is < 12 or > int.MaxValue)
+				return null;
+			var length = (int)stream.Length;
+			var file = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: false);
+			var view = file.CreateViewAccessor(0, length, MemoryMappedFileAccess.Read);
+			byte* pointer = null;
+			view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
+			var data = Read(pointer + view.PointerOffset, length, index);
+			if (data is null)
+			{
+				view.SafeMemoryMappedViewHandle.ReleasePointer();
+				view.Dispose();
+				file.Dispose();
+				return null;
+			}
+			(data._file, data._view) = (file, view);
+			return data;
+		}
+
+		static FontData? Read(byte* pointer, int length, int index)
+		{
+			var blob = new Blob((nint)pointer, length, MemoryMode.ReadOnly);
 			blob.MakeImmutable();
 			var face = new Face(blob, index);
 			if (face.GlyphCount <= 0)
 			{
 				face.Dispose();
 				blob.Dispose();
-				NativeMemory.Free(pointer);
 				return null;
 			}
 			face.MakeImmutable();
-			var data = new FontData { Pointer = pointer, Length = bytes.Length, Index = index, Face = face };
+			var data = new FontData { Pointer = pointer, Length = length, Index = index, Face = face };
 			data.Axes = ReadAxes(face);
 			data.Metrics = VerticalMetrics.Read(face);
 			return data;
