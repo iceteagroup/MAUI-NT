@@ -246,8 +246,35 @@ public class MgSwipeView : MgView
 	public MgView ItemsLayer { get; } = new RevealedLayer();
 	public MgView ContentHost { get; } = new();
 
-	public IReadOnlyList<Item> LeftItems { get; set; } = [];
-	public IReadOnlyList<Item> RightItems { get; set; } = [];
+	public IReadOnlyList<Item> LeftItems
+	{
+		get => _leftItems;
+		set
+		{
+			_leftItems = value;
+			UpdateContentInput();
+		}
+	}
+
+	public IReadOnlyList<Item> RightItems
+	{
+		get => _rightItems;
+		set
+		{
+			_rightItems = value;
+			UpdateContentInput();
+		}
+	}
+
+	IReadOnlyList<Item> _leftItems = [];
+	IReadOnlyList<Item> _rightItems = [];
+
+	/// <summary>
+	/// A swipe starts anywhere on the content, also where it has no background and nothing that takes input. An open one is
+	/// this view's (see HitTestSelf), so that a tap closes it.
+	/// </summary>
+	void UpdateContentInput() => ContentHost.HandlesInput = _offset == 0 && _leftItems.Count + _rightItems.Count > 0;
+
 	public bool LeftExecutes { get; set; }
 	public bool RightExecutes { get; set; }
 	public double Threshold { get; set; }
@@ -271,6 +298,7 @@ public class MgSwipeView : MgView
 		{
 			_offset = value;
 			ContentHost.TranslationX = value;
+			UpdateContentInput();
 			ArrangeCustomItems();
 			ItemsLayer.Invalidate();
 			Invalidate();
