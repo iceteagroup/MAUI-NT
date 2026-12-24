@@ -465,5 +465,27 @@ namespace Microsoft.Maui.UnitTests.Layouts
 
 			Assert.Equal(expectedY, frame.Y);
 		}
+
+		// dotnet/maui#42268: the maximum is the size of the view, without its margins
+		[Theory]
+		[InlineData(300, 100, 100)]
+		[InlineData(120, 100, 90)]
+		public void MaximumSizeDoesNotIncludeTheMargin(double constraint, double maximum, double expected)
+		{
+			var element = Substitute.For<IView>();
+			element.DesiredSize.Returns(new Size(50, 50));
+			element.Margin.Returns(new Thickness(10, 10, 20, 20));
+			element.HorizontalLayoutAlignment.Returns(LayoutAlignment.Fill);
+			element.VerticalLayoutAlignment.Returns(LayoutAlignment.Fill);
+			element.Width.Returns(Dimension.Unset);
+			element.Height.Returns(Dimension.Unset);
+			element.MaximumWidth.Returns(maximum);
+			element.MaximumHeight.Returns(maximum);
+
+			var frame = element.ComputeFrame(new Rect(0, 0, constraint, constraint));
+
+			var position = 10 + (constraint - expected - 30) / 2;
+			Assert.Equal(new Rect(position, position, expected, expected), frame);
+		}
 	}
 }
