@@ -1,0 +1,43 @@
+name: Temporary unit test
+on:
+  push:
+    branches: ['claude/project-thread-81spjb']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        fix: ['with', 'without']
+        project: ['Core.UnitTests/Controls.Core.UnitTests']
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      T: src/Controls/tests/${{ matrix.project }}.csproj
+      # Only the plain .NET target is needed, so leave out the platform ones
+      P: -p:IncludeAndroidTargetFrameworks=false -p:IncludeIosTargetFrameworks=false -p:IncludeMacCatalystTargetFrameworks=false -p:IncludeMacOSTargetFrameworks=false -p:IncludeTizenTargetFrameworks=false -p:IncludeWindowsTargetFrameworks=false
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 6 }
+      - name: Take the fixes out
+        if: matrix.fix == 'without'
+        shell: bash
+        run: git checkout HEAD~2 -- src/Controls/src
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '11.0.102-servicing.26613.109' }
+      - name: Build
+        shell: bash
+        run: |
+          dotnet build Microsoft.Maui.BuildTasks.slnf -c Release $P
+          dotnet build $T -c Release $P
+      - name: New tests
+        shell: bash
+        continue-on-error: ${{ matrix.fix == 'without' }}
+        run: |
+          dotnet test --project $T -c Release --no-build $P -- --filter-method '*PickerBindingContextTests*' --output Detailed
+      - name: All tests of the project
+        if: always() && matrix.fix == 'with'
+        shell: bash
+        run: dotnet test --project $T -c Release --no-build $P
