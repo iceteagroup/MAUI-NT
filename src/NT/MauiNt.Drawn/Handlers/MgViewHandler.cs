@@ -295,6 +295,9 @@ public abstract class MgViewHandler<TVirtualView, TPlatformView> : ViewHandler<T
 
 	public override void UpdateValue(string property)
 	{
+		// Disconnecting: a popup that closes with its view still changes the view's properties
+		if (Node is null)
+			return;
 		InvalidateNativeMeasure();
 		base.UpdateValue(property);
 		// Mapped properties often land in plain node properties that don't invalidate (colors, strokes): repaint the

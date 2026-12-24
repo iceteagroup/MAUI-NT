@@ -51,6 +51,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | File | Change | Reason |
 |---|---|---|
 | `README.md`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.TXT` | replaced | MAUI NT project files; dotnet/maui's license and notices are kept in `THIRD-PARTY-NOTICES.TXT` |
+| `src/Controls/src/Core/Window/Window.cs` (`Destroying`, `UpdateLoaded`), `src/Controls/src/Core/VisualElement/VisualElement.Standard.cs` | closing a window unloads and disconnects its page and modal pages | dotnet/maui#40928; upstream does it for the page in a Windows branch |
 | `Directory.Build.props` | `Include{Windows,MacOS,Android,MacCatalyst,Ios}TargetFrameworks` are false | no platform target frameworks |
 | `Directory.Build.props` | `_MauiDotNetVersionMajor` 10, `_MauiDotNetTfms`: `$(_MauiDotNetTfm)` (`net10.0`) | the libraries, NT projects and desktop samples build for .NET 10 only, like WPF-NT and WinForms-NT |
 | `global.json`, `eng/common`, `eng/Versions.props`, `eng/Version.Details.xml` | the .NET 10 SDK (10.0.112) and Arcade 10 (10.0.0-beta.26506.126, `eng/common` from WPF-NT); `Microsoft.Extensions.*`, ASP.NET Core and EF Core packages at 10.0.16; `MajorVersion`/`AssemblyVersion` stay 11 (the dotnet/maui source version) | the repository builds with the .NET 10 SDK, in Visual Studio 2022 17.14 or later |
