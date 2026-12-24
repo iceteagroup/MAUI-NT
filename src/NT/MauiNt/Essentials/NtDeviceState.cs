@@ -528,8 +528,8 @@ sealed class NtScreenReader : ISemanticScreenReader
 	}
 }
 
-/// <summary>Screenshots of the application: its newest window drawn now, as on every MAUI NT platform.</summary>
-sealed class NtScreenshot : IScreenshot
+/// <summary>Screenshots of the application: its newest window drawn now, or one view, as on every MAUI NT platform.</summary>
+sealed class NtScreenshot : IScreenshot, IViewScreenshot
 {
 	public bool IsCaptureSupported => true;
 
@@ -550,6 +550,47 @@ sealed class NtScreenshot : IScreenshot
 			}
 		});
 		return tcs.Task;
+	}
+
+	public Task<IScreenshotResult?> CaptureViewAsync(object platformView)
+	{
+		var tcs = new TaskCompletionSource<IScreenshotResult?>();
+		NtEssentials.OnUiThread(() =>
+		{
+			try
+			{
+				var bitmap = platformView switch
+				{
+					MgRoot root => root.Snapshot(),
+					MgView view => view.Capture(),
+					_ => null,
+				};
+				tcs.SetResult(bitmap is null ? null : new NtScreenshotResult(Straight(bitmap)));
+			}
+			catch (Exception e)
+			{
+				tcs.SetException(e);
+			}
+		});
+		return tcs.Task;
+	}
+
+	/// <summary>Premultiplied RGBA to straight BGRA.</summary>
+	static MauiNt.Mcp.McpEngine.Picture Straight(RenderBitmap bitmap)
+	{
+		var source = bitmap.Pixels;
+		var pixels = new byte[source.Length];
+		for (var i = 0; i + 3 < source.Length; i += 4)
+		{
+			var alpha = source[i + 3];
+			if (alpha == 0)
+				continue;
+			pixels[i] = (byte)Math.Min(255, source[i + 2] * 255 / alpha);
+			pixels[i + 1] = (byte)Math.Min(255, source[i + 1] * 255 / alpha);
+			pixels[i + 2] = (byte)Math.Min(255, source[i] * 255 / alpha);
+			pixels[i + 3] = alpha;
+		}
+		return new(pixels, bitmap.Width, bitmap.Height);
 	}
 }
 

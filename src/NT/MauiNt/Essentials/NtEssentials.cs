@@ -52,6 +52,7 @@ internal static class NtEssentials
 		Add<IMediaPicker>(services, static () => MediaPicker.Default);
 		Add<IConnectivity>(services, static () => Connectivity.Current);
 		Add<IGeolocation>(services, static () => Geolocation.Default);
+		Add<IScreenshot>(services, static () => Screenshot.Default);
 	}
 
 	static void Add<T>(Microsoft.Extensions.DependencyInjection.IServiceCollection services, Func<T> facade) where T : class
