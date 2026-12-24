@@ -33,6 +33,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	bool _closed;
 	bool _shown;
 	long _lastFrame;
+	long _lastFrameEnd;
 	MgPointerButtons _buttons;
 	MauiPoint _pointer;
 
@@ -199,7 +200,13 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			return;
 		_framePending = true;
 		// At most one frame per display refresh (about 60 a second): animations and bursts of input coalesce.
-		var wait = 16 - (Environment.TickCount64 - _lastFrame);
+		var now = Environment.TickCount64;
+		var wait = 16 - (now - _lastFrame);
+		// A frame asked for while one is drawn, or right after it, waits for a timer even when that one took longer than
+		// 16 ms: posted work comes before input and timers (as in the Win32 queue), so frames that post the next one
+		// at once would let neither through, and MAUI's animations, which run on a timer, would stand still.
+		if (now <= _lastFrameEnd)
+			wait = Math.Max(wait, 1);
 		if (wait <= 0)
 			NtUiLoop.Current!.Post(RenderNow);
 		else
@@ -215,6 +222,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		if (size.Width <= 0 || size.Height <= 0)
 			return;
 		_lastFrame = Environment.TickCount64;
+		_lastFrameEnd = long.MaxValue;
 		try
 		{
 			var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -251,6 +259,10 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		catch (Exception ex)
 		{
 			MgDiagnostics.ReportUnhandled("frame", ex);
+		}
+		finally
+		{
+			_lastFrameEnd = Environment.TickCount64;
 		}
 	}
 

@@ -134,9 +134,14 @@ internal abstract class NtMauiApplication : MgMauiApplication
 		try
 		{
 			ConfigureGraphics();
+			ApplyReduceMotion();
 			StartMaui();
 			StartAutomation();
-			_platform.SystemSettings.Changed += (_, _) => _loop.Post(() => SetSystemTheme(SystemTheme));
+			_platform.SystemSettings.Changed += (_, _) => _loop.Post(() =>
+			{
+				ApplyReduceMotion();
+				SetSystemTheme(SystemTheme);
+			});
 			ScheduleSnapshot();
 		}
 		catch (Exception ex) when (_pumped)
@@ -152,6 +157,29 @@ internal abstract class NtMauiApplication : MgMauiApplication
 		{
 			Launched = true;
 		}
+	}
+
+	bool _systemReducesMotion;
+
+	/// <summary>
+	/// The system's animations switch (Windows' "Animation effects", Reduce motion elsewhere) for MAUI's animations and
+	/// the drawn transitions. Only a change is passed on, so what an application or the designer set stays.
+	/// </summary>
+	void ApplyReduceMotion()
+	{
+		bool reduce;
+		try
+		{
+			reduce = _platform.SystemSettings.ReduceMotion;
+		}
+		catch (Exception)
+		{
+			return;
+		}
+		if (reduce == _systemReducesMotion)
+			return;
+		_systemReducesMotion = reduce;
+		MgAccessibilitySettings.ReduceMotion = reduce;
 	}
 
 	AppTheme SystemTheme

@@ -47,28 +47,34 @@ public static class SdmGraphics
 	/// <summary>Copies a 32bpp premultiplied SDM bitmap into a <see cref="RenderBitmap"/> (premultiplied RGBA).</summary>
 	internal static RenderBitmap ToRenderBitmap(Bitmap bitmap)
 	{
+		var result = new RenderBitmap(bitmap.Width, bitmap.Height);
+		CopyPixels(bitmap, PixelFormat.Format32bppPArgb, result.Pixels);
+		return result;
+	}
+
+	/// <summary>Copies a bitmap's pixels, read in a 32-bit <paramref name="format"/>, as packed RGBA rows.</summary>
+	internal static void CopyPixels(Bitmap bitmap, PixelFormat format, byte[] pixels)
+	{
 		int width = bitmap.Width, height = bitmap.Height;
-		var result = new RenderBitmap(width, height);
-		var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+		var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, format);
 		try
 		{
 			var rowBytes = width * 4;
 			if (data.Stride == rowBytes)
 			{
-				Marshal.Copy(data.Scan0, result.Pixels, 0, rowBytes * height);
+				Marshal.Copy(data.Scan0, pixels, 0, rowBytes * height);
 			}
 			else
 			{
 				for (var y = 0; y < height; y++)
-					Marshal.Copy(data.Scan0 + y * data.Stride, result.Pixels, y * rowBytes, rowBytes);
+					Marshal.Copy(data.Scan0 + y * data.Stride, pixels, y * rowBytes, rowBytes);
 			}
 		}
 		finally
 		{
 			bitmap.UnlockBits(data);
 		}
-		SwapRedBlue(result.Pixels.AsSpan(0, width * height * 4));
-		return result;
+		SwapRedBlue(pixels.AsSpan(0, width * height * 4));
 	}
 
 	/// <summary>BGRA to RGBA (or back) in place: the red and blue bytes of each 32-bit pixel swapped, vectorized.</summary>
@@ -277,6 +283,8 @@ public sealed class SdmImageCodec : IMgImageCodec
 		}
 	}
 
+	public IMgAnimatedImage? OpenAnimation(byte[] data) => SdmAnimatedImage.Open(data);
+
 	public byte[]? Encode(RenderBitmap bitmap, RenderImageFormat format, int quality)
 	{
 		var codec = format.ToString().ToLowerInvariant() switch
@@ -305,6 +313,78 @@ public sealed class SdmImageCodec : IMgImageCodec
 		}
 		return stream.ToArray();
 	}
+}
+
+/// <summary>An animated GIF's frames, composed by SDM (<c>SelectActiveFrame</c>).</summary>
+sealed class SdmAnimatedImage : IMgAnimatedImage
+{
+	// GDI+'s property tags of an animated GIF: the frames' delays (32-bit, in 1/100 s) and how often it plays (16-bit).
+	const int FrameDelayTag = 0x5100;
+	const int LoopCountTag = 0x5101;
+
+	readonly Bitmap _image;
+	readonly TimeSpan[] _delays;
+
+	SdmAnimatedImage(Bitmap image, int frames)
+	{
+		_image = image;
+		FrameCount = frames;
+		_delays = new TimeSpan[frames];
+		var delays = Property(FrameDelayTag);
+		for (var i = 0; i < frames; i++)
+		{
+			var hundredths = delays.Length >= (i + 1) * 4 ? BitConverter.ToInt32(delays, i * 4) : 0;
+			// As browsers do: a GIF that gives no delay, or 1/100 s, was never meant to play that fast.
+			_delays[i] = TimeSpan.FromMilliseconds(hundredths > 1 ? hundredths * 10.0 : 100);
+		}
+		PlayCount = Property(LoopCountTag) is { Length: >= 2 } loops ? BitConverter.ToUInt16(loops) : 1;
+	}
+
+	/// <summary>Opens the GIF; null when it has one frame or can't be read.</summary>
+	public static SdmAnimatedImage? Open(byte[] data)
+	{
+		Bitmap? image = null;
+		try
+		{
+			// The bitmap reads its frames from the stream for as long as it lives.
+			image = new Bitmap(new MemoryStream(data, writable: false));
+			var frames = image.GetFrameCount(FrameDimension.Time);
+			if (frames > 1)
+				return new SdmAnimatedImage(image, frames);
+		}
+		catch (Exception)
+		{
+		}
+		image?.Dispose();
+		return null;
+	}
+
+	public int FrameCount { get; }
+
+	public int PlayCount { get; }
+
+	public TimeSpan GetDelay(int frame) => _delays[frame];
+
+	public bool DecodeFrame(int frame, RenderBitmap target)
+	{
+		if (target.Width != _image.Width || target.Height != _image.Height)
+			return false;
+		try
+		{
+			_image.SelectActiveFrame(FrameDimension.Time, frame);
+			SdmGraphics.CopyPixels(_image, PixelFormat.Format32bppArgb, target.Pixels);
+			RenderBitmap.Premultiply(target.Pixels);
+			return true;
+		}
+		catch (Exception)
+		{
+			return false;
+		}
+	}
+
+	public void Dispose() => _image.Dispose();
+
+	byte[] Property(int tag) => Array.IndexOf(_image.PropertyIdList, tag) >= 0 ? _image.GetPropertyItem(tag)?.Value ?? [] : [];
 }
 
 /// <summary>

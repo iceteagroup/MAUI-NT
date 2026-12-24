@@ -383,6 +383,7 @@ public class ImageHandler : MgViewHandler<IImage, MgImageView>
 		new PropertyMapper<IImage, ImageHandler>(MgViewHandler.ViewMapper)
 		{
 			[nameof(IImage.Aspect)] = (h, v) => h.PlatformView.Aspect = v.Aspect,
+			[nameof(IImageSourcePart.IsAnimationPlaying)] = (h, v) => h.PlatformView.IsAnimationPlaying = v.IsAnimationPlaying,
 			[nameof(IImageSourcePart.Source)] = MapSource,
 		};
 

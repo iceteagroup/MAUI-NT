@@ -178,6 +178,24 @@ public interface IMgImageCodec
 	/// or null.
 	/// </summary>
 	Task<RenderBitmap?> DecodeAsync(byte[] data) => Task.FromResult(Decode(data, true, out _));
+
+	/// <summary>Opens an animated GIF to play it, or null when the data has one frame or the codec plays none.</summary>
+	IMgAnimatedImage? OpenAnimation(byte[] data) => null;
+}
+
+/// <summary>The frames of an animated image, decoded one at a time (<see cref="IMgImageCodec.OpenAnimation"/>).</summary>
+public interface IMgAnimatedImage : IDisposable
+{
+	int FrameCount { get; }
+
+	/// <summary>How often the animation plays; 0 = forever.</summary>
+	int PlayCount { get; }
+
+	/// <summary>How long a frame is shown.</summary>
+	TimeSpan GetDelay(int frame);
+
+	/// <summary>Writes a whole frame (composed with those before it) to a bitmap of the image's size; false when it can't be read.</summary>
+	bool DecodeFrame(int frame, RenderBitmap target);
 }
 
 /// <summary>Image decoding entry point (the host sets <see cref="Codec"/>).</summary>
@@ -226,6 +244,9 @@ public sealed class RenderImage : IDisposable
 	/// </summary>
 	public RenderPicture? Picture { get; }
 
+	/// <summary>The encoded data of a GIF, which may have more frames than the first one this image is; null for other images.</summary>
+	internal byte[]? AnimationData { get; private init; }
+
 	/// <summary>The CPU pixels, when the image came from them (null for pictures).</summary>
 	public RenderBitmap? Bitmap => _bitmap;
 
@@ -240,7 +261,7 @@ public sealed class RenderImage : IDisposable
 	public static RenderImage? FromEncodedData(ReadOnlySpan<byte> data)
 	{
 		var bitmap = MgImaging.Decode(data);
-		return bitmap is null ? null : new RenderImage(bitmap);
+		return bitmap is null ? null : new RenderImage(bitmap) { AnimationData = IsGif(data) ? data.ToArray() : null };
 	}
 
 	public static RenderImage? FromEncodedData(byte[] data) => FromEncodedData(data.AsSpan());
@@ -249,8 +270,10 @@ public sealed class RenderImage : IDisposable
 	public static async Task<RenderImage?> FromEncodedDataAsync(byte[] data)
 	{
 		var bitmap = await MgImaging.DecodeAsync(data);
-		return bitmap is null ? null : new RenderImage(bitmap);
+		return bitmap is null ? null : new RenderImage(bitmap) { AnimationData = IsGif(data) ? data : null };
 	}
+
+	static bool IsGif(ReadOnlySpan<byte> data) => data.StartsWith("GIF8"u8);
 
 	bool _pixelsChanged;
 	bool _dynamic;

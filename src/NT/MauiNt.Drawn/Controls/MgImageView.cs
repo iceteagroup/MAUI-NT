@@ -1,8 +1,10 @@
+using System.Diagnostics;
+using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Graphics;
 
 namespace Microsoft.Maui.Platform.MauiGraphics.Controls;
 
-/// <summary>Draws a bitmap with MAUI's Aspect.</summary>
+/// <summary>Draws a bitmap with MAUI's Aspect, and plays an animated GIF (<see cref="IsAnimationPlaying"/>).</summary>
 public class MgImageView : MgView
 {
 	RenderImage? _image;
@@ -21,11 +23,115 @@ public class MgImageView : MgView
 			if (_image == value)
 				return;
 			_image = value;
+			ResetAnimation();
 			Invalidate();
 		}
 	}
 
 	public Aspect Aspect { get => _aspect; set => Set(ref _aspect, value); }
+
+	// ── Animated GIFs ───────────────────────────────────────────────────────
+
+	bool _isAnimationPlaying;
+	IMgAnimatedImage? _animation;
+	RenderImage? _frame;
+	int _frameIndex;
+	int _plays;
+	bool _animationEnded;
+	long _frameShown;
+	IDispatcherTimer? _frameTimer;
+
+	/// <summary>
+	/// Plays the image's frames; when set back to false the current frame stays. A view that isn't drawn (hidden, or
+	/// scrolled out of sight) doesn't advance: drawing a frame is what schedules the next one.
+	/// </summary>
+	public bool IsAnimationPlaying
+	{
+		get => _isAnimationPlaying;
+		set
+		{
+			if (_isAnimationPlaying == value)
+				return;
+			_isAnimationPlaying = value;
+			_frameTimer?.Stop();
+			if (!value)
+				return;
+			// One that played to its end starts over.
+			if (_animationEnded)
+				ResetAnimation();
+			_frameShown = Stopwatch.GetTimestamp();
+			Invalidate();
+		}
+	}
+
+	void ResetAnimation()
+	{
+		_frameTimer?.Stop();
+		_animation?.Dispose();
+		_animation = null;
+		_frame?.Dispose();
+		_frame = null;
+		_frameIndex = 0;
+		_plays = 0;
+		_animationEnded = false;
+	}
+
+	void ScheduleNextFrame()
+	{
+		if (!_isAnimationPlaying || _animationEnded || _frameTimer is { IsRunning: true } || _image?.AnimationData is not { } data)
+			return;
+		if (_animation is null)
+		{
+			_animation = MgImaging.Codec?.OpenAnimation(data);
+			_frameShown = Stopwatch.GetTimestamp();
+		}
+		if (_animation is null || (_frameTimer ??= CreateFrameTimer()) is not { } timer)
+		{
+			_animationEnded = true;
+			return;
+		}
+		var wait = _animation.GetDelay(_frameIndex) - Stopwatch.GetElapsedTime(_frameShown);
+		timer.Interval = wait > TimeSpan.FromMilliseconds(1) ? wait : TimeSpan.FromMilliseconds(1);
+		timer.Start();
+	}
+
+	IDispatcherTimer? CreateFrameTimer()
+	{
+		if (Dispatcher.GetForCurrentThread()?.CreateTimer() is not { } timer)
+			return null;
+		timer.IsRepeating = false;
+		timer.Tick += (_, _) => ShowNextFrame();
+		return timer;
+	}
+
+	void ShowNextFrame()
+	{
+		if (!_isAnimationPlaying || _animation is not { } animation || _image is not { } image)
+			return;
+		var next = _frameIndex + 1;
+		if (next >= animation.FrameCount)
+		{
+			next = 0;
+			if (animation.PlayCount > 0 && ++_plays >= animation.PlayCount)
+			{
+				_animationEnded = true;
+				return;
+			}
+		}
+		_frame ??= RenderImage.FromBitmap(new RenderBitmap(image.Width, image.Height));
+		if (!animation.DecodeFrame(next, _frame.Bitmap!))
+		{
+			_animationEnded = true;
+			return;
+		}
+		_frame.PixelsChanged();
+		// The time the frame was due, so that timers that are a little late don't slow the animation down.
+		var delay = animation.GetDelay(_frameIndex);
+		var late = Stopwatch.GetElapsedTime(_frameShown) - delay;
+		_frameShown = late < delay ? _frameShown + (long)(delay.TotalSeconds * Stopwatch.Frequency) : Stopwatch.GetTimestamp();
+		_frameIndex = next;
+		Invalidate();
+	}
 
 	/// <summary>Device-independent size of the image: pixels divided by its scale (2 for an @2x file).</summary>
 	public double ImageScale { get; set; } = 1;
@@ -51,13 +157,14 @@ public class MgImageView : MgView
 	{
 		if (_image is null || area.Width <= 0 || area.Height <= 0)
 			return;
+		ScheduleNextFrame();
 		var dest = MgImages.AspectRect(_aspect, NaturalSize, area);
 		var save = canvas.Save();
 		canvas.ClipRect(area.ToRenderRect());
 		var paint = new RenderPaint { IsAntialias = true };
 		if (!IsEffectivelyEnabled)
 			paint.Color = RenderColors.Black.WithOpacity(MgTheme.Current.DisabledOpacity);
-		canvas.DrawImage(_image, dest.ToRenderRect(), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), paint);
+		canvas.DrawImage(_frame ?? _image, dest.ToRenderRect(), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), paint);
 		canvas.RestoreToCount(save);
 	}
 }
