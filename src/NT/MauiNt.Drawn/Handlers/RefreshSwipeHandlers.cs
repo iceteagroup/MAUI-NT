@@ -1,6 +1,10 @@
+using System.ComponentModel;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.MauiGraphics.Controls;
 using Microsoft.Maui.Platform.MauiGraphics.Text;
+using MenuItem = Microsoft.Maui.Controls.MenuItem;
+using SwipeItem = Microsoft.Maui.Controls.SwipeItem;
+using VisualElement = Microsoft.Maui.Controls.VisualElement;
 
 namespace Microsoft.Maui.Platform.MauiGraphics.Handlers;
 
@@ -186,8 +190,10 @@ public class RefreshViewHandler : MgViewHandler<IRefreshView, MgRefreshView>
 
 	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
 	{
-		var size = VirtualView.Content?.Measure(widthConstraint, heightConstraint) ?? Size.Zero;
-		return new Size(double.IsFinite(widthConstraint) ? widthConstraint : size.Width, double.IsFinite(heightConstraint) ? heightConstraint : size.Height);
+		var (wc, hc) = MgViewHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
+		var size = VirtualView.Content?.Measure(wc, hc) ?? Size.Zero;
+		size = new Size(double.IsFinite(wc) ? wc : size.Width, double.IsFinite(hc) ? hc : size.Height);
+		return MgViewHandler.ApplySizeRequests(VirtualView, widthConstraint, heightConstraint, size);
 	}
 
 	public override void PlatformArrange(Rect frame)
@@ -221,6 +227,9 @@ public class MgSwipeView : MgView
 		public string Text = "";
 		public RenderImage? Icon;
 		public Color? Background;
+		public Color? TextColor;
+		public Color? IconColor;
+		public bool IsEnabled = true;
 		public MgView? Custom;
 		public IView? CustomView;
 		public double Width = 80;
@@ -231,6 +240,8 @@ public class MgSwipeView : MgView
 	Point _start;
 	double _startOffset;
 	bool _dragging;
+	// The press is on an item, which decides itself whether the items close.
+	bool _pressedItem;
 	double _offset;
 	TimeSpan _animationStart = TimeSpan.MinValue;
 	double _animationFrom;
@@ -252,6 +263,8 @@ public class MgSwipeView : MgView
 		set
 		{
 			_leftItems = value;
+			if (_offset > 0)
+				UpdateOpenWidth(LeftWidth);
 			UpdateContentInput();
 		}
 	}
@@ -262,12 +275,21 @@ public class MgSwipeView : MgView
 		set
 		{
 			_rightItems = value;
+			if (_offset < 0)
+				UpdateOpenWidth(-RightWidth);
 			UpdateContentInput();
 		}
 	}
 
 	IReadOnlyList<Item> _leftItems = [];
 	IReadOnlyList<Item> _rightItems = [];
+
+	/// <summary>The items of an open side changed: it stays open, as wide as they are now.</summary>
+	void UpdateOpenWidth(double offset)
+	{
+		if (_open && !_dragging)
+			AnimateTo(offset, animated: false);
+	}
 
 	/// <summary>
 	/// A swipe starts anywhere on the content, also where it has no background and nothing that takes input. An open one is
@@ -277,6 +299,11 @@ public class MgSwipeView : MgView
 
 	public bool LeftExecutes { get; set; }
 	public bool RightExecutes { get; set; }
+
+	/// <summary>The items stay open after one ran (<see cref="SwipeBehaviorOnInvoked.RemainOpen"/>).</summary>
+	public bool LeftRemainsOpen { get; set; }
+	public bool RightRemainsOpen { get; set; }
+
 	public double Threshold { get; set; }
 
 	public event EventHandler<bool>? OpenChanged;
@@ -327,7 +354,7 @@ public class MgSwipeView : MgView
 	// Assistive technology can't swipe a row open: its items are the row's custom actions instead (VoiceOver's
 	// Actions rotor, TalkBack's actions menu), and the row reads as one item with its content's texts.
 
-	IReadOnlyList<Item> AllItems => [.. LeftItems, .. RightItems];
+	IReadOnlyList<Item> AllItems => [.. LeftItems.Concat(RightItems).Where(i => i.IsEnabled)];
 
 	protected internal override bool SemanticMergesDescendants => LeftItems.Count + RightItems.Count > 0;
 
@@ -391,6 +418,7 @@ public class MgSwipeView : MgView
 		_start = e.WindowPosition;
 		_startOffset = _offset;
 		_dragging = false;
+		_pressedItem = false;
 	}
 
 	protected internal override bool OnInterceptPointerMoved(MgPointerEventArgs e)
@@ -431,7 +459,7 @@ public class MgSwipeView : MgView
 		if (!_dragging)
 		{
 			// A tap on open content closes it.
-			if (_offset != 0 && e.Position.X >= 0)
+			if (_offset != 0 && e.Position.X >= 0 && !_pressedItem)
 				Close();
 			return;
 		}
@@ -441,9 +469,10 @@ public class MgSwipeView : MgView
 		{
 			if (LeftExecutes && _offset >= threshold && LeftItems.Count > 0)
 			{
-				Close();
+				CloseAfterInvoke(LeftRemainsOpen);
 				DragEnded?.Invoke(_direction, true);
-				LeftItems[0].Invoke();
+				if (LeftItems[0].IsEnabled)
+					LeftItems[0].Invoke();
 			}
 			else
 			{
@@ -454,9 +483,10 @@ public class MgSwipeView : MgView
 		{
 			if (RightExecutes && -_offset >= threshold && RightItems.Count > 0)
 			{
-				Close();
+				CloseAfterInvoke(RightRemainsOpen);
 				DragEnded?.Invoke(_direction, true);
-				RightItems[0].Invoke();
+				if (RightItems[0].IsEnabled)
+					RightItems[0].Invoke();
 			}
 			else
 			{
@@ -479,6 +509,15 @@ public class MgSwipeView : MgView
 			AnimateTo(0, true);
 	}
 
+	/// <summary>An item runs: its side closes, or stays open as wide as its items.</summary>
+	void CloseAfterInvoke(bool remainsOpen)
+	{
+		if (remainsOpen)
+			Open(_offset > 0);
+		else
+			Close();
+	}
+
 	void EndDrag(double target)
 	{
 		AnimateTo(target, true);
@@ -487,14 +526,15 @@ public class MgSwipeView : MgView
 
 	protected override void OnPointerPressed(MgPointerEventArgs e)
 	{
-		// A press on a revealed item invokes it.
-		var item = ItemAt(e.Position);
-		if (item is not null && item.Custom is null)
-		{
-			e.Handled = true;
-			Close();
-			item.Invoke();
-		}
+		// A press on a revealed item invokes it (one of the app's own views too, where nothing in the view took the press).
+		if (ItemAt(e.Position) is not { } item)
+			return;
+		e.Handled = true;
+		_pressedItem = true;
+		if (!item.IsEnabled)
+			return;
+		CloseAfterInvoke(_offset > 0 ? LeftRemainsOpen : RightRemainsOpen);
+		item.Invoke();
 	}
 
 	protected override bool HitTestSelf(Point point) => _offset != 0;
@@ -562,7 +602,9 @@ public class MgSwipeView : MgView
 		{
 			paint.Color = item.Background?.ToRender() ?? theme.Primary;
 			canvas.DrawRect(bounds.ToRenderRect(), paint);
-			var textColor = item.Background is { } bg && bg.GetLuminosity() > 0.6 ? RenderColors.Black : RenderColors.White;
+			var textColor = item.TextColor?.ToRender() ?? (item.Background is { } bg && bg.GetLuminosity() > 0.6 ? RenderColors.Black : RenderColors.White);
+			if (!item.IsEnabled)
+				textColor = textColor.WithAlpha((byte)(textColor.Alpha * DisabledOpacity));
 			var text = new TextLayout(item.Text, new TextStyle { FontSize = 13, FontWeight = 600, Color = textColor }, new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation, MaxWidth = (float)bounds.Width - 8, Alignment = TextAlignment.Center });
 			var iconHeight = item.Icon is null ? 0 : 22.0;
 			var total = iconHeight + (iconHeight > 0 && item.Text.Length > 0 ? 4 : 0) + text.Size.Height;
@@ -570,12 +612,26 @@ public class MgSwipeView : MgView
 			if (item.Icon is { } icon)
 			{
 				var rect = MgImages.AspectRect(Aspect.AspectFit, new Size(icon.Width, icon.Height), new Rect(bounds.Center.X - 11, y, 22, 22));
-				canvas.DrawImage(icon, rect.ToRenderRect(), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), null);
+				canvas.DrawImage(icon, rect.ToRenderRect(), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), IconPaint(item));
 				y += iconHeight + 4;
 			}
 			text.Draw(canvas, (float)bounds.X + 4, (float)y, (float)bounds.Width - 8);
 		}
 		canvas.RestoreToCount(save);
+	}
+
+	const double DisabledOpacity = 0.38;
+
+	static RenderPaint? IconPaint(Item item)
+	{
+		if (item.IconColor is null && item.IsEnabled)
+			return null;
+		var paint = new RenderPaint { IsAntialias = true };
+		if (item.IconColor is { } color)
+			paint.ColorFilter = RenderColorFilter.CreateBlendMode(color.ToRender(), RenderBlendMode.SrcIn);
+		if (!item.IsEnabled)
+			paint.Color = RenderColors.White.WithAlpha((byte)(255 * DisabledOpacity));
+		return paint;
 	}
 }
 
@@ -620,6 +676,9 @@ public class SwipeViewHandler : MgViewHandler<ISwipeView, MgSwipeView>
 
 	protected override void DisconnectHandler(MgSwipeView platformView)
 	{
+		foreach (var (item, handler) in _watchedItems)
+			item.PropertyChanged -= handler;
+		_watchedItems.Clear();
 		platformView.OpenChanged -= OnOpenChanged;
 		platformView.DragStarted -= OnDragStarted;
 		platformView.DragMoved -= OnDragMoved;
@@ -641,8 +700,10 @@ public class SwipeViewHandler : MgViewHandler<ISwipeView, MgSwipeView>
 
 	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
 	{
-		var size = VirtualView.PresentedContent?.Measure(widthConstraint, heightConstraint) ?? Size.Zero;
-		return new Size(double.IsFinite(widthConstraint) ? widthConstraint : size.Width, size.Height);
+		var (wc, hc) = MgViewHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
+		var size = VirtualView.PresentedContent?.Measure(wc, hc) ?? Size.Zero;
+		size = new Size(double.IsFinite(wc) ? wc : size.Width, size.Height);
+		return MgViewHandler.ApplySizeRequests(VirtualView, widthConstraint, heightConstraint, size);
 	}
 
 	public override void PlatformArrange(Rect frame)
@@ -669,16 +730,38 @@ public class SwipeViewHandler : MgViewHandler<ISwipeView, MgSwipeView>
 
 	static void MapItems(SwipeViewHandler handler, ISwipeView view)
 	{
-		foreach (var node in handler._customNodes)
-			handler.PlatformView.ItemsLayer.Remove(node);
-		handler._customNodes.Clear();
-		handler.PlatformView.LeftItems = handler.Items(view.LeftItems);
-		handler.PlatformView.RightItems = handler.Items(view.RightItems);
-		handler.PlatformView.LeftExecutes = view.LeftItems?.Mode == SwipeMode.Execute;
-		handler.PlatformView.RightExecutes = view.RightItems?.Mode == SwipeMode.Execute;
-		handler.PlatformView.InvalidateLayout();
+		handler.ClearItems();
+		var node = handler.PlatformView;
+		node.LeftExecutes = view.LeftItems?.Mode == SwipeMode.Execute;
+		node.RightExecutes = view.RightItems?.Mode == SwipeMode.Execute;
+		node.LeftRemainsOpen = view.LeftItems?.SwipeBehaviorOnInvoked == SwipeBehaviorOnInvoked.RemainOpen;
+		node.RightRemainsOpen = view.RightItems?.SwipeBehaviorOnInvoked == SwipeBehaviorOnInvoked.RemainOpen;
+		node.LeftItems = handler.Items(view.LeftItems);
+		node.RightItems = handler.Items(view.RightItems);
+		node.InvalidateLayout();
 	}
 
+	void ClearItems()
+	{
+		foreach (var node in _customNodes)
+			PlatformView.ItemsLayer.Remove(node);
+		_customNodes.Clear();
+		foreach (var (item, handler) in _watchedItems)
+			item.PropertyChanged -= handler;
+		_watchedItems.Clear();
+	}
+
+	readonly List<(INotifyPropertyChanged Item, PropertyChangedEventHandler Handler)> _watchedItems = new();
+
+	void Watch(ISwipeItem item, PropertyChangedEventHandler handler)
+	{
+		if (item is not INotifyPropertyChanged observable)
+			return;
+		observable.PropertyChanged += handler;
+		_watchedItems.Add((observable, handler));
+	}
+
+	/// <summary>The items that are shown. An item that changes while its SwipeView is shown is updated, or comes and goes.</summary>
 	List<MgSwipeView.Item> Items(ISwipeItems? items)
 	{
 		var result = new List<MgSwipeView.Item>();
@@ -689,27 +772,69 @@ public class SwipeViewHandler : MgViewHandler<ISwipeView, MgSwipeView>
 			var captured = item;
 			if (item is ISwipeItemView custom && MauiContext is not null)
 			{
+				var entry = new MgSwipeView.Item { IsEnabled = custom.IsEnabled, CustomView = custom, Invoke = () => captured.OnInvoked() };
+				Watch(item, (_, e) =>
+				{
+					if (e.PropertyName == VisualElement.IsVisibleProperty.PropertyName)
+						UpdateItems();
+					else if (e.PropertyName == VisualElement.IsEnabledProperty.PropertyName)
+						entry.IsEnabled = custom.IsEnabled;
+				});
+				if (custom.Visibility == Visibility.Collapsed)
+					continue;
 				var node = ToPlatform(custom);
 				node.IsVisible = false;
 				PlatformView.ItemsLayer.Add(node);
 				_customNodes.Add(node);
 				var size = custom.Measure(double.PositiveInfinity, double.PositiveInfinity);
-				result.Add(new MgSwipeView.Item { Custom = node, CustomView = custom, Width = Math.Max(60, size.Width), Invoke = () => captured.OnInvoked() });
+				entry.Custom = node;
+				entry.Width = Math.Max(60, size.Width);
+				result.Add(entry);
 			}
 			else if (item is ISwipeItemMenuItem menu)
 			{
-				var entry = new MgSwipeView.Item { Text = menu.Text ?? "", Background = menu.Background.SolidColor(), Invoke = () => captured.OnInvoked() };
-				if (menu.Source is { } source)
-					_ = LoadIconAsync(entry, source);
+				var entry = new MgSwipeView.Item { Invoke = () => captured.OnInvoked() };
+				Watch(item, (_, e) =>
+				{
+					if (e.PropertyName == SwipeItem.IsVisibleProperty.PropertyName)
+						UpdateItems();
+					else
+						Update(entry, menu, iconChanged: e.PropertyName == MenuItem.IconImageSourceProperty.PropertyName);
+				});
+				if (menu.Visibility != Visibility.Visible)
+					continue;
+				Update(entry, menu, iconChanged: true);
 				result.Add(entry);
 			}
 		}
 		return result;
 	}
 
+	void UpdateItems()
+	{
+		if (CurrentView is { } view)
+			MapItems(this, view);
+	}
+
+	void Update(MgSwipeView.Item entry, ISwipeItemMenuItem menu, bool iconChanged)
+	{
+		entry.Text = menu.Text ?? "";
+		entry.Background = menu.Background.SolidColor();
+		entry.TextColor = (menu as ITextStyle)?.TextColor;
+		entry.IconColor = (menu as ISwipeItemMenuItemIconColor)?.IconColor;
+		entry.IsEnabled = menu.IsEnabled;
+		if (iconChanged && menu.Source is { } source)
+			_ = LoadIconAsync(entry, source);
+		else if (iconChanged)
+			entry.Icon = null;
+		PlatformView.Invalidate();
+	}
+
 	async Task LoadIconAsync(MgSwipeView.Item item, IImageSource source)
 	{
 		var (image, _) = await MgImages.LoadAsync(source);
+		if (CurrentView is null)
+			return;
 		item.Icon = image;
 		PlatformView.Invalidate();
 	}

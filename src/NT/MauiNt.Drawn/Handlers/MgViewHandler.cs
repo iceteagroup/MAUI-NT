@@ -30,6 +30,11 @@ public static class MgViewHandler
 		return (Math.Min(width, view.MaximumWidth), Math.Min(height, view.MaximumHeight));
 	}
 
+	/// <summary>The desired size of a view that measured <paramref name="size"/>: its size requests and its minimum and maximum apply.</summary>
+	public static Size ApplySizeRequests(IView view, double widthConstraint, double heightConstraint, Size size) => new(
+		LayoutManager.ResolveConstraints(widthConstraint, view.Width, size.Width, view.MinimumWidth, view.MaximumWidth),
+		LayoutManager.ResolveConstraints(heightConstraint, view.Height, size.Height, view.MinimumHeight, view.MaximumHeight));
+
 	public static IPropertyMapper<IView, IViewHandler> ViewMapper = new PropertyMapper<IView, IViewHandler>(ViewHandler.ViewMapper)
 	{
 		[nameof(IView.Background)] = MapBackground,
