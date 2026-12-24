@@ -458,7 +458,11 @@ public sealed class SdmCanvas : ICanvas
 			pen.DashPattern = dash;
 			pen.DashOffset = _state.DashOffset;
 		}
+		// Strokes on the pixel grid of the fills: SDM draws them half a pixel off by default, which blurs one-pixel outlines.
+		var strict = Graphics.StrictPixelOffset;
+		Graphics.StrictPixelOffset = true;
 		Graphics.DrawPath(pen, shape);
+		Graphics.StrictPixelOffset = strict;
 	}
 
 	static GraphicsPath PathOf(PathF path)
