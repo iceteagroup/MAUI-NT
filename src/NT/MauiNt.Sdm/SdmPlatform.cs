@@ -395,6 +395,7 @@ sealed class SdmAnimatedImage : IMgAnimatedImage
 public sealed class SdmRenderer : IDisposable
 {
 	bool _valid;
+	FrameMemory? _memory;
 
 	/// <summary>Gets the retained frame (BGRA premultiplied, top-down).</summary>
 	public Bitmap? Bitmap { get; private set; }
@@ -411,8 +412,10 @@ public sealed class SdmRenderer : IDisposable
 		var started = System.Diagnostics.Stopwatch.GetTimestamp();
 		if (Bitmap is null || Bitmap.Width != width || Bitmap.Height != height)
 		{
-			Bitmap?.Dispose();
-			Bitmap = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+			// The old frame's memory goes back before the new one's is taken.
+			Dispose();
+			_memory = new FrameMemory(width, height);
+			Bitmap = _memory.CreateBitmap();
 			_valid = false;
 		}
 		RenderPicture picture;
@@ -435,5 +438,34 @@ public sealed class SdmRenderer : IDisposable
 	{
 		Bitmap?.Dispose();
 		Bitmap = null;
+		_memory?.Dispose();
+		_memory = null;
+	}
+
+	/// <summary>
+	/// The pixels of a window's frame, exactly as large as the window. A bitmap that allocates its own takes them from the
+	/// array pool, which rounds up to a power of two (16 MB for the 9 MB of a 1920 x 1200 window) and keeps the sizes a
+	/// window had while it was resized.
+	/// </summary>
+	sealed unsafe class FrameMemory(int width, int height) : IDisposable
+	{
+		void* _pixels = NativeMemory.AllocZeroed((nuint)width * 4, (nuint)height);
+
+		// The bitmap keeps this object, and with it the pixels, alive (Tag).
+		public Bitmap CreateBitmap() => new(width, height, width * 4, PixelFormat.Format32bppPArgb, (nint)_pixels) { Tag = this };
+
+		~FrameMemory() => Free();
+
+		public void Dispose()
+		{
+			Free();
+			GC.SuppressFinalize(this);
+		}
+
+		void Free()
+		{
+			NativeMemory.Free(_pixels);
+			_pixels = null;
+		}
 	}
 }
