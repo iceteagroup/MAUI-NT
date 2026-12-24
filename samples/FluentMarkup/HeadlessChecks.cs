@@ -52,6 +52,7 @@ static class HeadlessChecks
 			window.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(30), () => ticked = true);
 			app.WaitUntil(() => ticked);
 			Check("WaitUntil runs delayed work", ticked);
+			CarouselPositionChecks.Run(app, Check);
 
 			var frameTimes = 0;
 			using (var listener = new System.Diagnostics.Metrics.MeterListener())
