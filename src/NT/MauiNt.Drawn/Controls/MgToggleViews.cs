@@ -26,7 +26,7 @@ public abstract class MgToggleBase : MgView
 	protected void AnimateTo(double target, bool animated)
 	{
 		_target = target;
-		if (!animated || Root is null)
+		if (!animated || Root is null || MgAccessibilitySettings.ReduceMotion)
 		{
 			_progress = target;
 			Invalidate();

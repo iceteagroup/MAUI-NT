@@ -4,7 +4,8 @@ namespace Microsoft.Maui.Platform.MauiGraphics;
 
 /// <summary>
 /// The system's accessibility preferences, as the host reads them (macOS NSWorkspace, iOS UIAccessibility, Android
-/// Settings and Configuration, the browser's media queries; Linux and Windows hosts: to do). The core honors them:
+/// Settings and Configuration, the browser's media queries). MAUI NT's host sets <see cref="ReduceMotion"/> from its
+/// platform's settings on every system (Windows' "Animation effects"); the others: to do. The core honors them:
 /// MAUI animations and the drawn transitions finish at once under <see cref="ReduceMotion"/>, <see cref="MgTheme"/>
 /// switches to its high-contrast tokens under <see cref="IncreaseContrast"/>, and text grows by <see cref="TextScale"/>
 /// (and gets heavier with <see cref="BoldText"/>) wherever the font allows auto scaling (FontAutoScalingEnabled).
