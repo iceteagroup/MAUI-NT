@@ -12,7 +12,7 @@ namespace Microsoft.Maui.Controls
 	/// <summary>A Flexbox-like layout that lays out child elements in optionally wrappable rows or columns of child elements.</summary>
 	[ContentProperty(nameof(Children))]
 	[System.ComponentModel.ToolboxItem(true)]
-	public class FlexLayout : Layout, IFlexLayout
+	public class FlexLayout : Layout, IFlexLayout, IFlexLayoutItemBounds
 	{
 		Flex.Item _root;
 
@@ -471,9 +471,9 @@ namespace Microsoft.Maui.Controls
 			item.MarginRight = (float)mright;
 			item.MarginBottom = (float)mbottom;
 			var width = GetWidth(view);
-			item.Width = width < 0 ? float.NaN : (float)width;
+			item.Width = width < 0 ? float.NaN : (float)Clamp(width, view.MinimumWidth, view.MaximumWidth);
 			var height = GetHeight(view);
-			item.Height = height < 0 ? float.NaN : (float)height;
+			item.Height = height < 0 ? float.NaN : (float)Clamp(height, view.MinimumHeight, view.MaximumHeight);
 			item.IsVisible = GetIsVisible(view);
 
 			if (view is IPadding viewWithPadding)
@@ -484,6 +484,14 @@ namespace Microsoft.Maui.Controls
 				item.PaddingRight = (float)pright;
 				item.PaddingBottom = (float)pbottom;
 			}
+		}
+
+		// As the view's own measure does (LayoutManager.ResolveConstraints). An unset minimum is NaN.
+		static double Clamp(double value, double minimum, double maximum)
+		{
+			if (value > maximum)
+				value = maximum;
+			return value < minimum ? minimum : value;
 		}
 
 		// Until we can rewrite the FlexLayout engine to handle measurement properly (without the "in measure mode" hacks)
@@ -571,6 +579,17 @@ namespace Microsoft.Maui.Controls
 							sizeConstraints.Height = h;
 						}
 
+						// An explicit cross size is arranged with its margins around it, see GetItemBounds
+						if (!mainAxisIsHorizontal && !float.IsNaN(it.Width))
+						{
+							sizeConstraints.Width = it.Width + it.MarginLeft + it.MarginRight;
+						}
+
+						if (mainAxisIsHorizontal && !float.IsNaN(it.Height))
+						{
+							sizeConstraints.Height = it.Height + it.MarginTop + it.MarginBottom;
+						}
+
 						if (child is Image)
 						{
 							// This is a hack to get FlexLayout to behave like it did in Forms
@@ -586,15 +605,16 @@ namespace Microsoft.Maui.Controls
 					else
 					{
 						// Arrange pass, do not ever run a measure here!
-						// When WidthRequest/HeightRequest is explicitly set, the Flex.Item already
-						// has the correct value from EnsureFlexItemPropertiesUpdated(). Return NaN
-						// so layout_item preserves that value instead of overwriting it with a
-						// potentially stale DesiredSize from a previous measure pass. This fixes
-						// dynamic WidthRequest not updating on Android (see #31109).
 						request = child.DesiredSize;
 					}
-					w = (!inMeasureMode && !float.IsNaN(it.Width)) ? float.NaN : (float)request.Width;
-					h = (!inMeasureMode && !float.IsNaN(it.Height)) ? float.NaN : (float)request.Height;
+					// When WidthRequest/HeightRequest is explicitly set, the Flex.Item already
+					// has the correct value from EnsureFlexItemPropertiesUpdated(). Return NaN
+					// so layout_item preserves that value instead of overwriting it with a
+					// potentially stale DesiredSize from a previous measure pass. This fixes
+					// dynamic WidthRequest not updating on Android (see #31109).
+					// The DesiredSize also has the margins, which layout_item adds again (see #41968).
+					w = !float.IsNaN(it.Width) ? float.NaN : (float)request.Width;
+					h = !float.IsNaN(it.Height) ? float.NaN : (float)request.Height;
 				};
 			}
 
@@ -629,6 +649,28 @@ namespace Microsoft.Maui.Controls
 		public Graphics.Rect GetFlexFrame(IView view) =>
 			GetFlexItem(view)?.GetFrame() ?? Graphics.Rect.Zero;
 
+		// The frame of an item with an explicit size is that size, after its margins. IView.Arrange expects bounds with the margins.
+		Graphics.Rect IFlexLayoutItemBounds.GetItemBounds(IView view, Graphics.Rect frame)
+		{
+			// The margins don't move an item with an absolute position
+			if (GetFlexItem(view) is not Flex.Item item || item.Position == Flex.Position.Absolute)
+				return frame;
+
+			if (!float.IsNaN(item.Width))
+			{
+				frame.X -= item.MarginLeft;
+				frame.Width += item.MarginLeft + item.MarginRight;
+			}
+
+			if (!float.IsNaN(item.Height))
+			{
+				frame.Y -= item.MarginTop;
+				frame.Height += item.MarginTop + item.MarginBottom;
+			}
+
+			return frame;
+		}
+
 		void EnsureFlexItemPropertiesUpdated()
 		{
 			for (int n = 0; n < this.Count; n++)
@@ -637,6 +679,10 @@ namespace Microsoft.Maui.Controls
 				var flexItem = GetFlexItem(child);
 
 				InitItemProperties(child, flexItem);
+
+				// The root also lays out the items of the layouts in it
+				if (child is FlexLayout { _root: not null } nested)
+					nested.EnsureFlexItemPropertiesUpdated();
 			}
 		}
 
