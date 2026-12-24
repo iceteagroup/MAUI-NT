@@ -416,6 +416,15 @@ namespace Microsoft.Maui.Layouts.Flex
 			return child;
 		}
 
+		public new bool Remove(Item child)
+		{
+			if (!base.Remove(child))
+				return false;
+
+			child.Parent = null;
+			return true;
+		}
+
 		public Item Root
 		{
 			get
