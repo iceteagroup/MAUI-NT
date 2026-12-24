@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<local:InheritanceDerivedInCode xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Microsoft.Maui.Controls.Xaml.UnitTests"
+             x:Class="Microsoft.Maui.Controls.Xaml.UnitTests.InheritanceGrandchild">
+	<local:InheritanceDerivedInCode.Resources>
+		<ResourceDictionary>
+			<x:String x:Key="own">from the grandchild</x:String>
+		</ResourceDictionary>
+	</local:InheritanceDerivedInCode.Resources>
+	<Button x:Name="help" Text="Help me" />
+	<Button x:Name="ok" Text="Store" />
+	<ScrollView x:Name="scroll">
+		<Grid x:Name="root" Margin="4">
+			<Border x:Name="border">
+				<Button x:Name="cancel" Text="Close" />
+			</Border>
+		</Grid>
+	</ScrollView>
+</local:InheritanceDerivedInCode>

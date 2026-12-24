@@ -60,6 +60,20 @@ namespace Microsoft.Maui.Controls.Xaml
 				throw xpe;
 			}
 			Context.Types[node] = type;
+			if (node.InheritedName is not null) // MAUI NT: visual inheritance
+			{
+				value = Context.InheritedElements[node.InheritedName];
+				if (!type.IsInstanceOfType(value))
+				{
+					xpe = new XamlParseException($"The inherited element '{node.InheritedName}' is a {value.GetType().Name}. A derived class can't change it to {node.XmlType.Name}.", node);
+					if (Context.ExceptionHandler == null)
+						throw xpe;
+					Context.ExceptionHandler(xpe);
+				}
+				Context.Types[node] = value.GetType();
+				Values[node] = value;
+				return;
+			}
 			if (IsDeferredMergedDictionary(node, parentNode, type, out _))
 				return;
 			if (IsXaml2009LanguagePrimitive(node))

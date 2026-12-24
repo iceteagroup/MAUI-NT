@@ -283,4 +283,16 @@
     <value>Property '{0}' is being set multiple times. Only the last value will be used.</value>
     <comment>0 is property name (e.g. "Border.Content" or "Label.Text")</comment>
   </data>
+  <data name="InheritedElementNotAccessible" xml:space="preserve">
+    <value>"{0}" is an element of the base class "{1}" that a derived class can't use. Give it x:FieldModifier="protected" there, or use another name here.</value>
+    <comment>0 is the name of the element, 1 is the name of the class</comment>
+  </data>
+  <data name="InheritedElementTypeChanged" xml:space="preserve">
+    <value>The inherited element "{0}" is a "{1}". A derived class can't change it to "{2}".</value>
+    <comment>0 is the name of the element, 1 is the name of its type, 2 is the name of the other type</comment>
+  </data>
+  <data name="InvalidChildIndex" xml:space="preserve">
+    <value>x:ChildIndex="{0}" isn't a number from 0.</value>
+    <comment>0 is the value of the attribute</comment>
+  </data>
 </root>

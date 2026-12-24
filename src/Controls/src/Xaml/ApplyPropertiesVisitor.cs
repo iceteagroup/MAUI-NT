@@ -22,7 +22,9 @@ namespace Microsoft.Maui.Controls.Xaml
 	class ApplyPropertiesVisitor : IXamlNodeVisitor
 	{
 		public static readonly IList<XmlName> Skips = [
+			XmlName._InheritedElements,
 			XmlName.xArguments,
+			XmlName.xChildIndex,
 			XmlName.xClass,
 			XmlName.xClassModifier,
 			XmlName.xDataType,
@@ -105,6 +107,9 @@ namespace Microsoft.Maui.Controls.Xaml
 
 			var parentElement = parentNode as ElementNode;
 			propertyName = XmlName.Empty;
+
+			if (node.IsMoved) // MAUI NT: visual inheritance
+				VisualInheritance.Detach(Values[node]);
 
 			if (!Values.ContainsKey(node))
 				CreateDeferredMergedDictionary(node, parentNode);
@@ -406,7 +411,7 @@ namespace Microsoft.Maui.Controls.Xaml
 				return;
 			}
 
-			if (TrySetPropertyValue(xamlelement, propertyName, xKey, value, rootElement, lineInfo, serviceProvider, out var xpe))
+			if (TrySetPropertyValue(xamlelement, propertyName, xKey, value, rootElement, context.RootClass, lineInfo, serviceProvider, out var xpe))
 				return;
 
 			if (context.ExceptionHandler != null)
@@ -417,6 +422,9 @@ namespace Microsoft.Maui.Controls.Xaml
 
 		//Used by HotReload, do not change signature
 		public static bool TrySetPropertyValue(object element, XmlName propertyName, string xKey, object value, object rootElement, IXmlLineInfo lineInfo, IServiceProvider serviceProvider, out Exception xpe)
+			=> TrySetPropertyValue(element, propertyName, xKey, value, rootElement, rootClass: null, lineInfo, serviceProvider, out xpe);
+
+		static bool TrySetPropertyValue(object element, XmlName propertyName, string xKey, object value, object rootElement, Type rootClass, IXmlLineInfo lineInfo, IServiceProvider serviceProvider, out Exception xpe)
 		{
 			var localName = propertyName.LocalName;
 			xpe = null;
@@ -436,7 +444,7 @@ namespace Microsoft.Maui.Controls.Xaml
 			var property = GetBindableProperty(bpOwnerType, localName, lineInfo);
 
 			//If the target is an event, connect
-			if (xpe == null && TryConnectEvent(element, localName, attached, value, rootElement, lineInfo, out xpe))
+			if (xpe == null && TryConnectEvent(element, localName, attached, value, rootElement, rootClass, lineInfo, out xpe))
 				return true;
 
 			//If Value is DynamicResource and it's a BP, SetDynamicResource
@@ -503,7 +511,7 @@ namespace Microsoft.Maui.Controls.Xaml
 			return null;
 		}
 
-		static bool TryConnectEvent(object element, string localName, bool attached, object value, object rootElement, IXmlLineInfo lineInfo, out Exception exception)
+		static bool TryConnectEvent(object element, string localName, bool attached, object value, object rootElement, Type rootClass, IXmlLineInfo lineInfo, out Exception exception)
 		{
 			exception = null;
 
@@ -521,7 +529,7 @@ namespace Microsoft.Maui.Controls.Xaml
 			if (addMethod == null)
 				return false;
 
-			var rootElementType = rootElement.GetType();
+			var rootElementType = rootClass ?? rootElement.GetType(); // MAUI NT: a base class connects its own handlers
 			do
 			{
 				MethodInfo mi = null;
@@ -844,7 +852,7 @@ namespace Microsoft.Maui.Controls.Xaml
 			dt.LoadTemplate = () =>
 			{
 				var cnode = node.Clone();
-				var context = new HydrationContext { ParentContext = Context, RootAssembly = Context.RootAssembly, RootElement = Context.RootElement, ExceptionHandler = Context.ExceptionHandler };
+				var context = new HydrationContext { ParentContext = Context, RootAssembly = Context.RootAssembly, RootElement = Context.RootElement, RootClass = Context.RootClass, ExceptionHandler = Context.ExceptionHandler };
 				cnode.Accept(new XamlNodeVisitor((n, parent) => n.Parent = parent), node.Parent); //set parents for {StaticResource}
 				cnode.Accept(new ExpandMarkupsVisitor(context), null);
 				cnode.Accept(new NamescopingVisitor(context), null);

@@ -13,6 +13,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
+using Microsoft.Maui.Controls.BindingSourceGen;
 using Microsoft.Maui.Controls.Xaml;
 
 namespace Microsoft.Maui.Controls.SourceGen;
@@ -415,17 +416,17 @@ static class GeneratorHelpers
 
 	public static IDictionary<XmlType, INamedTypeSymbol> GetTypeCache(Compilation compilation, CancellationToken cancellationToken) => new Dictionary<XmlType, INamedTypeSymbol>();
 
-	public static (string? source, XamlProjectItemForCB? xamlItem, IList<Diagnostic>? diagnostics) GetSource((XamlProjectItemForCB? xamlItem, AssemblyAttributes xmlnsCache, IDictionary<XmlType, INamedTypeSymbol> typeCache, Compilation compilation) tuple, CancellationToken cancellationToken)
+	public static (string? source, XamlProjectItemForCB? xamlItem, IList<Diagnostic>? diagnostics) GetSource((XamlProjectItemForCB? xamlItem, AssemblyAttributes xmlnsCache, IDictionary<XmlType, INamedTypeSymbol> typeCache, Compilation compilation, EquatableArray<XamlBaseClass> baseClasses) tuple, CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
-		var (xamlItem, xmlnsCache, typeCache, compilation) = tuple;
+		var (xamlItem, xmlnsCache, typeCache, compilation, baseClasses) = tuple;
 
 		string? code = null;
 		List<Diagnostic>? diagnostics = null;
 		void reportDiagnostic(Diagnostic diagnostic) => (diagnostics ??= new List<Diagnostic>()).Add(diagnostic);
 		try
 		{
-			code = CodeBehindCodeWriter.GenerateXamlCodeBehind(xamlItem, compilation, reportDiagnostic, cancellationToken, xmlnsCache, typeCache);
+			code = CodeBehindCodeWriter.GenerateXamlCodeBehind(xamlItem, compilation, reportDiagnostic, cancellationToken, xmlnsCache, typeCache, baseClasses);
 		}
 		catch (Exception e)
 		{

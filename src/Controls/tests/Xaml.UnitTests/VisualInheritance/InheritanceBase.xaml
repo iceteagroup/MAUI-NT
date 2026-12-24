@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Microsoft.Maui.Controls.Xaml.UnitTests"
+             x:Class="Microsoft.Maui.Controls.Xaml.UnitTests.InheritanceBase"
+             Title="Base">
+	<ContentPage.Resources>
+		<Color x:Key="accent">Red</Color>
+		<x:String x:Key="caption">from the base</x:String>
+	</ContentPage.Resources>
+	<Grid x:Name="root" x:FieldModifier="protected" RowDefinitions="Auto,*">
+		<HorizontalStackLayout x:Name="buttons" x:FieldModifier="internal">
+			<Button x:Name="ok" x:FieldModifier="protected" Text="OK" Clicked="OnOk" />
+			<Button x:Name="cancel" x:FieldModifier="public" Text="Cancel" Clicked="OnClicked" />
+			<Label x:Name="bound" x:FieldModifier="protected" Text="{Binding Caption}" TextColor="Green" />
+		</HorizontalStackLayout>
+		<VerticalStackLayout x:Name="content" x:FieldModifier="protected" Grid.Row="1" />
+	</Grid>
+</ContentPage>

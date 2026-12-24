@@ -272,6 +272,8 @@ namespace Microsoft.Maui.Controls.Xaml
 						return XmlName.xKey;
 					case "Name":
 						return XmlName.xName;
+					case "ChildIndex": // MAUI NT: visual inheritance
+						return XmlName.xChildIndex;
 					case "Class":
 						return XmlName.xClass;
 					case "FieldModifier":
@@ -290,6 +292,8 @@ namespace Microsoft.Maui.Controls.Xaml
 						return XmlName.xKey;
 					case "Name":
 						return XmlName.xName;
+					case "ChildIndex": // MAUI NT: visual inheritance
+						return XmlName.xChildIndex;
 					case "TypeArguments":
 						return XmlName.xTypeArguments;
 					case "DataType":

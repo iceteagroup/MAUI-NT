@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<local:InheritanceBase xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Microsoft.Maui.Controls.Xaml.UnitTests"
+             x:Class="Microsoft.Maui.Controls.Xaml.UnitTests.InheritanceDerived"
+             Title="Derived">
+	<local:InheritanceBase.Resources>
+		<Color x:Key="accent">Blue</Color>
+		<x:String x:Key="own">from the derived</x:String>
+	</local:InheritanceBase.Resources>
+	<Button x:Name="ok" Text="Save" Clicked="OnSave" />
+	<Button x:Name="cancel" Clicked="OnClicked" x:ChildIndex="0" />
+	<Label x:Name="bound" Text="fixed" TextColor="{Binding Color}" />
+	<HorizontalStackLayout x:Name="buttons">
+		<Button x:Name="help" x:FieldModifier="protected" Text="Help" x:ChildIndex="1" />
+		<Button x:Name="more" Text="{StaticResource caption}" />
+	</HorizontalStackLayout>
+	<VerticalStackLayout x:Name="content">
+		<Entry x:Name="name" x:FieldModifier="public" TextColor="{StaticResource accent}" />
+		<Label x:Name="echo" BindingContext="{x:Reference ok}" Text="{Binding Text}" />
+		<ContentView>
+			<ContentView.ControlTemplate>
+				<ControlTemplate>
+					<Label x:Name="ok" Text="not the button" />
+				</ControlTemplate>
+			</ContentView.ControlTemplate>
+		</ContentView>
+	</VerticalStackLayout>
+</local:InheritanceBase>

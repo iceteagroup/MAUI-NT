@@ -83,6 +83,11 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 		public static BuildExceptionCode InvalidXaml = new BuildExceptionCode("XC", 0066, nameof(InvalidXaml), "");
 		public static BuildExceptionCode DuplicatePropertyAssignment = new BuildExceptionCode("XC", 0067, nameof(DuplicatePropertyAssignment), ""); //warning
 
+		// MAUI NT: visual inheritance (docs/VISUAL-INHERITANCE.md)
+		public static BuildExceptionCode InheritedElementNotAccessible = new BuildExceptionCode("XC", 0068, nameof(InheritedElementNotAccessible), "");
+		public static BuildExceptionCode InheritedElementTypeChanged = new BuildExceptionCode("XC", 0069, nameof(InheritedElementTypeChanged), "");
+		public static BuildExceptionCode InvalidChildIndex = new BuildExceptionCode("XC", 0070, nameof(InvalidChildIndex), "");
+
 
 		//Extensions
 		public static BuildExceptionCode XStaticSyntax = new BuildExceptionCode("XC", 0100, nameof(XStaticSyntax), "");

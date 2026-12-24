@@ -50,6 +50,8 @@ namespace Microsoft.Maui.Controls.Xaml
 					 propertyName.LocalName.EndsWith(".Resources", StringComparison.Ordinal)) && value is ResourceDictionary)
 				{
 					var source = Values[parentNode];
+					if (InheritedElementsPass.AddsToInheritedResources((ElementNode)parentNode, propertyName)) // MAUI NT: visual inheritance
+						VisualInheritance.InheritResources((ResourceDictionary)value, source);
 					ApplyPropertiesVisitor.SetPropertyValue(source, propertyName, value, Context.RootElement, node, Context, node);
 					return;
 				}

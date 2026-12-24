@@ -29,6 +29,7 @@
     <Compile Include="..\Xaml\IDictionaryExtensions.cs" Link="IDictionaryExtensions.cs" />
     <Compile Include="..\Xaml\IExpressionParser.cs" Link="IExpressionParser.cs" />
     <Compile Include="..\Xaml\IXmlLineInfoExtensions.cs" Link="IXmlLineInfoExtensions.cs" />
+    <Compile Include="..\Xaml\InheritedElementsPass.cs" Link="InheritedElementsPass.cs" />
     <Compile Include="..\Xaml\NodeExtensions.cs" Link="NodeExtensions.cs" />
     <Compile Include="..\Xaml\MarkupExpressionParser.cs" Link="MarkupExpressionParser.cs" />
     <Compile Include="..\Xaml\PruneIgnoredNodesVisitor.cs" Link="PruneIgnoredNodesVisitor.cs" />

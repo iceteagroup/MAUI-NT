@@ -8,7 +8,9 @@ namespace Microsoft.Maui.Controls.Xaml;
 internal readonly struct XmlName(string namespaceUri, string localName)
 {
 	public static readonly XmlName _CreateContent = new("_", "CreateContent");
+	public static readonly XmlName _InheritedElements = new("_", "InheritedElements"); // MAUI NT: visual inheritance
 	public static readonly XmlName xArguments = new("x", "Arguments");
+	public static readonly XmlName xChildIndex = new("x", "ChildIndex"); // MAUI NT: visual inheritance
 	public static readonly XmlName xClass = new("x", "Class");
 	public static readonly XmlName xClassModifier = new("x", "ClassModifier");
 	public static readonly XmlName xDataType = new("x", "DataType");

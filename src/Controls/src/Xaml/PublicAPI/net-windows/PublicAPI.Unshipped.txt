@@ -2,3 +2,7 @@
 static Microsoft.Maui.Controls.Xaml.XamlComponentRegistry.HasMaterializedStyle(Microsoft.Maui.Controls.ResourceDictionary! dictionary, string! key) -> bool
 static Microsoft.Maui.Controls.Xaml.XamlComponentRegistry.TryUpdateClassStyle(Microsoft.Maui.Controls.ResourceDictionary! dictionary, string! nodeId, Microsoft.Maui.Controls.Style! replacement) -> bool
 static Microsoft.Maui.Controls.Xaml.XamlComponentRegistry.TryUpdateStyle(Microsoft.Maui.Controls.ResourceDictionary! dictionary, string! key, Microsoft.Maui.Controls.Style! replacement) -> bool
+Microsoft.Maui.Controls.Xaml.Internals.VisualInheritance
+static Microsoft.Maui.Controls.Xaml.Internals.VisualInheritance.Detach(object! element) -> void
+static Microsoft.Maui.Controls.Xaml.Internals.VisualInheritance.InheritResources(Microsoft.Maui.Controls.ResourceDictionary! resources, object! element) -> void
+static Microsoft.Maui.Controls.Xaml.Internals.VisualInheritance.SetChildIndex(object! element, int index) -> void

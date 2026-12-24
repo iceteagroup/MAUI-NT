@@ -36,6 +36,9 @@ class SetFieldsForXNamesVisitor : IXamlNodeVisitor
 		if (parentNode is not ElementNode parentElement)
 			return;
 
+		if (parentElement.InheritedName is not null) // MAUI NT: visual inheritance
+			return;
+
 		if (IsVisualStateGroup(parentElement))
 			return;
 

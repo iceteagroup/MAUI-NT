@@ -27,6 +27,7 @@ Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/package
 | Themes and the theme builder | [THEMES.md](docs/THEMES.md) |
 | Modern controls | [MODERN.md](docs/MODERN.md) |
 | Fluent markup: pages written as C# expressions, without XAML | [MARKUP.md](docs/MARKUP.md) |
+| Visual inheritance: XAML pages and views that derive from XAML classes | [VISUAL-INHERITANCE.md](docs/VISUAL-INHERITANCE.md) |
 | Device integration (Essentials on NT, no native interop) | [DEVICE.md](docs/DEVICE.md) |
 | MCP: driving applications from an AI agent | [MCP.md](docs/MCP.md) |
 | `maui-nt`, the runner | [RUNNER.md](docs/RUNNER.md) |
