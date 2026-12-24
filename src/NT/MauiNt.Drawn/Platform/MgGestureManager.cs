@@ -340,7 +340,7 @@ internal sealed class MgGestureManager : IDisposable
 
 		var inside = e.Position.X >= 0 && e.Position.Y >= 0 && e.Position.X <= _node.Width && e.Position.Y <= _node.Height;
 		var moved = Math.Sqrt(dx * dx + dy * dy) >= PanSlop;
-		if (!inside || moved || !_view.IsEnabled || e.WasLongPress)
+		if (!inside || moved || !_view.IsEnabled || e.WasLongPress || e.TapTaken)
 			return;
 
 		var button = e.Buttons.HasFlag(MgPointerButtons.Secondary) ? ButtonsMask.Secondary : ButtonsMask.Primary;

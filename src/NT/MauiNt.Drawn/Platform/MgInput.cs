@@ -68,6 +68,9 @@ public sealed class MgPointerEventArgs : EventArgs
 	/// <summary>The press that ends here was a long one: it isn't a tap any more.</summary>
 	internal bool WasLongPress { get; init; }
 
+	/// <summary>A part of the view took the tap (a link in a label): the view's own tap gestures leave it alone.</summary>
+	internal bool TapTaken { get; set; }
+
 	public bool Handled { get; set; }
 
 	/// <summary>Position of the same event in another node's coordinates.</summary>

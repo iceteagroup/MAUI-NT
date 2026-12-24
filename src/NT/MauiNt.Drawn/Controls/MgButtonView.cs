@@ -22,7 +22,8 @@ public class MgButtonView : MgView, IMgTextBaseline
 	Paint? _stroke;
 	double _strokeThickness;
 	RenderImage? _image;
-	double _imageSpacing = 8;
+	double _imageSpacing = DefaultImageSpacing;
+	MgImagePosition _imagePosition;
 	LineBreakMode _lineBreakMode = LineBreakMode.NoWrap;
 	readonly TextLayoutCache _cache = new();
 
@@ -53,6 +54,14 @@ public class MgButtonView : MgView, IMgTextBaseline
 	public double StrokeThickness { get => _strokeThickness; set => Set(ref _strokeThickness, value); }
 	public RenderImage? Image { get => _image; set { _image = value; Invalidate(); InvalidateLayout(); } }
 
+	/// <summary>The gap between the image and the text.</summary>
+	public double ImageSpacing { get => _imageSpacing; set { _imageSpacing = value; Invalidate(); InvalidateLayout(); } }
+
+	public const double DefaultImageSpacing = 8;
+
+	/// <summary>The side of the text that the image is on.</summary>
+	public MgImagePosition ImagePosition { get => _imagePosition; set { _imagePosition = value; Invalidate(); InvalidateLayout(); } }
+
 	/// <summary>True when the app set a background: draw it instead of the theme's fill.</summary>
 	bool HasCustomBackground => Background is not null && !Background.IsNullOrEmpty();
 
@@ -81,13 +90,36 @@ public class MgButtonView : MgView, IMgTextBaseline
 
 	Size ImageSize => _image is null ? Size.Zero : new Size(_image.Width / ImageScale, _image.Height / ImageScale);
 
-	public override Size Measure(double widthConstraint, double heightConstraint)
+	/// <summary>The image and the text of a button with a content area this large, from the area's corner; and the size of both.</summary>
+	(Rect Image, Point Text, TextLayout? Layout, Size Size) Arrange(Size content)
 	{
 		var image = ImageSize;
-		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
-		var text = _text.Length > 0 ? Layout(widthConstraint - _padding.HorizontalThickness - imageWidth).Size : Size.Zero;
-		var height = Math.Max(text.Height, image.Height) + _padding.VerticalThickness;
-		return new Size(text.Width + imageWidth + _padding.HorizontalThickness, Math.Max(height, MgTheme.Current.ControlHeight));
+		var stacked = _imagePosition is MgImagePosition.Top or MgImagePosition.Bottom;
+		var spacing = image.Width > 0 && _text.Length > 0 ? _imageSpacing : 0;
+		var layout = _text.Length > 0 ? Layout(content.Width - (stacked ? 0 : image.Width + spacing)) : null;
+		var text = layout?.Size ?? Size.Zero;
+		var size = stacked
+			? new Size(Math.Max(image.Width, text.Width), image.Height + spacing + text.Height)
+			: new Size(image.Width + spacing + text.Width, Math.Max(image.Height, text.Height));
+		// Centered as a whole along the direction they follow each other in, each by itself across it
+		var x = (content.Width - size.Width) / 2;
+		var y = (content.Height - size.Height) / 2;
+		double Middle(double length) => (content.Width - length) / 2;
+		double Center(double length) => (content.Height - length) / 2;
+		var (at, start) = _imagePosition switch
+		{
+			MgImagePosition.Top => (new Point(Middle(image.Width), y), new Point(Middle(text.Width), y + image.Height + spacing)),
+			MgImagePosition.Bottom => (new Point(Middle(image.Width), y + text.Height + spacing), new Point(Middle(text.Width), y)),
+			MgImagePosition.Right => (new Point(x + text.Width + spacing, Center(image.Height)), new Point(x, Center(text.Height))),
+			_ => (new Point(x, Center(image.Height)), new Point(x + image.Width + spacing, Center(text.Height))),
+		};
+		return (new Rect(at, image), start, layout, size);
+	}
+
+	public override Size Measure(double widthConstraint, double heightConstraint)
+	{
+		var size = Arrange(new Size(widthConstraint - _padding.HorizontalThickness, heightConstraint - _padding.VerticalThickness)).Size;
+		return new Size(size.Width + _padding.HorizontalThickness, Math.Max(size.Height + _padding.VerticalThickness, MgTheme.Current.ControlHeight));
 	}
 
 	protected override void DrawBackground(MgCanvas canvas)
@@ -129,26 +161,13 @@ public class MgButtonView : MgView, IMgTextBaseline
 	protected override void OnDraw(MgCanvas canvas)
 	{
 		var opacity = IsEffectivelyEnabled ? 1f : MgTheme.Current.DisabledOpacity;
-		var content = new Rect(_padding.Left, _padding.Top, Width - _padding.HorizontalThickness, Height - _padding.VerticalThickness);
-		var image = ImageSize;
-		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
-		var layout = _text.Length > 0 ? Layout(content.Width - imageWidth) : null;
-		var total = (layout?.Size.Width ?? 0) + imageWidth;
-		var x = content.X + (content.Width - total) / 2;
-
+		var (image, text, layout, _) = Arrange(new Size(Width - _padding.HorizontalThickness, Height - _padding.VerticalThickness));
 		if (_image is not null)
 		{
-			var y = content.Y + (content.Height - image.Height) / 2;
 			var paint = new RenderPaint { Color = RenderColors.White.WithOpacity(opacity) };
-			canvas.DrawImage(_image, new RenderRect((float)x, (float)y, (float)(x + image.Width), (float)(y + image.Height)), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), paint);
-			x += imageWidth;
+			canvas.DrawImage(_image, image.Offset(_padding.Left, _padding.Top).ToRenderRect(), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), paint);
 		}
-
-		if (layout is not null)
-		{
-			var y = content.Y + (content.Height - layout.Size.Height) / 2;
-			layout.Draw(canvas, (float)x, (float)y, (float)layout.Size.Width, opacity);
-		}
+		layout?.Draw(canvas, (float)(_padding.Left + text.X), (float)(_padding.Top + text.Y), (float)layout.Size.Width, opacity);
 	}
 
 	double? IMgTextBaseline.FirstBaseline
@@ -157,11 +176,8 @@ public class MgButtonView : MgView, IMgTextBaseline
 		{
 			if (_text.Length == 0)
 				return null;
-			var content = new Rect(_padding.Left, _padding.Top, Width - _padding.HorizontalThickness, Height - _padding.VerticalThickness);
-			var image = ImageSize;
-			var imageWidth = image.Width > 0 ? image.Width + _imageSpacing : 0;
-			var layout = Layout(content.Width - imageWidth);
-			return MgTextBaselines.Of(layout, content.Y + (content.Height - layout.Size.Height) / 2);
+			var (_, text, layout, _) = Arrange(new Size(Width - _padding.HorizontalThickness, Height - _padding.VerticalThickness));
+			return MgTextBaselines.Of(layout!, _padding.Top + text.Y);
 		}
 	}
 
@@ -199,6 +215,15 @@ public class MgButtonView : MgView, IMgTextBaseline
 			Clicked?.Invoke(this, EventArgs.Empty);
 		}
 	}
+}
+
+/// <summary>The side of a button's text that its image is on.</summary>
+public enum MgImagePosition
+{
+	Left,
+	Top,
+	Right,
+	Bottom,
 }
 
 /// <summary>Drawing shared by the controls.</summary>

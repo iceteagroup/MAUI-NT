@@ -17,6 +17,10 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 	{
 		Semantics.Role = MgSemanticRole.Text;
 		// (before the gestures of the view, which take the press of a label that is tapped: a click taps it still, a drag selects)
+		PointerPressed += OnPartPressed;
+		PointerMoved += OnPartMoved;
+		PointerReleased += OnPartReleased;
+		PointerExited += (_, _) => LeaveParts();
 		PointerPressed += OnSelectionPressed;
 		PointerMoved += OnSelectionMoved;
 		PointerReleased += OnSelectionReleased;
@@ -201,7 +205,72 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 		}
 	}
 
-	protected override bool HitTestSelf(Point point) => _selectable || base.HitTestSelf(point);
+	protected override bool HitTestSelf(Point point) => _selectable || base.HitTestSelf(point) || PartAt(point) is not null;
+
+	// ── Parts of the text that can be tapped (a link) ───────────────────────
+
+	/// <summary>The parts of the text that may take taps, in order.</summary>
+	internal IReadOnlyList<MgLabelPart> Parts { get; set; } = [];
+
+	MgLabelPart? _pressedPart;
+	Point _partPress;
+	MgCursor? _cursorOutsideParts;
+
+	MgLabelPart? PartAt(Point point)
+	{
+		if (Parts.Count == 0 || Width <= 0 || !Parts.Any(p => p.CanTap))
+			return null;
+		var layout = Layout(TextWidth);
+		var origin = TextOrigin(layout);
+		var at = new Point(point.X - origin.X, point.Y - origin.Y);
+		return Parts.FirstOrDefault(p => p.CanTap && p.End > p.Start && layout.SelectionRects(p.Start, p.End, (float)TextWidth).Any(r => r.Contains(at)));
+	}
+
+	void OnPartPressed(object? sender, MgPointerEventArgs e)
+	{
+		_pressedPart = PartAt(e.Position);
+		_partPress = e.WindowPosition;
+		e.Handled |= _pressedPart is not null;
+	}
+
+	void OnPartMoved(object? sender, MgPointerEventArgs e)
+	{
+		if (Parts.Count == 0 && _cursorOutsideParts is null)
+			return;
+		if (PartAt(e.Position) is null)
+		{
+			LeaveParts();
+			return;
+		}
+		_cursorOutsideParts ??= Cursor;
+		Cursor = MgCursor.Hand;
+	}
+
+	void LeaveParts()
+	{
+		if (_cursorOutsideParts is { } cursor)
+			Cursor = cursor;
+		_cursorOutsideParts = null;
+	}
+
+	void OnPartReleased(object? sender, MgPointerEventArgs e)
+	{
+		var part = _pressedPart;
+		_pressedPart = null;
+		var (dx, dy) = (e.WindowPosition.X - _partPress.X, e.WindowPosition.Y - _partPress.Y);
+		if (part is null || e.WasLongPress || dx * dx + dy * dy >= 36 || !IsEffectivelyEnabled || PartAt(e.Position) != part)
+			return;
+		// The label's own taps don't run as well.
+		e.TapTaken = part.Tap(e.WindowPosition, e.ClickCount, e.Buttons.HasFlag(MgPointerButtons.Secondary));
+	}
+
+	List<MgLabelPart> Links => Parts.Where(p => p.CanTap).ToList();
+
+	protected internal override void AddSemanticCustomActions(List<MgSemanticCustomAction> actions)
+		=> actions.AddRange(Links.Select((link, i) => new MgSemanticCustomAction(i, Text[link.Start..link.End])));
+
+	protected internal override bool OnSemanticCustomAction(int id)
+		=> Links.ElementAtOrDefault(id)?.Tap(ToRoot(new Point(Width / 2, Height / 2)), 1, false) == true;
 
 	// (a label that was clicked has the keyboard for Ctrl+C: it is no field, so it has no ring)
 	protected internal override bool DrawsDefaultFocusRing => !_selectable || Semantics.Tap is not null;
@@ -261,6 +330,7 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 
 	protected override void OnPointerCanceled(MgPointerEventArgs e)
 	{
+		_pressedPart = null;
 		_selecting = false;
 		base.OnPointerCanceled(e);
 	}
@@ -313,6 +383,19 @@ public class MgLabelView : MgView, IMgSemanticText, IMgTextBaseline
 		layout.Draw(canvas, left, top, (float)width, null, IsEffectivelyEnabled ? 1 : MgTheme.Current.DisabledOpacity, selection);
 		canvas.RestoreToCount(save);
 	}
+}
+
+/// <summary>A part of a label's text, from one index to another.</summary>
+internal abstract class MgLabelPart(int start, int end)
+{
+	public int Start => start;
+	public int End => end;
+
+	/// <summary>Whether it takes taps now.</summary>
+	public abstract bool CanTap { get; }
+
+	/// <summary>It was tapped, at a point of the window: whether that did something.</summary>
+	public abstract bool Tap(Point window, int clicks, bool secondary);
 }
 
 /// <summary>Keeps the last few layouts of a text by width: measure and draw usually ask for the same ones.</summary>

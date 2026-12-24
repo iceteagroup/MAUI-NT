@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Handlers;
 using Microsoft.Maui.Platform.MauiGraphics.Controls;
@@ -79,6 +80,8 @@ public class LabelHandler : MgViewHandler<ILabel, MgLabelView>, Microsoft.Maui.H
 				CharacterSpacing = span.CharacterSpacing != 0 ? (float)span.CharacterSpacing : style.CharacterSpacing,
 			})).ToList();
 			handler.PlatformView.SetSpans(spans, style);
+			var start = 0;
+			handler.PlatformView.Parts = formatted.Spans.Select((span, i) => new SpanPart(label, span, start, start += spans[i].Text.Length)).ToList();
 		}
 		else
 		{
@@ -87,6 +90,26 @@ public class LabelHandler : MgViewHandler<ILabel, MgLabelView>, Microsoft.Maui.H
 				text = StripHtml(text);
 			text = MauiControls.Internals.TextTransformUtilities.GetTransformedText(text, transform);
 			handler.PlatformView.SetText(text, style);
+			handler.PlatformView.Parts = [];
+		}
+	}
+
+	/// <summary>A span, which the user can tap when it has a TapGestureRecognizer.</summary>
+	sealed class SpanPart(ILabel label, MauiControls.Span span, int start, int end) : MgLabelPart(start, end)
+	{
+		IEnumerable<MauiControls.TapGestureRecognizer> Taps => span.GestureRecognizers.OfType<MauiControls.TapGestureRecognizer>();
+
+		public override bool CanTap => span.GestureRecognizers.Count > 0 && Taps.Any();
+
+		public override bool Tap(Point window, int clicks, bool secondary)
+		{
+			var button = secondary ? MauiControls.ButtonsMask.Secondary : MauiControls.ButtonsMask.Primary;
+			var taps = Taps.Where(t => t.Buttons.HasFlag(button) && clicks % Math.Max(1, t.NumberOfTapsRequired) == 0).ToList();
+			if (label is not MauiControls.View { IsEnabled: true } view)
+				return false;
+			foreach (var tap in taps)
+				tap.SendTapped(view, MgGesturePositions.From(window));
+			return taps.Count > 0;
 		}
 	}
 
@@ -134,6 +157,7 @@ public class ButtonHandler : MgViewHandler<IButton, MgButtonView>
 			[nameof(IButtonStroke.StrokeThickness)] = MapStroke,
 			[nameof(IImageSourcePart.Source)] = MapImageSource,
 			[nameof(MauiControls.Button.LineBreakMode)] = MapLineBreakMode,
+			[nameof(MauiControls.Button.ContentLayout)] = MapContentLayout,
 		};
 
 	public ButtonHandler() : base(Mapper)
@@ -212,6 +236,20 @@ public class ButtonHandler : MgViewHandler<IButton, MgButtonView>
 			handler.PlatformView.LineBreakMode = b.LineBreakMode;
 	}
 
+	public static void MapContentLayout(ButtonHandler handler, IButton button)
+	{
+		// (without a layout of the application's: the theme's gap)
+		var layout = button is MauiControls.Button b && b.IsSet(MauiControls.Button.ContentLayoutProperty) ? b.ContentLayout : null;
+		handler.PlatformView.ImageSpacing = layout?.Spacing ?? MgButtonView.DefaultImageSpacing;
+		handler.PlatformView.ImagePosition = layout?.Position switch
+		{
+			MauiControls.Button.ButtonContentLayout.ImagePosition.Top => MgImagePosition.Top,
+			MauiControls.Button.ButtonContentLayout.ImagePosition.Right => MgImagePosition.Right,
+			MauiControls.Button.ButtonContentLayout.ImagePosition.Bottom => MgImagePosition.Bottom,
+			_ => MgImagePosition.Left,
+		};
+	}
+
 	CancellationTokenSource? _imageLoad;
 
 	public static void MapImageSource(ButtonHandler handler, IButton button)
@@ -245,7 +283,8 @@ public abstract class TextInputHandler<TVirtualView> : MgViewHandler<TVirtualVie
 	public static IPropertyMapper<TVirtualView, TextInputHandler<TVirtualView>> TextMapper =
 		new PropertyMapper<TVirtualView, TextInputHandler<TVirtualView>>(MgViewHandler.ViewMapper)
 		{
-			[nameof(ITextInput.Text)] = (h, v) => h.PlatformView.Text = v.Text ?? "",
+			[nameof(ITextInput.Text)] = MapText,
+			[nameof(MauiControls.InputView.TextTransform)] = MapText,
 			[nameof(ITextStyle.TextColor)] = (h, v) => h.PlatformView.TextColor = v.TextColor,
 			[nameof(ITextStyle.Font)] = (h, v) => h.PlatformView.Font = v.Font,
 			[nameof(ITextStyle.CharacterSpacing)] = (h, v) => h.PlatformView.CharacterSpacing = v.CharacterSpacing,
@@ -280,9 +319,19 @@ public abstract class TextInputHandler<TVirtualView> : MgViewHandler<TVirtualVie
 		base.DisconnectHandler(platformView);
 	}
 
+	static void MapText(TextInputHandler<TVirtualView> handler, TVirtualView view) => handler.PlatformView.Text = Transformed(view, view.Text ?? "");
+
+	static string Transformed(TVirtualView view, string text)
+		=> view is MauiControls.InputView { TextTransform: var transform } ? MauiControls.Internals.TextTransformUtilities.GetTransformedText(text, transform) : text;
+
 	void OnTextEdited(object? sender, string text)
 	{
-		if (CurrentView is { } view && view.Text != text)
+		if (CurrentView is not { } view)
+			return;
+		// What the user types is transformed as well, and is the view's text then (as on the native platforms).
+		text = Transformed(view, text);
+		PlatformView.Text = text;
+		if (view.Text != text)
 			view.Text = text;
 	}
 
@@ -317,6 +366,7 @@ public class EntryHandler : TextInputHandler<IEntry>, Microsoft.Maui.Handlers.IE
 		new PropertyMapper<IEntry, EntryHandler>(TextMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.EntryHandler.Mapper))
 		{
 			[nameof(IEntry.IsPassword)] = (h, v) => h.PlatformView.IsPassword = v.IsPassword,
+			[nameof(IEntry.ClearButtonVisibility)] = (h, v) => h.PlatformView.ShowsClearButton = v.ClearButtonVisibility == ClearButtonVisibility.WhileEditing,
 		};
 
 	public EntryHandler() : base(Mapper)
@@ -438,6 +488,9 @@ public class ShapeViewHandler : MgViewHandler<IShapeView, MgDrawableView>
 			[nameof(IStroke.StrokeLineCap)] = MapShape,
 			[nameof(IStroke.StrokeLineJoin)] = MapShape,
 			[nameof(IStroke.StrokeMiterLimit)] = MapShape,
+			[nameof(MauiControls.Shapes.Shape.StrokeDashArray)] = MapShape,
+			[nameof(MauiControls.Shapes.Path.RenderTransform)] = MapShape,
+			[nameof(MauiControls.Shapes.Polygon.FillRule)] = MapShape,
 			[nameof(MauiControls.BoxView.Color)] = MapShape,
 			[nameof(MauiControls.BoxView.CornerRadius)] = MapShape,
 		};
@@ -451,15 +504,43 @@ public class ShapeViewHandler : MgViewHandler<IShapeView, MgDrawableView>
 	protected override void ConnectHandler(MgDrawableView platformView)
 	{
 		base.ConnectHandler(platformView);
-		platformView.Drawable = new ShapeDrawable(VirtualView);
+		MapShape(this, VirtualView);
 	}
+
+	protected override void DisconnectHandler(MgDrawableView platformView)
+	{
+		WatchDashes(null);
+		base.DisconnectHandler(platformView);
+	}
+
+	INotifyCollectionChanged? _dashes;
+
+	/// <summary>The dashes can change in place.</summary>
+	void WatchDashes(INotifyCollectionChanged? dashes)
+	{
+		if (_dashes == dashes)
+			return;
+		if (_dashes is not null)
+			_dashes.CollectionChanged -= OnDashesChanged;
+		_dashes = dashes;
+		if (_dashes is not null)
+			_dashes.CollectionChanged += OnDashesChanged;
+	}
+
+	void OnDashesChanged(object? sender, NotifyCollectionChangedEventArgs e) => PlatformView.Invalidate();
 
 	// A shape's size comes from its request or its layout, not its content.
 	protected override Size MeasureNative(double widthConstraint, double heightConstraint) => Size.Zero;
 
 	public static void MapShape(ShapeViewHandler handler, IShapeView shape)
 	{
-		handler.PlatformView.Drawable = new ShapeDrawable(shape);
+		var drawable = new ShapeDrawable(shape);
+		if (shape is MauiControls.Shapes.Path { RenderTransform: { } transform })
+			drawable.UpdateRenderTransform(MauiControls.Shapes.MatrixExtensions.ToMatrix3X2(transform.Value));
+		if (shape is MauiControls.Shapes.Polygon { FillRule: MauiControls.Shapes.FillRule.EvenOdd } or MauiControls.Shapes.Polyline { FillRule: MauiControls.Shapes.FillRule.EvenOdd })
+			drawable.UpdateWindingMode(WindingMode.EvenOdd);
+		handler.WatchDashes((shape as MauiControls.Shapes.Shape)?.StrokeDashArray);
+		handler.PlatformView.Drawable = drawable;
 		handler.PlatformView.Invalidate();
 	}
 }
@@ -584,7 +665,7 @@ public class SwitchHandler : MgViewHandler<ISwitch, MgSwitchView>, Microsoft.Mau
 		new PropertyMapper<ISwitch, SwitchHandler>(MgViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SwitchHandler.Mapper))
 		{
 			[nameof(ISwitch.IsOn)] = (h, v) => h.PlatformView.IsOn = v.IsOn,
-			[nameof(ISwitch.TrackColor)] = (h, v) => { h.PlatformView.TrackColor = v.TrackColor; h.PlatformView.Invalidate(); },
+			[nameof(ISwitch.TrackColor)] = MapTrackColor,
 			[nameof(ISwitch.ThumbColor)] = (h, v) => { h.PlatformView.ThumbColor = v.ThumbColor; h.PlatformView.Invalidate(); },
 		};
 
@@ -593,6 +674,19 @@ public class SwitchHandler : MgViewHandler<ISwitch, MgSwitchView>, Microsoft.Mau
 	}
 
 	protected override MgSwitchView CreatePlatformView() => new();
+
+	/// <summary>ISwitch has the color for the state it is in; a Switch has both.</summary>
+	static void MapTrackColor(SwitchHandler handler, ISwitch view)
+	{
+		var node = handler.PlatformView;
+		if (view is MauiControls.Switch { OnColor: var on, OffColor: var off })
+			(node.TrackColor, node.OffColor) = (on, off);
+		else if (view.IsOn)
+			node.TrackColor = view.TrackColor;
+		else
+			node.OffColor = view.TrackColor;
+		node.Invalidate();
+	}
 
 	protected override void ConnectHandler(MgSwitchView platformView)
 	{

@@ -187,7 +187,37 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		}
 	}
 
-	Rect ContentRect => new(_padding.Left, _padding.Top, Math.Max(0, Width - _padding.HorizontalThickness), Math.Max(0, Height - _padding.VerticalThickness));
+	Rect ContentRect
+	{
+		get
+		{
+			var clear = ClearButtonShows ? ClearButtonWidth : 0;
+			return new(_padding.Left + (IsRightToLeft ? clear : 0), _padding.Top, Math.Max(0, Width - _padding.HorizontalThickness - clear), Math.Max(0, Height - _padding.VerticalThickness));
+		}
+	}
+
+	// ── Clear button ────────────────────────────────────────────────────────
+
+	const double ClearButtonWidth = 24;
+
+	bool _showsClearButton;
+	bool _pressesClear;
+
+	/// <summary>A button that clears the text shows in a single-line field while the user edits it.</summary>
+	public bool ShowsClearButton { get => _showsClearButton; set => Set(ref _showsClearButton, value); }
+
+	bool ClearButtonShows => _showsClearButton && !_isMultiline && !_isReadOnly && _text.Length > 0 && IsFocused && IsEffectivelyEnabled;
+
+	Rect ClearButtonBounds => new(IsRightToLeft ? 0 : Width - _padding.Right - ClearButtonWidth, 0, ClearButtonWidth + (IsRightToLeft ? _padding.Left : _padding.Right), Height);
+
+	void DrawClearButton(MgCanvas canvas)
+	{
+		var x = (float)(IsRightToLeft ? _padding.Left + ClearButtonWidth / 2 : Width - _padding.Right - ClearButtonWidth / 2);
+		var y = (float)Height / 2;
+		var paint = new RenderPaint { IsAntialias = true, Style = RenderPaintStyle.Stroke, StrokeWidth = 1.5f, StrokeCap = RenderStrokeCap.Round, Color = MgTheme.Current.OnSurfaceMuted };
+		canvas.DrawLine(x - 4.5f, y - 4.5f, x + 4.5f, y + 4.5f, paint);
+		canvas.DrawLine(x + 4.5f, y - 4.5f, x - 4.5f, y + 4.5f, paint);
+	}
 
 	TextLayout LayoutFor(double width)
 	{
@@ -338,6 +368,8 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		}
 
 		canvas.RestoreToCount(save);
+		if (ClearButtonShows)
+			DrawClearButton(canvas);
 	}
 
 	// ── Caret, selection and scrolling ──────────────────────────────────────
@@ -579,6 +611,10 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 	protected override void OnPointerPressed(MgPointerEventArgs e)
 	{
 		e.Handled = true;
+		// (not for the press that brings the button up)
+		_pressesClear = e.Buttons != MgPointerButtons.Secondary && !e.GaveFocus && ClearButtonShows && ClearButtonBounds.Contains(e.Position);
+		if (_pressesClear)
+			return;
 		if (e.Buttons == MgPointerButtons.Secondary)
 		{
 			// A right click outside the selection moves the caret there first (as WPF's and browsers' text boxes do).
@@ -619,6 +655,13 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 
 	protected override void OnPointerReleased(MgPointerEventArgs e)
 	{
+		if (_pressesClear)
+		{
+			_pressesClear = false;
+			if (ClearButtonShows && ClearButtonBounds.Contains(e.Position))
+				Replace(0, _text.Length, "", coalesce: false);
+			return;
+		}
 		if (e.Buttons.HasFlag(MgPointerButtons.Secondary) && Root is not null)
 		{
 			e.Handled = true;
@@ -690,7 +733,7 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 
 	protected override void OnPointerMoved(MgPointerEventArgs e)
 	{
-		if (!IsPressed && e.Buttons == MgPointerButtons.None)
+		if (_pressesClear || (!IsPressed && e.Buttons == MgPointerButtons.None))
 			return;
 		// A click's own jitter (and the move a click sends) isn't a drag: it would collapse a word or line selection.
 		var dx = e.Position.X - _pressPosition.X;
