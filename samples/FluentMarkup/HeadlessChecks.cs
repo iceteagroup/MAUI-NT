@@ -87,6 +87,9 @@ static class HeadlessChecks
 		}
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			AnimationChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			CollectionSyncChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))

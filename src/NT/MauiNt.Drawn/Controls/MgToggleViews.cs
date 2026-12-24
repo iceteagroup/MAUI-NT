@@ -431,6 +431,7 @@ public class MgProgressView : MgView
 public class MgActivityIndicatorView : MgView
 {
 	bool _isRunning;
+	bool _spinning;
 	double _angle;
 	TimeSpan _last = TimeSpan.MinValue;
 
@@ -454,9 +455,8 @@ public class MgActivityIndicatorView : MgView
 			if (_isRunning == value)
 				return;
 			_isRunning = value;
-			_last = TimeSpan.MinValue;
 			if (value)
-				RequestAnimationFrame(Spin);
+				StartSpinning();
 			Invalidate();
 		}
 	}
@@ -465,13 +465,25 @@ public class MgActivityIndicatorView : MgView
 	{
 		base.OnAttached();
 		if (_isRunning)
-			RequestAnimationFrame(Spin);
+			StartSpinning();
+	}
+
+	void StartSpinning()
+	{
+		if (Root is null)
+			return;
+		_spinning = true;
+		_last = TimeSpan.MinValue;
+		RequestAnimationFrame(Spin);
 	}
 
 	void Spin(TimeSpan now)
 	{
 		if (!_isRunning || Root is null || !IsVisible)
+		{
+			_spinning = false;
 			return;
+		}
 		if (_last != TimeSpan.MinValue)
 			_angle = (_angle + (now - _last).TotalSeconds * 300) % 360;
 		_last = now;
@@ -485,6 +497,9 @@ public class MgActivityIndicatorView : MgView
 	{
 		if (!_isRunning)
 			return;
+		// Drawn again after it was hidden, where the animation ended.
+		if (!_spinning)
+			StartSpinning();
 		var size = (float)Math.Min(Width, Height) - 8;
 		if (size <= 0)
 			return;
