@@ -121,6 +121,9 @@ static class HeadlessChecks
 			RowHeightChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			NestedFlexChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			FlatGroupChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))

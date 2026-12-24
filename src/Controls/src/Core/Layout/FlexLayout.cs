@@ -508,7 +508,23 @@ namespace Microsoft.Maui.Controls
 			var result = layoutManager.Measure(widthConstraint, heightConstraint);
 			InMeasureMode = false;
 
+			MeasureNestedLayouts();
+
 			return result;
+		}
+
+		// The engine lays out a nested FlexLayout as part of this one, without a measure. It needs one all the same:
+		// Arrange takes the size of a view that doesn't fill its bounds from its DesiredSize.
+		void MeasureNestedLayouts()
+		{
+			foreach (var child in this)
+			{
+				if (child is FlexLayout && child.Visibility != Visibility.Collapsed)
+				{
+					var bounds = ((IFlexLayoutItemBounds)this).GetItemBounds(child, GetFlexFrame(child));
+					child.Measure(bounds.Width, bounds.Height);
+				}
+			}
 		}
 
 		internal bool InMeasureMode { get; set; }
