@@ -1716,9 +1716,11 @@ namespace Microsoft.Maui.Graphics
 							return false;
 					}
 				}
+
+				return true;
 			}
 
-			return true;
+			return false;
 		}
 
 		/// <inheritdoc cref="object.GetHashCode"/>
@@ -1782,9 +1784,11 @@ namespace Microsoft.Maui.Graphics
 							return false;
 					}
 				}
+
+				return true;
 			}
 
-			return true;
+			return false;
 		}
 
 		/// <summary>
