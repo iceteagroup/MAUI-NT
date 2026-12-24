@@ -868,6 +868,12 @@ public class MgView
 	/// <summary>Whether a point inside the bounds hits this node itself (not a child). Plain containers let it through.</summary>
 	protected virtual bool HitTestSelf(Point point) => _background is not null && !_background.IsNullOrEmpty() || HandlesInput;
 
+	/// <summary>
+	/// A press on this node or in it leaves the focus where it is, and Tab passes it over: a list of suggestions, picked
+	/// from while the user types.
+	/// </summary>
+	internal bool KeepsFocus { get; set; }
+
 	/// <summary>True when the node reacts to the pointer (a control, or a view with gesture recognizers).</summary>
 	public bool HandlesInput { get; set; }
 

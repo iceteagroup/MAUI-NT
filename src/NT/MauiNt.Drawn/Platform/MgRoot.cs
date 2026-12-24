@@ -830,7 +830,7 @@ public sealed partial class MgRoot : MgView
 
 	IEnumerable<MgView> FocusableViews(MgView view)
 	{
-		if (!view.IsVisible || !view.IsEnabled || view.Opacity <= 0)
+		if (!view.IsVisible || !view.IsEnabled || view.Opacity <= 0 || view.KeepsFocus)
 			yield break;
 		if (view.IsFocusable)
 			yield return view;
@@ -1013,7 +1013,10 @@ public sealed partial class MgRoot : MgView
 		var focusTarget = target;
 		while (focusTarget is not null && !focusTarget.IsFocusable && !SelectsText(focusTarget, device))
 			focusTarget = focusTarget.Parent;
-		if (button == MgPointerButtons.Primary || device != MgPointerDevice.Mouse)
+		var keepsFocus = false;
+		for (var v = target; v is not null && !keepsFocus; v = v.Parent)
+			keepsFocus = v.KeepsFocus;
+		if (!keepsFocus && (button == MgPointerButtons.Primary || device != MgPointerDevice.Mouse))
 		{
 			if (focusTarget is { IsFocusable: false, IsEffectivelyEnabled: true })
 				FocusLabel(focusTarget);

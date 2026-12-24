@@ -17,6 +17,8 @@ public class MgShellView : MgView
 		Main.Add(TopTabs);
 		Main.Add(BottomTabs);
 		Main.Add(Bar);
+		Main.Add(SearchRow);
+		Main.Add(SearchResults);
 		Add(Main);
 		Add(Scrim);
 		Pane.Add(Items);
@@ -26,6 +28,10 @@ public class MgShellView : MgView
 	public MgView Main { get; } = new() { ClipsToBounds = true };
 	public MgView PageHost { get; } = new() { ClipsToBounds = true };
 	public MgNavigationBar Bar { get; } = new();
+	/// <summary>The search box of the page's Shell.SearchHandler, below the bar.</summary>
+	public MgSearchRow SearchRow { get; } = new() { IsVisible = false };
+	/// <summary>The suggestions of the search box, over the page.</summary>
+	public MgSearchResults SearchResults { get; } = new() { IsVisible = false };
 	/// <summary>The shadow that the bar and the top tabs cast on the page (Shell.NavBarHasShadow).</summary>
 	public MgBarShadow BarShadow { get; } = new() { IsVisible = false };
 	public MgTabBar TopTabs { get; } = new() { Placement = MgTabBarPlacement.Top, IsVisible = false };
@@ -355,7 +361,7 @@ public class MgShellFlyoutList : MgScrollView
 /// <summary>
 /// MAUI Shell: the flyout (header, items or FlyoutContent, footer; docked when Locked, sliding over when Flyout), the
 /// navigation bar (back with BackButtonBehavior, menu, title or TitleView, toolbar items), top tabs for a section's
-/// contents and bottom tabs for an item's sections (with badges), and the current page of the current section's stack.
+/// contents and bottom tabs for an item's sections (with badges), the search box of a SearchHandler, and the current page of the current section's stack.
 /// Tab changes are proposed to Shell first, so Navigating can cancel or defer them.
 /// </summary>
 public class ShellHandler : MgViewHandler<Shell, MgShellView>
@@ -367,6 +373,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 			[nameof(Shell.CurrentItem)] = (h, _) => h.Refresh(),
 			[Shell.ForegroundColorProperty.PropertyName] = (h, _) => h.UpdateChrome(),
 			[Shell.TitleColorProperty.PropertyName] = (h, _) => h.UpdateChrome(),
+			[Shell.SearchHandlerProperty.PropertyName] = (h, _) => h.UpdateChrome(),
 			[nameof(Shell.FlyoutIcon)] = (h, _) => h.UpdateChrome(),
 			[nameof(Shell.FlyoutIsPresented)] = MapFlyoutPresentation,
 			[nameof(Shell.FlyoutBehavior)] = MapFlyoutPresentation,
@@ -391,6 +398,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 
 	Page? _page;
 	MgView? _pageNode;
+	ShellSearch? _search;
 	ShellSection? _section;
 	(View? View, MgView? Node) _header;
 	(View? View, MgView? Node) _footer;
@@ -419,6 +427,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		platformView.SwipeState = SwipeState;
 		platformView.SwipeMoved += OnSwipeMoved;
 		platformView.SwipeEnded += OnSwipeEnded;
+		_search = new ShellSearch(VirtualView, platformView, MauiContext!);
 		VirtualView.Navigated += OnNavigated;
 		Controller.FlyoutItemsChanged += OnStructureChanged;
 		Controller.StructureChanged += OnStructureChanged;
@@ -440,6 +449,8 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		VirtualView.Navigated -= OnNavigated;
 		Controller.FlyoutItemsChanged -= OnStructureChanged;
 		Controller.StructureChanged -= OnStructureChanged;
+		_search?.Dispose();
+		_search = null;
 		ObserveSection(null);
 		ObserveChrome();
 		ObserveTabs([]);
@@ -559,7 +570,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 
 	void OnChromePropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName is "Title" or "TitleView" or "NavBarIsVisible" or "NavBarHasShadow" or "TabBarIsVisible" or "BackButtonBehavior" or "BackgroundColor" or "ForegroundColor" or "TitleColor" or "Icon" or "FlyoutIcon")
+		if (e.PropertyName is "Title" or "TitleView" or "NavBarIsVisible" or "NavBarHasShadow" or "TabBarIsVisible" or "BackButtonBehavior" or "BackgroundColor" or "ForegroundColor" or "TitleColor" or "Icon" or "FlyoutIcon" or "SearchHandler")
 			UpdateChrome();
 		// An app that switches between tabs and a sidebar as the window resizes sets TabBarIsVisible on the page on screen.
 		if (e.PropertyName is "TabBarIsVisible")
@@ -682,6 +693,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		bar.BarTextColor = foreground;
 		bar.TitleColor = Shell.GetTitleColor(source) ?? Shell.GetForegroundColor(source) ?? Shell.GetTitleColor(shell);
 		ShowFlyoutIcon(showMenu ? shell.FlyoutIcon : null);
+		_search?.Show(bar.IsVisible ? Effective(page, Shell.SearchHandlerProperty) as SearchHandler : null);
 		bar.Invalidate();
 		PlatformView.InvalidateLayout();
 	}
@@ -1145,6 +1157,13 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 			node.Bar.Frame = new Rect(0, 0, mainWidth, MgNavigationBar.DefaultHeight + safe.Top);
 			node.Bar.LayoutBar(mainWidth);
 			y += node.Bar.Height;
+		}
+		if (node.SearchRow.IsVisible)
+		{
+			node.SearchRow.Frame = new Rect(0, y, mainWidth, MgSearchRow.RowHeight);
+			node.SearchRow.LayoutRow(node.Bar.SafeInsets);
+			y += MgSearchRow.RowHeight;
+			_search?.ArrangeResults(frame.Height);
 		}
 		if (node.TopTabs.IsVisible)
 		{

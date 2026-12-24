@@ -11,9 +11,11 @@ public enum MgBarButtonKind
 	Back,
 	Menu,
 	More,
+	Search,
+	Clear,
 }
 
-/// <summary>A round icon button for bars: back chevron, menu (hamburger), overflow (⋮), or an image.</summary>
+/// <summary>A round icon button for bars: back chevron, menu (hamburger), overflow (⋮), search, clear (×), or an image.</summary>
 public class MgIconButton : MgView
 {
 	// It draws its own focus indicator.
@@ -44,6 +46,9 @@ public class MgIconButton : MgView
 
 	public RenderImage? Image { get => _image; set => SetRef(ref _image, value); }
 
+	/// <summary>Draws the image in the button's color. Off, it has its own colors.</summary>
+	public bool TintsImage { get; set; } = true;
+
 	/// <summary>For the menu button: whether the flyout it opens is open (null: the button doesn't open one).</summary>
 	public Func<bool>? FlyoutOpen { get; set; }
 
@@ -54,6 +59,8 @@ public class MgIconButton : MgView
 		MgBarButtonKind.Back => "Back",
 		MgBarButtonKind.Menu => "Menu",
 		MgBarButtonKind.More => "More options",
+		MgBarButtonKind.Search => "Search",
+		MgBarButtonKind.Clear => "Clear",
 		_ => null,
 	};
 
@@ -78,7 +85,9 @@ public class MgIconButton : MgView
 		if (_image is not null)
 		{
 			const float size = 22;
-			var tint = new RenderPaint { IsAntialias = true, ColorFilter = RenderColorFilter.CreateBlendMode(color, RenderBlendMode.SrcIn) };
+			var tint = new RenderPaint { IsAntialias = true };
+			if (TintsImage)
+				tint.ColorFilter = RenderColorFilter.CreateBlendMode(color, RenderBlendMode.SrcIn);
 			canvas.DrawImage(_image, new RenderRect(c.X - size / 2, c.Y - size / 2, c.X + size / 2, c.Y + size / 2), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), tint);
 		}
 		else
@@ -108,6 +117,15 @@ public class MgIconButton : MgView
 					paint.Style = RenderPaintStyle.Fill;
 					for (var i = -1; i <= 1; i++)
 						canvas.DrawCircle(c.X, c.Y + i * 6, 2, paint);
+					break;
+				case MgBarButtonKind.Search:
+					MgSearchRow.DrawMagnifier(canvas, c, paint);
+					break;
+				case MgBarButtonKind.Clear:
+					path.MoveTo(c.X - 5, c.Y - 5);
+					path.LineTo(c.X + 5, c.Y + 5);
+					path.MoveTo(c.X + 5, c.Y - 5);
+					path.LineTo(c.X - 5, c.Y + 5);
 					break;
 			}
 			canvas.DrawPath(path, paint);
@@ -244,6 +262,7 @@ public class MgNavigationBar : MgView
 	{
 		Add(Leading);
 		Add(_title);
+		Add(SearchButton);
 		Add(_more);
 		_title.Semantics.Role = MgSemanticRole.Header;
 		_more.Clicked += (_, _) => ShowOverflow();
@@ -252,6 +271,9 @@ public class MgNavigationBar : MgView
 	}
 
 	public MgIconButton Leading { get; } = new() { IsVisible = false };
+
+	/// <summary>Opens a collapsed search box (Shell.SearchHandler).</summary>
+	public MgIconButton SearchButton { get; } = new() { Kind = MgBarButtonKind.Search, IsVisible = false };
 
 	public Color? BarBackgroundColor { get; set; }
 	public Paint? BarBackground { get; set; }
@@ -277,6 +299,7 @@ public class MgNavigationBar : MgView
 			_barTextColor = value;
 			Leading.Color = value;
 			_more.Color = value;
+			SearchButton.Color = value;
 			foreach (var item in _items)
 			{
 				if (item is MgIconButton icon)
@@ -477,6 +500,11 @@ public class MgNavigationBar : MgView
 			var size = item.Measure(double.PositiveInfinity, height);
 			item.Frame = new Rect(Place(width - right - size.Width, size.Width), top + (height - size.Height) / 2, size.Width, size.Height);
 			right += size.Width + 4;
+		}
+		if (SearchButton.IsVisible)
+		{
+			SearchButton.Frame = new Rect(Place(width - right - 48, 48), top + (height - 48) / 2, 48, 48);
+			right += 48;
 		}
 		right = Math.Max(right, 16);
 
