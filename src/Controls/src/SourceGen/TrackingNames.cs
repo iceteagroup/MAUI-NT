@@ -12,6 +12,7 @@ public class TrackingNames
 	public const string XmlnsDefinitionsProvider = nameof(XmlnsDefinitionsProvider);
 	public const string XamlProjectItemProviderForCB = nameof(XamlProjectItemProviderForCB);
 	public const string XamlProjectItemProviderForIC = nameof(XamlProjectItemProviderForIC);
+	public const string XamlBaseClassesProvider = nameof(XamlBaseClassesProvider);
 	public const string XamlSourceProviderForCB = nameof(XamlSourceProviderForCB);
 	public const string XamlSourceProviderForIC = nameof(XamlSourceProviderForIC);
 	public const string CompilationWithCodeBehindProvider = nameof(CompilationWithCodeBehindProvider);

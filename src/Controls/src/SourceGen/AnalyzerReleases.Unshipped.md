@@ -39,3 +39,6 @@ MAUIX2020 | XamlInflation | Warning | ConflictingXmlnsType
 MAUIX2021 | XamlInflation | Error | ExtensionPropertyAmbiguous
 MAUIX2022 | XamlInflation | Error | ExtensionPropertyResolution
 MAUIX2023 | XamlParsing | Error | XCodeRequiresSourceGen
+MAUIX2024 | XamlParsing | Error | InheritedElementNotAccessible
+MAUIX2025 | XamlInflation | Error | InheritedElementTypeChanged
+MAUIX2026 | XamlParsing | Error | InvalidChildIndex

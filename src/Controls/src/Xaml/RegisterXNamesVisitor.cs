@@ -26,6 +26,9 @@ namespace Microsoft.Maui.Controls.Xaml
 			if (!IsXNameProperty(node, parentNode))
 				return;
 
+			if (((ElementNode)parentNode).InheritedName is not null) // MAUI NT: the base class registered it
+				return;
+
 			try
 			{
 				((ElementNode)parentNode).NameScopeRef.NameScope.RegisterName((string)node.Value, Values[parentNode]);

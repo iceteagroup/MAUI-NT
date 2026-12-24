@@ -81,8 +81,23 @@ public class XamlGenerator : IIncrementalGenerator
 			.Where(static p => p?.Kind == "Css")
 			.WithTrackingName(TrackingNames.CssProjectItemProvider);
 
+		// MAUI NT, visual inheritance: the elements of the XAML classes of the project. Only collected when the root
+		// element of a XAML file is a class of the project, because the code-behind of all files depends on them.
+		var hasBaseClassesProvider = xamlProjectItemProviderForCB
+			.Select(static (item, _) => item?.Root?.LocalName)
+			.Collect()
+			.Combine(referenceCompilationProvider)
+			.Select(static (pair, ct) => pair.Left.Distinct(StringComparer.Ordinal).Any(name => name is not null && pair.Right.ContainsSymbolsWithName(name, SymbolFilter.Type, ct)));
+		var xamlBaseClassesProvider = xamlProjectItemProviderForCB
+			.Combine(hasBaseClassesProvider)
+			.Select(static (pair, _) => pair.Right ? InheritedMarkup.GetClass(pair.Left) : default)
+			.Where(static baseClass => baseClass.Name is not null)
+			.Collect()
+			.Select(static (classes, _) => new EquatableArray<XamlBaseClass>(classes.ToArray()))
+			.WithTrackingName(TrackingNames.XamlBaseClassesProvider);
+
 		var xamlSourceProviderForCB = xamlProjectItemProviderForCB
-			.Combine(xmlnsDefinitionsProvider, referenceTypeCacheProvider, initContext.CompilationProvider)
+			.Combine(xmlnsDefinitionsProvider, referenceTypeCacheProvider, initContext.CompilationProvider, xamlBaseClassesProvider)
 			.Select(GetSource)
 			.WithTrackingName(TrackingNames.XamlSourceProviderForCB);
 

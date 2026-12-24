@@ -129,6 +129,15 @@ class ElementNode(XmlType type, string namespaceURI, IXmlNamespaceResolver names
 	/// </summary>
 	public bool IsOnPlatformDefaultValue { get; set; }
 
+	/// <summary>
+	/// MAUI NT, visual inheritance: the name of the element of a base class that this node changes, or null when the
+	/// node creates its value.
+	/// </summary>
+	public string InheritedName { get; set; }
+
+	/// <summary>MAUI NT, visual inheritance: this inherited element moves to the element that contains it here.</summary>
+	public bool IsMoved { get; set; }
+
 	public override void Accept(IXamlNodeVisitor visitor, INode parentNode)
 	{
 		if (visitor.VisitingMode == TreeVisitingMode.TopDown && !SkipVisitNode(visitor, parentNode))
@@ -169,7 +178,9 @@ class ElementNode(XmlType type, string namespaceURI, IXmlNamespaceResolver names
 		var clone = new ElementNode(XmlType, NamespaceURI, NamespaceResolver, LineNumber, LinePosition)
 		{
 			IgnorablePrefixes = IgnorablePrefixes,
-			IsOnPlatformDefaultValue = IsOnPlatformDefaultValue
+			IsOnPlatformDefaultValue = IsOnPlatformDefaultValue,
+			InheritedName = InheritedName,
+			IsMoved = IsMoved
 		};
 #if __SOURCEGEN__
 		clone.DefaultXmlNamespace = DefaultXmlNamespace;
@@ -187,6 +198,12 @@ class ElementNode(XmlType type, string namespaceURI, IXmlNamespaceResolver names
 abstract class RootNode(XmlType xmlType, IXmlNamespaceResolver nsResolver, int linenumber = -1, int lineposition = -1) : ElementNode(xmlType, xmlType.NamespaceUri, nsResolver, linenumber: linenumber, lineposition: lineposition)
 {
 	public List<(string message, int lineNumber, int linePosition)> Warnings { get; } = new();
+
+	/// <summary>MAUI NT, visual inheritance: a base class of this XAML class has XAML too.</summary>
+	public bool IsDerived { get; set; }
+
+	/// <summary>MAUI NT, visual inheritance: the elements with an x:ChildIndex, in document order.</summary>
+	public List<(ElementNode element, int index)> ChildIndexes { get; } = [];
 
 	public override void Accept(IXamlNodeVisitor visitor, INode parentNode)
 	{

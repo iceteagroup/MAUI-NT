@@ -69,6 +69,8 @@ class SetResourcesVisitor(SourceGenContext context) : IXamlNodeVisitor
 			if (propertyName.LocalName == "Resources"
 				|| propertyName.LocalName.EndsWith(".Resources", StringComparison.Ordinal))
 			{
+				if (InheritedElementsPass.AddsToInheritedResources((ElementNode)parentNode, propertyName)) // MAUI NT: visual inheritance
+					Writer.WriteLine($"global::Microsoft.Maui.Controls.Xaml.Internals.VisualInheritance.InheritResources({Context.Variables[node].ValueAccessor}, {Context.Variables[(ElementNode)parentNode].ValueAccessor});");
 				SetPropertyHelpers.SetPropertyValue(Writer, Context.Variables[(ElementNode)parentNode], propertyName, node, Context);
 				return;
 			}

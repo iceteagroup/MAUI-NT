@@ -27,6 +27,11 @@ class SetNamescopesAndRegisterNamesVisitor(SourceGenContext context) : IXamlNode
 		if (!IsXNameProperty(node, parentNode))
 			return;
 		var name = (string)node.Value;
+		if (((ElementNode)parentNode).InheritedName is not null) // MAUI NT: the base class registered it
+		{
+			namescope.namesInScope[name] = Context.Variables[(ElementNode)parentNode];
+			return;
+		}
 		if (namescope.namesInScope.ContainsKey(name))
 		{
 			var location = LocationHelpers.LocationCreate(Context.ProjectItem.RelativePath!, (System.Xml.IXmlLineInfo)node, "x:Name");
@@ -66,7 +71,7 @@ class SetNamescopesAndRegisterNamesVisitor(SourceGenContext context) : IXamlNode
 			namesInNamescope = Context.Scopes[parentNode].namesInScope;
 		}
 
-		if (node.IsOnPlatformDefaultValue)
+		if (node.IsOnPlatformDefaultValue || node.InheritedName is not null)
 		{
 			Context.Scopes[node] = (namescope, namesInNamescope);
 			return;
@@ -95,7 +100,13 @@ class SetNamescopesAndRegisterNamesVisitor(SourceGenContext context) : IXamlNode
 			{
 				Writer.WriteLine($"global::Microsoft.Maui.Controls.Internals.NameScope.SetNameScope({Context.Variables[node].ValueAccessor}, {namescope.ValueAccessor});");
 			}
-		Context.Scopes[node] = new(namescope, new Dictionary<string, ILocalValue>());
+		var namesInScope = new Dictionary<string, ILocalValue>();
+		if (node.IsDerived) // MAUI NT: the scope has the names of the base classes
+		{
+			foreach (var field in InheritedMarkup.GetInheritedFields(Context.RootType, Context.Compilation))
+				namesInScope[field.Name] = new DirectValue(field.Type, InheritedMarkup.GetAccessor(field));
+		}
+		Context.Scopes[node] = new(namescope, namesInScope);
 	}
 
 	public void Visit(ListNode node, INode parentNode)

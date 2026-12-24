@@ -358,6 +358,31 @@ namespace Microsoft.Maui.Controls.SourceGen
 			defaultSeverity: DiagnosticSeverity.Error,
 			isEnabledByDefault: true);
 
+		// MAUI NT: visual inheritance (docs/VISUAL-INHERITANCE.md)
+		public static DiagnosticDescriptor InheritedElementNotAccessible = new DiagnosticDescriptor(
+			id: "MAUIX2024",
+			title: "Inherited element is not accessible",
+			messageFormat: "'{0}' is an element of the base class '{1}' that a derived class can't use. Give it x:FieldModifier=\"protected\" there, or use another name here.",
+			category: "XamlParsing",
+			defaultSeverity: DiagnosticSeverity.Error,
+			isEnabledByDefault: true);
+
+		public static DiagnosticDescriptor InheritedElementTypeChanged = new DiagnosticDescriptor(
+			id: "MAUIX2025",
+			title: "Type of an inherited element can't change",
+			messageFormat: "The inherited element '{0}' is a '{1}'. A derived class can't change it to '{2}'.",
+			category: "XamlInflation",
+			defaultSeverity: DiagnosticSeverity.Error,
+			isEnabledByDefault: true);
+
+		public static DiagnosticDescriptor InvalidChildIndex = new DiagnosticDescriptor(
+			id: "MAUIX2026",
+			title: "Invalid x:ChildIndex",
+			messageFormat: "x:ChildIndex=\"{0}\" isn't a number from 0.",
+			category: "XamlParsing",
+			defaultSeverity: DiagnosticSeverity.Error,
+			isEnabledByDefault: true);
+
 		public static DiagnosticDescriptor MissingEventHandler = new DiagnosticDescriptor(
 			id: "MAUIX2014",
 			title: new LocalizableResourceString(nameof(MauiGResources.MissingEventHandlerTitle), MauiGResources.ResourceManager, typeof(MauiGResources)),

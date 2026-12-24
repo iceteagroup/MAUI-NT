@@ -21,7 +21,9 @@ class SetPropertiesVisitor(SourceGenContext context, bool stopOnResourceDictiona
 	IndentedTextWriter Writer => Context.Writer;
 
 	public static readonly IList<XmlName> skips = [
-	   XmlName.xArguments,
+	   XmlName._InheritedElements,
+		XmlName.xArguments,
+		XmlName.xChildIndex,
 		XmlName.xClass,
 		XmlName.xClassModifier,
 		XmlName.xDataType,
@@ -184,6 +186,9 @@ class SetPropertiesVisitor(SourceGenContext context, bool stopOnResourceDictiona
 			return val;
 		};
 		XmlName propertyName = XmlName.Empty;
+
+		if (node.IsMoved) // MAUI NT: visual inheritance
+			Writer.WriteLine($"global::Microsoft.Maui.Controls.Xaml.Internals.VisualInheritance.Detach({Context.Variables[node].ValueAccessor});");
 
 		// Store original parentNode for lazy resource check
 		var originalParentNode = parentNode;

@@ -28,6 +28,8 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 			Context.Scopes[node] = Context.Scopes[parentNode];
 			if (!IsXNameProperty(node, parentNode))
 				return;
+			if (((ElementNode)parentNode).InheritedName is not null) // MAUI NT: the base class registered it
+				return;
 			RegisterName((string)node.Value, Context.Scopes[node].Item1, Context.Scopes[node].Item2, Context.Variables[(ElementNode)parentNode], node);
 			SetStyleId((string)node.Value, Context.Variables[(ElementNode)parentNode]);
 		}
@@ -54,7 +56,7 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 				namesInNamescope = Context.Scopes[parentNode].Item2;
 			}
 
-			if (node.IsOnPlatformDefaultValue)
+			if (node.IsOnPlatformDefaultValue || node.InheritedName is not null)
 			{
 				Context.Scopes[node] = new Tuple<VariableDefinition, IList<string>>(namescopeVarDef, namesInNamescope);
 				return;

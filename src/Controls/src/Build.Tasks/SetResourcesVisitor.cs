@@ -34,6 +34,8 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 			{
 				if ((propertyName.LocalName == "Resources" || propertyName.LocalName.EndsWith(".Resources", StringComparison.Ordinal)))
 				{
+					if (InheritedElementsPass.AddsToInheritedResources((ElementNode)parentNode, propertyName)) // MAUI NT: visual inheritance
+						InheritedElements.InheritResources(node, (ElementNode)parentNode, Context);
 					Context.IL.Append(SetPropertiesVisitor.SetPropertyValue(Context.Variables[(ElementNode)parentNode], propertyName, node, Context, node));
 					return;
 				}

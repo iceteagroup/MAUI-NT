@@ -374,6 +374,12 @@ class CreateValuesVisitor : IXamlNodeVisitor
 			return;
 		}
 
+		if (node.InheritedName is not null) // MAUI NT: visual inheritance
+		{
+			InheritedMarkup.UseInheritedElement(node, Context);
+			return;
+		}
+
 		CreateValue(node, Writer, Context.Variables, Context.Compilation, Context.XmlnsCache, Context);
 	}
 

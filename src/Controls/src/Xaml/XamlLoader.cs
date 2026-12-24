@@ -249,12 +249,16 @@ namespace Microsoft.Maui.Controls.Xaml
 			rootnode.Accept(new PruneIgnoredNodesVisitor(useDesignProperties), null);
 			if (useDesignProperties)
 				rootnode.Accept(new RemoveDuplicateDesignNodes(), null);
+			FindInheritedElements(rootnode, visitorContext);
 			rootnode.Accept(new NamescopingVisitor(visitorContext), null); //set namescopes for {x:Reference}
+			if (rootnode.IsDerived && NameScope.GetNameScope((BindableObject)visitorContext.RootElement) is INameScope inheritedScope)
+				rootnode.NameScopeRef.NameScope = inheritedScope;
 			rootnode.Accept(new CreateValuesVisitor(visitorContext), null);
 			rootnode.Accept(new RegisterXNamesVisitor(visitorContext), null);
 			rootnode.Accept(new SimplifyTypeExtensionVisitor(), null);
 			rootnode.Accept(new FillResourceDictionariesVisitor(visitorContext), null);
 			rootnode.Accept(new ApplyPropertiesVisitor(visitorContext, true), null);
+			SetChildIndexes(rootnode, visitorContext);
 		}
 
 		static string GetXamlForType(Type type, object instance, out bool useDesignProperties)

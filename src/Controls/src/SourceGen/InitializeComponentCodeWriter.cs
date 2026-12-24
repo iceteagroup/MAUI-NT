@@ -103,7 +103,7 @@ static class InitializeComponentCodeWriter
 				// Compute stable node IDs before Visit() mutates the tree (markup expansion etc.)
 				// Use cached effective IDs (from state) if available, to stay consistent with UC patches.
 				Dictionary<ElementNode, string>? nodeIds = null;
-				if (xamlItem.ProjectItem.EnableIncrementalHotReload)
+				if (xamlItem.ProjectItem.EnableIncrementalHotReload && !InheritedMarkup.ChangesInheritedElements(root, rootType, compilation))
 				{
 					var asmName = compilation.AssemblyName ?? string.Empty;
 					var tfm = xamlItem.ProjectItem.TargetFramework ?? string.Empty;
@@ -425,6 +425,9 @@ $$"""
 
 		parsedNewRoot = newRoot;
 
+		if (InheritedMarkup.ChangesInheritedElements(newRoot, rootType, compilation) || InheritedMarkup.ChangesInheritedElements(oldRoot, rootType, compilation))
+			return null;
+
 		// Set Parent pointers on all nodes (needed for x:DataType resolution in UC)
 		newRoot.Accept(new XamlNodeVisitor((node, parent) => node.Parent = parent), null);
 
@@ -523,11 +526,13 @@ $$"""
 		if (!string.IsNullOrEmpty(visitorContext.ProjectItem.TargetFramework))
 			rootnode.Accept(new SimplifyOnPlatformVisitor(visitorContext.ProjectItem.TargetFramework), null);
 		rootnode.Accept(new InferOnIdiomTypeArgumentsVisitor(visitorContext), null);
+		InheritedMarkup.FindInheritedElements(rootnode, visitorContext); // MAUI NT: visual inheritance
 		rootnode.Accept(new CreateValuesVisitor(visitorContext), null);
 		rootnode.Accept(new SetNamescopesAndRegisterNamesVisitor(visitorContext), null); //set namescopes for {x:Reference} and FindByName
 		rootnode.Accept(new SetFieldsForXNamesVisitor(visitorContext), null);
 		// rootnode.Accept(new FillResourceDictionariesVisitor(visitorContext), null);
 		rootnode.Accept(new SetResourcesVisitor(visitorContext), null);
 		rootnode.Accept(new SetPropertiesVisitor(visitorContext, true), null);
+		InheritedMarkup.SetChildIndexes(rootnode, visitorContext);
 	}
 }

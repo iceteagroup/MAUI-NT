@@ -44,6 +44,12 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 			var typeref = Module.ImportReference(node.XmlType.GetTypeReference(Context.Cache, Module, node));
 			TypeDefinition typedef = typeref.ResolveCached(Context.Cache);
 
+			if (node.InheritedName is not null) // MAUI NT: visual inheritance
+			{
+				InheritedElements.Use(node, typeref, Context);
+				return;
+			}
+
 			if (node.IsOnPlatformDefaultValue)
 			{
 				var vardef = new VariableDefinition(typeref);

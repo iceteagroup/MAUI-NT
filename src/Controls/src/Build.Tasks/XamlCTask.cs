@@ -469,12 +469,14 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 				rootnode.Accept(new ExpandMarkupsVisitor(visitorContext), null);
 				rootnode.Accept(new PruneIgnoredNodesVisitor(), null);
 				rootnode.Accept(new SimplifyOnPlatformVisitor(TargetFramework), null);
+				InheritedElements.Find(rootnode, visitorContext); // MAUI NT: visual inheritance
 				rootnode.Accept(new CreateObjectVisitor(visitorContext), null);
 				rootnode.Accept(new SetNamescopesAndRegisterNamesVisitor(visitorContext), null);
 				rootnode.Accept(new SetFieldVisitor(visitorContext), null);
 				rootnode.Accept(new SimplifyTypeExtensionVisitor(), null);
 				rootnode.Accept(new SetResourcesVisitor(visitorContext), null);
 				rootnode.Accept(new SetPropertiesVisitor(visitorContext, true), null);
+				InheritedElements.SetChildIndexes(rootnode, visitorContext);
 
 				il.Emit(Ret);
 				initComp.Body = body;

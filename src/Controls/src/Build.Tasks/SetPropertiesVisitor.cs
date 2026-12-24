@@ -16,7 +16,9 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 	class SetPropertiesVisitor(ILContext context, bool stopOnResourceDictionary = false) : IXamlNodeVisitor
 	{
 		public static readonly IList<XmlName> skips = [
+			XmlName._InheritedElements,
 			XmlName.xArguments,
+			XmlName.xChildIndex,
 			XmlName.xClass,
 			XmlName.xClassModifier,
 			XmlName.xDataType,
@@ -111,6 +113,9 @@ namespace Microsoft.Maui.Controls.Build.Tasks
 		{
 			XmlName propertyName = XmlName.Empty;
 			var originalParentNode = parentNode;
+
+			if (node.IsMoved) // MAUI NT: visual inheritance
+				InheritedElements.Detach(node, Context);
 
 			//Simplify ListNodes with single elements
 			if (parentNode is ListNode pList && pList.CollectionItems.Count == 1)

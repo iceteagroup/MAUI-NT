@@ -10,6 +10,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
+using Microsoft.Maui.Controls.BindingSourceGen;
 using Microsoft.Maui.Controls.Xaml;
 
 namespace Microsoft.Maui.Controls.SourceGen;
@@ -20,7 +21,7 @@ static class CodeBehindCodeWriter
 
 	internal static readonly string[] accessModifiers = ["private", "public", "internal", "protected"];
 
-	public static string GenerateXamlCodeBehind(XamlProjectItemForCB? xamlItem, Compilation compilation, Action<Diagnostic>? reportDiagnostic, CancellationToken ct, AssemblyAttributes xmlnsCache, IDictionary<XmlType, INamedTypeSymbol> typeCache)
+	public static string GenerateXamlCodeBehind(XamlProjectItemForCB? xamlItem, Compilation compilation, Action<Diagnostic>? reportDiagnostic, CancellationToken ct, AssemblyAttributes xmlnsCache, IDictionary<XmlType, INamedTypeSymbol> typeCache, EquatableArray<XamlBaseClass> baseClasses = default)
 	{
 		var projItem = xamlItem?.ProjectItem;
 
@@ -44,6 +45,10 @@ static class CodeBehindCodeWriter
 		{
 			return "";
 		}
+
+		// MAUI NT, visual inheritance: the elements of the base classes have a field already.
+		if (namedFields != null)
+			namedFields = InheritedMarkup.RemoveInherited(namedFields, baseType, baseClasses, xamlItem, compilation, reportDiagnostic);
 
 		var eventHandlerAccessor = GetEventHandlerAccessor(projItem, compilation);
 
@@ -628,7 +633,8 @@ static class CodeBehindCodeWriter
 		!string.IsNullOrWhiteSpace(name)
 		&& (SyntaxFacts.IsValidIdentifier(name) || SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None);
 
-	static IEnumerable<(string name, string type, string accessModifier, XmlType xmlType, string xamlName)> GetNamedFields(XmlNode root, XmlNamespaceManager nsmgr, Compilation compilation, AssemblyAttributes xmlnsCache, IDictionary<XmlType, INamedTypeSymbol> typeCache, CancellationToken cancellationToken, Action<Diagnostic>? reportDiagnostic)
+	/// <summary>Gets the elements of a XAML file that get a field.</summary>
+	internal static IEnumerable<(XmlNode node, string name, string accessModifier)> GetNamedNodes(XmlNode root, XmlNamespaceManager nsmgr)
 	{
 		var xPrefix = nsmgr.LookupPrefix(XamlParser.X2006Uri) ?? nsmgr.LookupPrefix(XamlParser.X2009Uri);
 		if (xPrefix == null)
@@ -643,20 +649,27 @@ static class CodeBehindCodeWriter
 				"and not(ancestor:: __g__:DataTemplate) and not(ancestor:: __g__:ControlTemplate) and not(ancestor:: __g__:Style) and not(ancestor:: __g__:VisualStateManager.VisualStateGroups)]", nsmgr);
 		foreach (XmlNode node in names)
 		{
+			var fieldModifier = GetAttributeValue(node, "FieldModifier", XamlParser.X2006Uri, XamlParser.X2009Uri);
+			var accessModifier = fieldModifier?.ToLowerInvariant().Replace("notpublic", "internal") ?? "private"; //notpublic is WPF for internal
+			if (!accessModifiers.Contains(accessModifier)) //quick validation
+				accessModifier = "private";
+
+			yield return (node, GetAttributeValue(node, "Name", XamlParser.X2006Uri, XamlParser.X2009Uri) ?? throw new Exception(), accessModifier);
+		}
+	}
+
+	static IEnumerable<(string name, string type, string accessModifier, XmlType xmlType, string xamlName)> GetNamedFields(XmlNode root, XmlNamespaceManager nsmgr, Compilation compilation, AssemblyAttributes xmlnsCache, IDictionary<XmlType, INamedTypeSymbol> typeCache, CancellationToken cancellationToken, Action<Diagnostic>? reportDiagnostic)
+	{
+		foreach (var (node, xamlName, accessModifier) in GetNamedNodes(root, nsmgr))
+		{
 			cancellationToken.ThrowIfCancellationRequested();
 
-			var xamlName = GetAttributeValue(node, "Name", XamlParser.X2006Uri, XamlParser.X2009Uri) ?? throw new Exception();
 			var typeArguments = GetAttributeValue(node, "TypeArguments", XamlParser.X2006Uri, XamlParser.X2009Uri);
-			var fieldModifier = GetAttributeValue(node, "FieldModifier", XamlParser.X2006Uri, XamlParser.X2009Uri);
 
 			var xmlType = new XmlType(node.NamespaceURI, node.LocalName,
 									  typeArguments != null
 									  ? TypeArgumentsParser.ParseExpression(typeArguments, GetNamespacesInScope(node, root, nsmgr), null)
 									  : null);
-
-			var accessModifier = fieldModifier?.ToLowerInvariant().Replace("notpublic", "internal") ?? "private"; //notpublic is WPF for internal
-			if (!accessModifiers.Contains(accessModifier)) //quick validation
-				accessModifier = "private";
 
 			// Fields use trimmed identifiers, but runtime namescope lookups must preserve the XAML name.
 			yield return (xamlName.Trim(), xmlType.GetTypeSymbol(reportDiagnostic, compilation, xmlnsCache, typeCache)?.ToFQDisplayString() ?? "", accessModifier, xmlType, xamlName);
