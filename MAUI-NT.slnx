@@ -70,6 +70,7 @@
     <Project Path="src/NT/Platform/MauiNt.Platform.X11/MauiNt.Platform.X11.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/CaptionTabs/CaptionTabs.csproj" />
     <Project Path="samples/FluentMarkup/FluentMarkup.csproj" />
     <Project Path="samples/HelloMauiNt/HelloMauiNt.csproj" />
     <Project Path="samples/MauiNtGallery/MauiNtGallery.csproj" />

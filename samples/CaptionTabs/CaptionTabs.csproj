@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tabs in the title bar that join the page below them: a view of the page is the window's title bar
+    (NtWindow.TitleBarView, docs/NATIVE-UI.md, "The desktop window").
+  -->
+  <PropertyGroup>
+    <RootNamespace>CaptionTabs</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+</Project>
