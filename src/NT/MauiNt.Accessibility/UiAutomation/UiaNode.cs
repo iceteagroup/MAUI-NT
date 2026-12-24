@@ -26,10 +26,18 @@ internal partial class UiaNode(UiaBridge bridge, string id) : IRawElementProvide
 
 	static COMException NotAvailable() => new("The element is gone.", UiaNative.ElementNotAvailable);
 
+	/// <summary>
+	/// What a removed node was, while the event that says so is raised: UI Automation asks its provider then, and drops the
+	/// event without an error when the element is gone.
+	/// </summary>
+	public Tuple<AccessibilitySnapshot, AccessibleNode>? Closing { get; set; }
+
 	public (AccessibilitySnapshot Snapshot, AccessibleNode Node) Read()
 	{
 		var snapshot = Bridge.Current();
-		return (snapshot, snapshot.Get(Id) ?? throw NotAvailable());
+		if (snapshot.Get(Id) is { } node)
+			return (snapshot, node);
+		return Closing is var (before, removed) ? (before, removed) : throw NotAvailable();
 	}
 
 	public AccessibleNode Node => Read().Node;
@@ -96,7 +104,8 @@ internal partial class UiaNode(UiaBridge bridge, string id) : IRawElementProvide
 			lastChild => node.Children.LastOrDefault(),
 			_ => null,
 		};
-		return snapshot.Get(target) is { } found ? Bridge.ProviderOf(found) : null;
+		// From an element that is closing only the way to what is still there: a new provider of a removed node would never go.
+		return snapshot.Get(target) is { } found && (Closing is null || Bridge.Current().Get(target) is not null) ? Bridge.ProviderOf(found) : null;
 	}
 
 	/// <summary>Numbers that stay the node's: its id's, after the marker UI Automation replaces with the window's id. None for a window.</summary>

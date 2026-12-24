@@ -75,7 +75,9 @@ internal sealed class UiaBridge(MgMauiApplication application, IDispatcher dispa
 		{
 			// UI Automation lets go of what it holds for the window, and of the provider.
 			_ = UiaNative.UiaReturnRawElementProvider(hwnd, 0, 0, null);
-			return UiaNative.UiaDisconnectProvider(provider);
+			// The handle is usually gone by now; then the provider can't be disconnected (E_INVALIDARG), and needn't be.
+			const int invalidArgument = unchecked((int)0x80070057);
+			return UiaNative.UiaDisconnectProvider(provider) is var result && result == invalidArgument ? 0 : result;
 		});
 	}
 
@@ -110,6 +112,24 @@ internal sealed class UiaBridge(MgMauiApplication application, IDispatcher dispa
 	{
 		var provider = ProviderOf(node);
 		Raise($"event {eventId} of {node.Id}", () => UiaNative.UiaRaiseAutomationEvent(provider, eventId));
+	}
+
+	/// <summary>An event of a node that is no longer in the tree.</summary>
+	void RaiseClosed(AccessibilitySnapshot before, AccessibleNode node, int eventId)
+	{
+		var provider = ProviderOf(node);
+		Raise($"event {eventId} of {node.Id}", () =>
+		{
+			provider.Closing = Tuple.Create(before, node);
+			try
+			{
+				return UiaNative.UiaRaiseAutomationEvent(provider, eventId);
+			}
+			finally
+			{
+				provider.Closing = null;
+			}
+		});
 	}
 
 	unsafe void RaiseChildrenChanged(AccessibleNode node)
@@ -149,9 +169,9 @@ internal sealed class UiaBridge(MgMauiApplication application, IDispatcher dispa
 		if (listening)
 		{
 			foreach (var menu in removed.Where(n => n.Item?.Role == MgSemanticRole.Menu))
-				RaiseEvent(menu, UiaEvent.MenuClosed);
+				RaiseClosed(before, menu, UiaEvent.MenuClosed);
 			foreach (var dialog in removed.Where(UiaMapping.IsDialog))
-				RaiseEvent(dialog, UiaEvent.WindowClosed);
+				RaiseClosed(before, dialog, UiaEvent.WindowClosed);
 			foreach (var node in after.Nodes.Values)
 			{
 				if (before.Get(node.Id) is { } old)

@@ -109,6 +109,7 @@ them. The second run covers them, except for the events, whose calls were read i
 ### Not yet
 
 - **Listening to it** with Narrator, NVDA and JAWS.
+- An open menu has no name of its own, only its entries have one.
 - The Scroll pattern: a list scrolls by its items (ScrollItem). Items that aren't realized are not in the tree.
 - Text attributes other than read-only, and the Text pattern on labels.
 - Custom actions (swipe items). The day the keyboard is on in an open calendar, and the column of a time picker.

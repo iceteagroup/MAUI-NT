@@ -288,6 +288,7 @@ public class MgStepperView : MgView
 		Semantics.Role = MgSemanticRole.Stepper;
 	}
 
+	/// <summary>Steps up, or down when negative.</summary>
 	public event EventHandler<int>? Stepped;
 
 	/// <summary>The stepper's value as assistive technology reads it (the handler keeps it current).</summary>
@@ -300,7 +301,7 @@ public class MgStepperView : MgView
 
 	protected internal override MgSemanticRange? SemanticRange => Range;
 
-	/// <summary>A screen reader's adjustment: one step toward the asked value.</summary>
+	/// <summary>A screen reader's adjustment: the whole steps that come closest to the asked value, at least one toward it.</summary>
 	protected internal override bool SemanticSetValue(double value)
 	{
 		if (Range is not { } range || value.Equals(range.Current))
@@ -308,7 +309,11 @@ public class MgStepperView : MgView
 		var direction = value > range.Current ? 1 : -1;
 		if (direction > 0 ? !CanIncrement : !CanDecrement)
 			return false;
-		Stepped?.Invoke(this, direction);
+		var steps = range.Step > 0 ? Math.Abs(value - range.Current) / range.Step : 1;
+		// The last step to an end of the range can be a shorter one.
+		var toEnd = direction > 0 ? value >= range.Maximum : value <= range.Minimum;
+		steps = Math.Clamp(toEnd ? Math.Ceiling(steps) : Math.Round(steps, MidpointRounding.AwayFromZero), 1, int.MaxValue);
+		Stepped?.Invoke(this, direction * (int)steps);
 		return true;
 	}
 
@@ -431,11 +436,11 @@ public class StepperHandler : MgViewHandler<IStepper, MgStepperView>
 		base.DisconnectHandler(platformView);
 	}
 
-	void OnStepped(object? sender, int direction)
+	void OnStepped(object? sender, int steps)
 	{
 		if (CurrentView is not { } view)
 			return;
-		view.Value = Math.Clamp(view.Value + direction * view.Interval, view.Minimum, view.Maximum);
+		view.Value = Math.Clamp(view.Value + steps * view.Interval, view.Minimum, view.Maximum);
 	}
 
 	static void MapLimits(StepperHandler handler, IStepper view)

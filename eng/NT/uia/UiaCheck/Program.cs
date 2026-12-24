@@ -149,6 +149,7 @@ void Run()
 	});
 	Try("the element at a point", () =>
 	{
+		Native.BringToTop(hwnd);
 		var hit = automation.ElementFromPoint(new Point((inner.Left + inner.Right) / 2, (inner.Top + inner.Bottom) / 2));
 		Check(automation.CompareElements(hit, button.Element), $"the button is found at its position ('{hit.GetCurrentPropertyValueEx(Name, true)}')");
 	});
@@ -340,6 +341,17 @@ static class Native
 
 	[DllImport("user32.dll")]
 	static extern bool IsWindowVisible(nint hwnd);
+
+	[DllImport("user32.dll")]
+	static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
+
+	/// <summary>Puts a window above the others, which a process in the background may do, unlike activating it.</summary>
+	public static void BringToTop(nint hwnd)
+	{
+		const nint topmost = -1;
+		const uint noSize = 1, noMove = 2, noActivate = 0x10;
+		SetWindowPos(hwnd, topmost, 0, 0, 0, 0, noSize | noMove | noActivate);
+	}
 
 	/// <summary>The visible window of a process with a title, or 0.</summary>
 	public static nint WindowOf(int processId, string title)
