@@ -367,7 +367,7 @@ internal sealed partial class AtSpiBridge
 			case "GrabFocus":
 				if (node.IsWindow)
 				{
-					Post(node, () => _application.ActivateWindow(node.Window.Window));
+					Post(node, () => Application.ActivateWindow(node.Window.Window));
 					return DBusMessage.Return(call, "b", true);
 				}
 				return DBusMessage.Return(call, "b", node.Item!.IsFocusable && Do(node, MgSemanticAction.Focus));
@@ -380,26 +380,9 @@ internal sealed partial class AtSpiBridge
 		}
 	}
 
-	/// <summary>The deepest node at a point below (or at) <paramref name="node"/>, the last drawn one first.</summary>
-	static AccessibleNode? HitTest(AccessibilitySnapshot snapshot, AccessibleNode node, Point point)
-	{
-		if (!node.IsShown || !node.Bounds.Contains(point))
-			return null;
-		return node.Children.AsEnumerable().Reverse().Select(id => HitTest(snapshot, snapshot.Nodes[id], point)).FirstOrDefault(n => n is not null) ?? node;
-	}
-
 	// ── Action ──────────────────────────────────────────────────────────────
 
 	readonly record struct NodeAction(string Name, string Description, Action<AccessibleNode> Run);
-
-	static void Perform(AccessibleNode node, MgSemanticAction action) => MgAccessibility.Perform(node.Window.Root, node.Item!.Id, action);
-
-	/// <summary>Queues an action (not for windows).</summary>
-	bool Do(AccessibleNode node, MgSemanticAction action)
-	{
-		Post(node, () => Perform(node, action));
-		return true;
-	}
 
 	static List<NodeAction> ActionsOf(AccessibleNode node)
 	{
@@ -534,40 +517,9 @@ internal sealed partial class AtSpiBridge
 		}
 	}
 
-	/// <summary>The view's text services (UI thread), when it shows the text the snapshot has.</summary>
-	static IMgSemanticText? Services(AccessibleNode node, string text)
-		=> MgAccessibility.Text(node.Window.Root, node.Item!.Id) is { } services && services.SemanticTextValue == text ? services : null;
-
-	/// <summary>The unit of text around an index. Lines are the ones laid out, which the UI thread knows.</summary>
-	(int Start, int End) Boundary(AccessibleNode node, string text, int index, MgTextGranularity unit)
-	{
-		var plain = MgTextNavigation.Boundary(text, index, unit);
-		return unit == MgTextGranularity.Line ? OnUiThread(() => Services(node, text)?.GetBoundary(index, unit) ?? plain, plain) : plain;
-	}
-
 	/// <summary>The screen bounds of a range of text; the node's when its text isn't laid out as one.</summary>
 	Rect RangeBounds(AccessibleNode node, string text, int start, int end) => OnUiThread(() =>
-	{
-		if (Services(node, text)?.GetSemanticRangeBounds(start, Math.Max(0, end - start)) is not { } bounds)
-			return node.Bounds;
-		var host = node.Window.Root.Host;
-		var origin = host is IMgPositionedWindowHost positioned ? positioned.WindowFrame.Location : Point.Zero;
-		return new Rect((bounds.X + origin.X) * host.Scale, (bounds.Y + origin.Y) * host.Scale, bounds.Width * host.Scale, bounds.Height * host.Scale);
-	}, node.Bounds);
-
-	int OffsetAtPoint(AccessibilitySnapshot snapshot, AccessibleNode node, string text, Point screen)
-	{
-		if (!node.Bounds.Contains(screen))
-			return -1;
-		var window = snapshot.Nodes[node.Window.Id].Bounds;
-		return OnUiThread(() =>
-		{
-			var scale = node.Window.Root.Host.Scale;
-			return Services(node, text)?.GetOffsetAtPoint(new Point((screen.X - window.X) / scale, (screen.Y - window.Y) / scale)) ?? -1;
-		}, -1);
-	}
-
-	static void SetSelection(AccessibleNode node, int start, int end) => MgAccessibility.SetSelection(node.Window.Root, node.Item!.Id, start, end - start);
+		Services(node, text)?.GetSemanticRangeBounds(start, Math.Max(0, end - start)) is { } bounds ? ToScreen(node, bounds) : node.Bounds, node.Bounds);
 
 	// ── EditableText ────────────────────────────────────────────────────────
 
@@ -660,20 +612,11 @@ internal sealed partial class AtSpiBridge
 
 	// ── Selection ───────────────────────────────────────────────────────────
 
-	static List<AccessibleNode> SelectedChildren(AccessibilitySnapshot snapshot, AccessibleNode node)
-		=> node.Children.Select(id => snapshot.Nodes[id]).Where(n => n.Item!.Selected == true).ToList();
-
 	DBusMessage HandleSelection(DBusMessage call, AccessibilitySnapshot snapshot, AccessibleNode node)
 	{
 		var selected = SelectedChildren(snapshot, node);
 		AccessibleNode? Child() => snapshot.Get(node.Children.ElementAtOrDefault(Arg<int>(call, 0)));
-		// Activating an item selects it; where several can be selected, activating it again takes it out.
-		bool Toggle(AccessibleNode? child, bool select)
-		{
-			if (child?.Item is not { Selected: { } isSelected, Enabled: true })
-				return false;
-			return isSelected == select || ((select || node.IsMultipleSelection) && Do(child, MgSemanticAction.Activate));
-		}
+		bool Toggle(AccessibleNode? child, bool select) => Select(node, child, select);
 
 		return call.Member switch
 		{
@@ -693,8 +636,7 @@ internal sealed partial class AtSpiBridge
 	DBusMessage HandleTable(DBusMessage call, AccessibilitySnapshot snapshot, AccessibleNode node, int columns)
 	{
 		columns = Math.Max(1, columns);
-		// Only the cells that are realized are in the tree.
-		AccessibleNode? CellAt(int row, int column) => node.Children.Select(id => snapshot.Nodes[id]).FirstOrDefault(n => n.Cell is { } c && c.Row == row && c.Column == column);
+		AccessibleNode? CellAt(int row, int column) => AccessibilityBridge.CellAt(snapshot, node, row, column);
 		return call.Member switch
 		{
 			"GetAccessibleAt" => DBusMessage.Return(call, "(so)", CellAt(Arg<int>(call, 0), Arg<int>(call, 1)) is { } cell ? Ref(cell.Id) : NullRef),
