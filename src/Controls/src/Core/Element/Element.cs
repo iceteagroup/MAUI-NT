@@ -694,18 +694,47 @@ namespace Microsoft.Maui.Controls
 			(this as IPropertyPropagationController)?.PropagatePropertyChanged(null);
 		}
 
-		HashSet<string> _pendingHandlerUpdatesFromBPSet = new HashSet<string>();
+		// The properties being set on this thread, whose handler update follows once their PropertyChanged callback has run.
+		// Per thread and not per element, because a property can be set from any thread.
+		[ThreadStatic]
+		static List<(Element Element, string PropertyName)> s_pendingHandlerUpdatesFromBPSet;
+
 		private protected override void OnBindablePropertySet(BindableProperty property, object original, object value, bool changed, bool willFirePropertyChanged)
 		{
 			if (willFirePropertyChanged)
 			{
-				_pendingHandlerUpdatesFromBPSet.Add(property.PropertyName);
+				var pending = s_pendingHandlerUpdatesFromBPSet ??= new();
+				pending.Add((this, property.PropertyName));
+				try
+				{
+					base.OnBindablePropertySet(property, original, value, changed, willFirePropertyChanged);
+				}
+				finally
+				{
+					// The properties set meanwhile have removed theirs
+					pending.RemoveAt(pending.Count - 1);
+				}
+			}
+			else
+			{
+				base.OnBindablePropertySet(property, original, value, changed, willFirePropertyChanged);
 			}
 
-			base.OnBindablePropertySet(property, original, value, changed, willFirePropertyChanged);
-			_pendingHandlerUpdatesFromBPSet.Remove(property.PropertyName);
 			UpdateHandlerValue(property.PropertyName, changed);
+		}
 
+		bool IsHandlerUpdatePending(string propertyName)
+		{
+			if (s_pendingHandlerUpdatesFromBPSet is { } pending)
+			{
+				for (var i = pending.Count - 1; i >= 0; i--)
+				{
+					if (ReferenceEquals(pending[i].Element, this) && pending[i].PropertyName == propertyName)
+						return true;
+				}
+			}
+
+			return false;
 		}
 
 		/// <summary>Method that is called when a bound property is changed.</summary>
@@ -723,7 +752,7 @@ namespace Microsoft.Maui.Controls
 			// And the user has placed reacting code inside the BP.PropertyChanged callback
 			//
 			// If the OnPropertyChanged is being called from user code, we still want that to propagate to the mapper
-			bool waitForHandlerUpdateToFireFromBP = _pendingHandlerUpdatesFromBPSet.Contains(propertyName);
+			bool waitForHandlerUpdateToFireFromBP = IsHandlerUpdatePending(propertyName);
 
 			base.OnPropertyChanged(propertyName);
 
