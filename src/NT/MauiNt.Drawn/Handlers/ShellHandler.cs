@@ -454,6 +454,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		ObserveSection(null);
 		ObserveChrome();
 		ObserveTabs([]);
+		ObserveFlyoutItems([]);
 		foreach (var entry in _flyoutItemViews.Values.ToList())
 			RemoveFlyoutItemView(entry);
 		_flyoutItemViews.Clear();
@@ -572,6 +573,8 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 	{
 		if (e.PropertyName is "Title" or "TitleView" or "NavBarIsVisible" or "NavBarHasShadow" or "TabBarIsVisible" or "BackButtonBehavior" or "BackgroundColor" or "ForegroundColor" or "TitleColor" or "Icon" or "FlyoutIcon" or "SearchHandler")
 			UpdateChrome();
+		if (e.PropertyName is "TabBarBackgroundColor" or "TabBarForegroundColor" or "TabBarTitleColor" or "TabBarUnselectedColor")
+			UpdateTabColors();
 		// An app that switches between tabs and a sidebar as the window resizes sets TabBarIsVisible on the page on screen.
 		if (e.PropertyName is "TabBarIsVisible")
 			UpdateTabBarVisibility();
@@ -646,7 +649,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 				MgTransitions.FadeIn(PlatformView.PageHost, 120);
 		}
 
-		ObserveChrome(page, section?.CurrentItem, section, item);
+		ObserveChrome(page, section?.CurrentItem, section, item, shell);
 		UpdateChrome();
 		BuildTabs();
 		BuildFlyoutItems();
@@ -666,18 +669,36 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		return VirtualView.IsSet(property) ? VirtualView.GetValue(property) : property.DefaultValue;
 	}
 
+	/// <summary>A color of the Shell's bars from the nearest element that has one: the page, its ShellContent/Section/Item, then the Shell.</summary>
+	Color? NearestColor(Func<Element, Color?> get)
+	{
+		for (Element? e = _page; e is not null and not Shell; e = e.Parent)
+		{
+			if (get(e) is { } color)
+				return color;
+		}
+		return get(VirtualView);
+	}
+
+	void UpdateTabColors()
+	{
+		var bottom = PlatformView.BottomTabs;
+		bottom.BarBackgroundColor = NearestColor(Shell.GetTabBarBackgroundColor);
+		bottom.UnselectedColor = NearestColor(Shell.GetTabBarUnselectedColor);
+		bottom.SelectedColor = NearestColor(e => Shell.GetTabBarTitleColor(e) ?? Shell.GetTabBarForegroundColor(e));
+	}
+
 	void UpdateChrome()
 	{
 		var shell = VirtualView;
 		var page = _page;
 		var section = shell.CurrentItem?.CurrentItem;
 		var bar = PlatformView.Bar;
-		Element source = (Element?)page ?? shell;
 
 		bar.IsVisible = (bool)Effective(page, Shell.NavBarIsVisibleProperty);
 		PlatformView.BarShadow.IsVisible = bar.IsVisible && (bool)Effective(page, Shell.NavBarHasShadowProperty);
 		bar.SetTitle(page?.Title ?? section?.Title);
-		bar.SetTitleView(page is null ? null : Shell.GetTitleView(page), MauiContext);
+		bar.SetTitleView((page is null ? null : Shell.GetTitleView(page)) ?? Shell.GetTitleView(shell), MauiContext);
 		var behavior = page is null ? null : Shell.GetBackButtonBehavior(page);
 		var canGoBack = section is { Stack.Count: > 1 };
 		var showBack = canGoBack && behavior?.IsVisible != false;
@@ -687,11 +708,10 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		bar.Leading.FlyoutOpen = () => shell.FlyoutIsPresented;
 		bar.Leading.IsEnabled = behavior?.IsEnabled != false;
 		bar.SetToolbarItems(page?.ToolbarItems ?? []);
-		bar.BarBackgroundColor = Shell.GetBackgroundColor(source) ?? Shell.GetBackgroundColor(shell);
+		bar.BarBackgroundColor = NearestColor(Shell.GetBackgroundColor);
 		// TitleColor is the title's color only; the buttons and toolbar items have the ForegroundColor.
-		var foreground = Shell.GetForegroundColor(source) ?? Shell.GetForegroundColor(shell);
-		bar.BarTextColor = foreground;
-		bar.TitleColor = Shell.GetTitleColor(source) ?? Shell.GetForegroundColor(source) ?? Shell.GetTitleColor(shell);
+		bar.BarTextColor = NearestColor(Shell.GetForegroundColor);
+		bar.TitleColor = NearestColor(e => Shell.GetTitleColor(e) ?? (e is Shell ? null : Shell.GetForegroundColor(e)));
 		ShowFlyoutIcon(showMenu ? shell.FlyoutIcon : null);
 		_search?.Show(bar.IsVisible ? Effective(page, Shell.SearchHandlerProperty) as SearchHandler : null);
 		bar.Invalidate();
@@ -745,10 +765,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		top.SetTabs(_contents.Select(c => new MgTab { Title = c.Title ?? "", AutomationId = c.AutomationId, IsEnabled = c.IsEnabled, Badge = c.BadgeText, BadgeColor = c.BadgeColor, BadgeTextColor = c.BadgeTextColor }));
 		top.SelectedIndex = section?.CurrentItem is { } content ? _contents.ToList().IndexOf(content) : -1;
 
-		Element source = (Element?)_page ?? shell;
-		bottom.BarBackgroundColor = Shell.GetTabBarBackgroundColor(source);
-		bottom.UnselectedColor = Shell.GetTabBarUnselectedColor(source);
-		bottom.SelectedColor = Shell.GetTabBarTitleColor(source) ?? Shell.GetTabBarForegroundColor(source);
+		UpdateTabColors();
 		ObserveTabs(_sections.Cast<BaseShellItem>().Concat(_contents));
 	}
 
@@ -812,6 +829,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 			}
 		}
 		RemoveStaleFlyoutItemViews(rows);
+		ObserveFlyoutItems(rows.Where(r => !r.IsSeparator).Select(r => r.Element));
 		PlatformView.Items.SetRows(rows);
 		foreach (var row in rows.Where(r => !r.IsSeparator && r.View is null))
 		{
@@ -824,6 +842,27 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 			if (icon is { IsEmpty: false })
 				_ = LoadFlyoutIconAsync(row, icon);
 		}
+	}
+
+	readonly List<Element> _flyoutElements = new();
+
+	void ObserveFlyoutItems(IEnumerable<Element> elements)
+	{
+		foreach (var element in _flyoutElements)
+			element.PropertyChanged -= OnFlyoutElementPropertyChanged;
+		_flyoutElements.Clear();
+		_flyoutElements.AddRange(elements.Distinct());
+		foreach (var element in _flyoutElements)
+			element.PropertyChanged += OnFlyoutElementPropertyChanged;
+	}
+
+	void OnFlyoutElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		// The items of the current tabs rebuild the menu with the tabs.
+		if (sender is BaseShellItem item && _tabItems.Contains(item) && e.PropertyName is "Title" or "Icon")
+			return;
+		if (e.PropertyName is "Title" or "Text" or "Icon" or "FlyoutIcon" or "IconImageSource" or "ItemTemplate" or "MenuItemTemplate")
+			BuildFlyoutItems();
 	}
 
 	async Task LoadFlyoutIconAsync(MgShellFlyoutList.Row row, ImageSource source)
