@@ -23,6 +23,7 @@ static class HeadlessChecks
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 		{
 			Check("the app's first window is shown", app.Windows.Count == 1 && app.Windows[0].Page is MainPage);
+			ShellColorChecks.Run(app, Check);
 
 			var name = new Entry { AutomationId = "NameEntry", WidthRequest = 240 };
 			var status = new Label { AutomationId = "Status" };

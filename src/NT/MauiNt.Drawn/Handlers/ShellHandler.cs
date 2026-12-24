@@ -365,6 +365,9 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		new PropertyMapper<Shell, ShellHandler>(MgViewHandler.ViewMapper)
 		{
 			[nameof(Shell.CurrentItem)] = (h, _) => h.Refresh(),
+			[Shell.ForegroundColorProperty.PropertyName] = (h, _) => h.UpdateChrome(),
+			[Shell.TitleColorProperty.PropertyName] = (h, _) => h.UpdateChrome(),
+			[nameof(Shell.FlyoutIcon)] = (h, _) => h.UpdateChrome(),
 			[nameof(Shell.FlyoutIsPresented)] = MapFlyoutPresentation,
 			[nameof(Shell.FlyoutBehavior)] = MapFlyoutPresentation,
 			[nameof(Shell.FlyoutWidth)] = MapFlyoutPresentation,
@@ -674,9 +677,35 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		bar.Leading.IsEnabled = behavior?.IsEnabled != false;
 		bar.SetToolbarItems(page?.ToolbarItems ?? []);
 		bar.BarBackgroundColor = Shell.GetBackgroundColor(source) ?? Shell.GetBackgroundColor(shell);
-		bar.BarTextColor = Shell.GetTitleColor(source) ?? Shell.GetForegroundColor(source) ?? Shell.GetTitleColor(shell);
+		// TitleColor is the title's color only; the buttons and toolbar items have the ForegroundColor.
+		var foreground = Shell.GetForegroundColor(source) ?? Shell.GetForegroundColor(shell);
+		bar.BarTextColor = foreground;
+		bar.TitleColor = Shell.GetTitleColor(source) ?? Shell.GetForegroundColor(source) ?? Shell.GetTitleColor(shell);
+		ShowFlyoutIcon(showMenu ? shell.FlyoutIcon : null);
 		bar.Invalidate();
 		PlatformView.InvalidateLayout();
+	}
+
+	ImageSource? _flyoutIcon;
+
+	/// <summary>The application's own icon for the menu button; null for the standard one.</summary>
+	void ShowFlyoutIcon(ImageSource? source)
+	{
+		if (source is { IsEmpty: true })
+			source = null;
+		if (source == _flyoutIcon)
+			return;
+		_flyoutIcon = source;
+		PlatformView.Bar.Leading.Image = null;
+		if (source is not null)
+			_ = LoadMenuIconAsync(PlatformView.Bar.Leading, source);
+	}
+
+	async Task LoadMenuIconAsync(MgIconButton button, ImageSource source)
+	{
+		var (image, _) = await MgImages.LoadAsync(source);
+		if (source == _flyoutIcon)
+			button.Image = image;
 	}
 
 	void BuildTabs()

@@ -27,7 +27,7 @@ public sealed class MgCanvasPlayer
 		Picture,
 	}
 
-	readonly record struct Frame(FrameKind Kind, RenderMatrix Matrix, RenderMatrix Base, float Alpha);
+	readonly record struct Frame(FrameKind Kind, RenderMatrix Matrix, RenderMatrix Base, float Alpha, RenderColorFilter? Filter);
 
 	readonly ICanvas _canvas;
 	readonly IMgPlatformCanvas? _platform;
@@ -35,6 +35,8 @@ public sealed class MgCanvasPlayer
 	RenderMatrix _matrix = RenderMatrix.Identity;
 	RenderMatrix _base = RenderMatrix.Identity;
 	float _alpha = 1;
+	// The color filter of the layer being drawn (a tinted vector icon): each color in it is filtered.
+	RenderColorFilter? _filter;
 
 	public MgCanvasPlayer(ICanvas canvas, IMgPlatformCanvas? platform = null)
 	{
@@ -65,7 +67,7 @@ public sealed class MgCanvasPlayer
 		{
 			case SaveOp:
 				_canvas.SaveState();
-				_frames.Add(new Frame(FrameKind.Save, _matrix, _base, _alpha));
+				_frames.Add(new Frame(FrameKind.Save, _matrix, _base, _alpha, _filter));
 				break;
 			case RestoreOp:
 				Restore();
@@ -112,7 +114,8 @@ public sealed class MgCanvasPlayer
 		var opacity = paint is null ? 1f : paint.Color.Alpha / 255f;
 		var blend = paint?.BlendMode ?? RenderBlendMode.SrcOver;
 		var shadow = paint?.ImageFilter is RenderDropShadowFilter filter ? ToDevice(filter) : null;
-		var frame = new Frame(FrameKind.Layer, _matrix, _base, _alpha);
+		var frame = new Frame(FrameKind.Layer, _matrix, _base, _alpha, _filter);
+		_filter = paint?.ColorFilter ?? _filter;
 		var plain = opacity >= 1 && blend == RenderBlendMode.SrcOver && shadow is null;
 		if (!plain && _platform is not null && _platform.BeginLayer(_canvas, layer.Bounds, opacity, blend, shadow))
 		{
@@ -137,6 +140,7 @@ public sealed class MgCanvasPlayer
 		_matrix = frame.Matrix;
 		_base = frame.Base;
 		_alpha = frame.Alpha;
+		_filter = frame.Filter;
 	}
 
 	void Concat(RenderMatrix matrix)
@@ -227,7 +231,7 @@ public sealed class MgCanvasPlayer
 
 	void Fill(ShapeOp op, RenderPaint paint)
 	{
-		if (paint.Shader is { } shader && ToMauiPaint(shader, paint.ColorFilter) is { } mauiPaint)
+		if (paint.Shader is { } shader && ToMauiPaint(shader, paint.ColorFilter ?? _filter) is { } mauiPaint)
 		{
 			_canvas.Alpha = _alpha * paint.Color.Alpha / 255f;
 			// Unit rect: Maui.Graphics maps gradient points as rect.X + p.X * rect.Width, so the points stay absolute.
@@ -291,7 +295,7 @@ public sealed class MgCanvasPlayer
 	}
 
 	/// <summary>The paint's color after its color filter; a shader stands in as its middle color (strokes, sweeps).</summary>
-	static RenderColor SolidColor(RenderPaint paint)
+	RenderColor SolidColor(RenderPaint paint)
 	{
 		var color = paint.Color;
 		if (paint.Shader is { Colors.Length: > 0 } shader)
@@ -299,7 +303,7 @@ public sealed class MgCanvasPlayer
 			var middle = shader.Colors[shader.Colors.Length / 2];
 			color = middle.WithAlpha((byte)(middle.Alpha * paint.Color.Alpha / 255));
 		}
-		return ColorFilters.Apply(color, paint.ColorFilter);
+		return ColorFilters.Apply(color, paint.ColorFilter ?? _filter);
 	}
 
 	/// <summary>The gradient as a Maui.Graphics paint in absolute coordinates (see <see cref="Fill"/>), or null when it has no counterpart.</summary>
@@ -344,7 +348,7 @@ public sealed class MgCanvasPlayer
 
 	void DrawImage(ImageOp op)
 	{
-		var image = op.Paint?.ColorFilter is { } filter
+		var image = (op.Paint?.ColorFilter ?? _filter) is { } filter
 			? op.Image.GetFilteredPlatformImage(_platform, filter)
 			: op.Image.GetPlatformImage(_platform);
 		if (image is null)
@@ -378,7 +382,7 @@ public sealed class MgCanvasPlayer
 	void DrawPicture(RenderPicture picture)
 	{
 		_canvas.SaveState();
-		_frames.Add(new Frame(FrameKind.Picture, _matrix, _base, _alpha));
+		_frames.Add(new Frame(FrameKind.Picture, _matrix, _base, _alpha, _filter));
 		var depth = _frames.Count;
 		_base = _matrix;
 		PlayOps(picture.Ops);
@@ -390,7 +394,7 @@ public sealed class MgCanvasPlayer
 	void DrawGlyphs(GlyphsOp op)
 	{
 		var paint = op.Paint;
-		var color = ColorFilters.Apply(paint.Color, paint.ColorFilter);
+		var color = ColorFilters.Apply(paint.Color, paint.ColorFilter ?? _filter);
 		if (color.Alpha == 0)
 			return;
 		var shadow = paint.ImageFilter as RenderDropShadowFilter;
