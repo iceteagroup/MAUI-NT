@@ -25,6 +25,7 @@ public sealed record Setter(
 		}
 
 		var parts = path as IReadOnlyList<IPathPart> ?? path.ToArray();
+		var typeCheck = RemoveCastsAtTheEnd(ref parts, ref assignedValueExpression);
 
 		for (int i = 0; i < parts.Count; i++)
 		{
@@ -82,6 +83,11 @@ public sealed record Setter(
 			// The assignment is handled by BuildAssignmentStatement
 		}
 
+		if (typeCheck is not null)
+		{
+			patternMatchingExpressions.Add(typeCheck);
+		}
+
 		return new Setter(
 			patternMatchingExpressions.ToArray(),
 			AssignmentStatement: BuildAssignmentStatement(accessAccumulator, parts.Count > 0 ? parts[parts.Count - 1] : null, assignedValueExpression),
@@ -96,6 +102,54 @@ public sealed record Setter(
 			IndexAccess { IsValueType: true, IsArrayElement: false } => true,
 			_ => false,
 		};
+	}
+
+	// A cast at the end of the path converts the value that the getter read. The setter assigns to the member
+	// before it, so the value has to be converted to the type of that member instead.
+	// Returns the condition for the assignment, when the member can't hold every value of the type of the cast.
+	private static string? RemoveCastsAtTheEnd(ref IReadOnlyList<IPathPart> parts, ref string assignedValueExpression)
+	{
+		var count = parts.Count;
+		while (count > 0 && parts[count - 1] is Cast)
+		{
+			count--;
+		}
+
+		// Nothing can be assigned to the source itself
+		if (count == parts.Count || count == 0)
+		{
+			return null;
+		}
+
+		var lastCast = (Cast)parts[parts.Count - 1];
+		parts = parts.Take(count).ToArray();
+
+		var assignedPart = parts[count - 1] is ConditionalAccess { Part: var innerPart } ? innerPart : parts[count - 1];
+		var memberType = assignedPart switch
+		{
+			MemberAccess memberAccess => memberAccess.MemberType,
+			IndexAccess indexAccess => indexAccess.ElementType,
+			_ => null,
+		};
+
+		if (memberType is null)
+		{
+			return null;
+		}
+
+		string? typeCheck = null;
+		var value = assignedValueExpression;
+
+		// After an upcast, such as (object)vm.Pet, the target can hold a value of another type
+		if (!lastCast.TargetType.IsValueType && memberType.GlobalName is not ("object" or "dynamic"))
+		{
+			var nullPattern = memberType is { IsValueType: true, IsNullable: false } ? "" : "null or ";
+			typeCheck = $"(object?){value} is {nullPattern}{memberType.GlobalName}";
+			value += "!";
+		}
+
+		assignedValueExpression = $"({memberType}){value}";
+		return typeCheck;
 	}
 
 	public static string BuildAssignmentStatement(string accessAccumulator, IPathPart? lastPart, string assignedValueExpression = "value") =>
