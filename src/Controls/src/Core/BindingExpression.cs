@@ -142,7 +142,8 @@ namespace Microsoft.Maui.Controls
 				{
 					// Allow the object instance itself to provide its own TypeInfo 
 					TypeInfo currentType = current is IReflectableType reflectable ? reflectable.GetTypeInfo() : current.GetType().GetTypeInfo();
-					if (part.LastGetter == null || !part.LastGetter.DeclaringType.GetTypeInfo().IsAssignableFrom(currentType))
+					if (part.LastGetter == null || !part.LastGetter.DeclaringType.GetTypeInfo().IsAssignableFrom(currentType)
+						|| (part.ArrayType != null && part.ArrayType != currentType.AsType()))
 						SetupPart(currentType, part);
 
 					if (i < _parts.Count - 1)
@@ -209,7 +210,11 @@ namespace Microsoft.Maui.Controls
 					return;
 
 				object[] args;
-				if (part.IsIndexer)
+				if (part.ArrayType != null)
+				{
+					args = new[] { value, part.Arguments[0] };
+				}
+				else if (part.IsIndexer)
 				{
 					args = new object[part.Arguments.Length + 1];
 					part.Arguments.CopyTo(args, 0);
@@ -370,11 +375,15 @@ namespace Microsoft.Maui.Controls
 		}
 
 
+		static readonly MethodInfo ArrayGetValue = typeof(Array).GetMethod(nameof(Array.GetValue), new[] { typeof(int) });
+		static readonly MethodInfo ArraySetValue = typeof(Array).GetMethod(nameof(Array.SetValue), new[] { typeof(object), typeof(int) });
+
 		void SetupPart(TypeInfo sourceType, BindingExpressionPart part)
 		{
 			part.Arguments = null;
 			part.LastGetter = null;
 			part.LastSetter = null;
+			part.ArrayType = null;
 
 			PropertyInfo property = null;
 			if (part.IsIndexer)
@@ -386,10 +395,13 @@ namespace Microsoft.Maui.Controls
 						BindingDiagnostics.SendBindingFailure(Binding, "Binding", ParseIndexErrorMessage, part.Content, sourceType);
 					}
 					else
+					{
+						// Not the indexer of the array's IList<T>: a trimmed app doesn't have it for every element type
 						part.Arguments = new object[] { index };
-
-					part.LastGetter = sourceType.GetDeclaredMethod("Get");
-					part.LastSetter = sourceType.GetDeclaredMethod("Set");
+						part.LastGetter = ArrayGetValue;
+						part.LastSetter = ArraySetValue;
+						part.ArrayType = sourceType.AsType();
+					}
 					part.SetterType = sourceType.GetElementType();
 				}
 
@@ -402,7 +414,7 @@ namespace Microsoft.Maui.Controls
 
 				part.IndexerName = indexerName;
 
-				property = GetIndexer(sourceType, indexerName, part.Content);
+				property = sourceType.IsArray ? null : GetIndexer(sourceType, indexerName, part.Content);
 
 				if (property != null)
 				{
@@ -724,6 +736,9 @@ namespace Microsoft.Maui.Controls
 			}
 
 			public object[] Arguments { get; set; }
+
+			/// <summary>The array type whose elements an indexer reads, or null.</summary>
+			public Type ArrayType { get; set; }
 
 			public object BindablePropertyField { get; set; }
 
