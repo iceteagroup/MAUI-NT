@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fix: ['with', 'without']
+        fix: ['without']
         project: ['Core.UnitTests/Controls.Core.UnitTests']
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -24,7 +24,7 @@ jobs:
       - name: Take the fixes out
         if: matrix.fix == 'without'
         shell: bash
-        run: git checkout HEAD~2 -- src/Controls/src
+        run: git checkout HEAD~4 -- src/Controls/src
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '11.0.102-servicing.26613.109' }
       - name: Build
