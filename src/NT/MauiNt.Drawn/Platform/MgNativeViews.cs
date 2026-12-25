@@ -83,7 +83,8 @@ public interface IMgHybridWebView : IMgNativeView
 
 /// <summary>
 /// A platform view whose engine renders off screen (WebKitGTK): instead of placing a view over the canvas, the node
-/// draws the engine's frames and hands the engine its pointer, key and text input.
+/// draws the engine's frames and hands the engine its pointer, key and text input. One of the system's own (see
+/// <see cref="DrawsFrames"/>) has a frame only while something lies over it.
 /// </summary>
 public interface IMgFramedNativeView : IMgNativeView
 {
@@ -92,6 +93,19 @@ public interface IMgFramedNativeView : IMgNativeView
 
 	/// <summary>The newest frame (device pixels), or null before the first.</summary>
 	RenderImage? Frame { get; }
+
+	/// <summary>
+	/// True when the page is drawn into the window, frame by frame: menus, tooltips and dialogs lie over it as over any
+	/// other node, so it is never hidden for them. False for a view of the system's own (WebView2, WKWebView), which lies
+	/// over everything the window draws and has to go for them (<see cref="SetCovered"/>).
+	/// </summary>
+	bool DrawsFrames => true;
+
+	/// <summary>
+	/// A menu, a tooltip, a dialog or a modal page is shown over the window, or is gone again (called for a view that does
+	/// not draw frames). The view hides itself meanwhile, and gives a still picture of its page as <see cref="Frame"/>.
+	/// </summary>
+	void SetCovered(bool covered) { }
 
 	/// <summary>The pointer cursor the page asks for.</summary>
 	MgCursor Cursor { get; }
@@ -172,8 +186,9 @@ public interface IMgNativeViews
 
 /// <summary>
 /// A node whose content is a platform view (<see cref="IMgNativeView"/>): after each frame it places that view at its
-/// window bounds, clipped by clipping ancestors (scroll views), and hides it when it's covered by a modal page or an
-/// overlay, or detached. Without a native view (the host can't make one) it draws a placeholder.
+/// window bounds, clipped by clipping ancestors (scroll views), and hides it when it's detached, or covered by a modal
+/// page or an overlay: a page that is drawn into the window stays, and one that isn't leaves its picture where it was.
+/// Without a native view (the host can't make one) it draws a placeholder.
 /// </summary>
 public class MgNativeViewHost : MgView, IMgTextInputClient, IMgDragTarget
 {
@@ -207,6 +222,24 @@ public class MgNativeViewHost : MgView, IMgTextInputClient, IMgDragTarget
 	/// next view of the window. Only a view that is drawn into the window asks: one of the system's own has the keys itself.
 	/// </summary>
 	public bool AcceptsTab { get; set; }
+
+	/// <summary>
+	/// The application draws something over the page: a layer of its own page, such as a command palette, which the window doesn't
+	/// know for one as it knows its menus and dialogs. A view of the system's own leaves its picture in its place while this is set.
+	/// </summary>
+	public bool MakesWay
+	{
+		get => _makesWay;
+		set
+		{
+			if (_makesWay == value)
+				return;
+			_makesWay = value;
+			Invalidate();
+		}
+	}
+
+	bool _makesWay;
 
 	IMgFramedNativeView? Framed => _native as IMgFramedNativeView;
 
@@ -253,7 +286,12 @@ public class MgNativeViewHost : MgView, IMgTextInputClient, IMgDragTarget
 			if (v.ClipsToBounds)
 				clip = clip.Intersect(v.BoundsInRoot());
 		}
-		visible &= clip.Width > 0 && clip.Height > 0 && !current.IsCovered(this);
+		visible &= clip.Width > 0 && clip.Height > 0;
+		var covered = _makesWay || current.IsCovered(this);
+		if (Framed is not { } framed)
+			visible &= !covered;
+		else if (!framed.DrawsFrames)
+			framed.SetCovered(visible && covered);
 		_native.Place(bounds, clip, visible);
 	}
 

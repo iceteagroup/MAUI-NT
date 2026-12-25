@@ -117,11 +117,16 @@ public sealed partial class MgRoot : MgView
 	/// <summary>Raised after each frame is drawn: platform views shown over the canvas follow their nodes here.</summary>
 	public event EventHandler? FrameRendered;
 
-	/// <summary>True when a modal page or an overlay above <paramref name="view"/>'s layer covers the window (platform views hide then).</summary>
+	/// <summary>True when a modal page or an overlay above <paramref name="view"/>'s layer covers it (platform views hide then).</summary>
 	public bool IsCovered(MgView view)
 	{
 		if (_overlayLayer.Children.Count > 0)
-			return true;
+		{
+			var bounds = view.BoundsInRoot();
+			foreach (var layer in _overlayLayer.Children)
+				if (layer is not MgOverlay overlay || overlay.Covers(bounds))
+					return true;
+		}
 		if (_modals.Count == 0 || _titleBarLayer.IsAncestorOf(view))
 			return false;
 		return !_modals[^1].View.IsAncestorOf(view);
@@ -1504,6 +1509,12 @@ public abstract class MgOverlay : MgView
 	public virtual bool IsModal => true;
 
 	public abstract void Layout(Size windowSize);
+
+	/// <summary>
+	/// Whether what is at <paramref name="bounds"/> (window units) is covered. An overlay that takes input covers the whole window, as
+	/// a press anywhere is its own first; one that is only looked at (a tooltip) covers what it lies over.
+	/// </summary>
+	public virtual bool Covers(Rect bounds) => true;
 
 	/// <summary>The window less its unsafe bands (status bar, home indicator): where a popup's card stays.</summary>
 	protected Rect SafeBounds(Size windowSize) => Root is { } root ? MgSafeArea.Inner(windowSize, root.SafeAreaInsets) : new Rect(Point.Zero, windowSize);

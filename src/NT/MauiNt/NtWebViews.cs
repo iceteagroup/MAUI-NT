@@ -33,6 +33,12 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	bool? _shown;
 	bool _disposed;
 
+	// Of a view of the system's own: something is drawn over the window (a menu, a tooltip), and the page has left its place to
+	// its picture. The number is of the covering, so that a picture that comes when it is over is not taken for the next one's.
+	bool _covered;
+	bool _makesWay;
+	int _covering;
+
 	protected NtWebView(IPlatformWindow window, bool hybrid)
 	{
 		_loop = NtUiLoop.Current ?? throw new InvalidOperationException("MAUI NT: web views are created on the UI thread.");
@@ -108,14 +114,78 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 			_placed = bounds;
 			View.SetBounds(bounds.X, bounds.Y, bounds.Width, bounds.Height, scale);
 			UpdateTextInput();
+			if (!_covered)
+				DropStill();
 		}
 		// A platform view can't be clipped by the canvas: it shows only while all of it is visible.
-		var shown = visible && (View.Presentation == PlatformWebPresentation.Frames || clip.Contains(bounds));
+		var shown = visible && !_makesWay && (DrawsFrames || clip.Contains(bounds));
+		if (!shown && !_covered)
+			DropStill();
 		if (shown != _shown)
 		{
 			_shown = shown;
 			View.SetVisible(shown);
 		}
+	}
+
+	public bool DrawsFrames => View.Presentation == PlatformWebPresentation.Frames;
+
+	/// <summary>How long what covers the window waits, under the page, for the page's picture.</summary>
+	static readonly TimeSpan StillWait = TimeSpan.FromMilliseconds(250);
+
+	/// <summary>
+	/// What the window draws can't lie over a view of the system's own. So the page is drawn once more, as a picture, and then hidden:
+	/// a menu or a tooltip that is shown over the window leaves the page where it was, instead of an empty place.
+	/// </summary>
+	public void SetCovered(bool covered)
+	{
+		if (_disposed || DrawsFrames || covered == _covered)
+			return;
+		_covered = covered;
+		_covering++;
+		if (covered && _shown == true)
+			_ = MakeWayAsync(_covering);
+		else
+			_makesWay = covered;
+		// (when it is over, the picture stays under the page, which takes a moment to be there again: the next picture, another size or a hidden page ends it)
+	}
+
+	async Task MakeWayAsync(int covering)
+	{
+		RenderImage? still = null;
+		try
+		{
+			var png = new MemoryStream();
+			var capture = View.CapturePngAsync(png);
+			// (the stream is left to a capture that takes too long: it is read only when it was finished in time)
+			if (await Task.WhenAny(capture, Task.Delay(StillWait)) == capture && await capture)
+				still = RenderImage.FromEncodedData(png.ToArray());
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			// a page that is loading or whose process ended has no picture: its place is empty meanwhile
+		}
+		OnUi(() =>
+		{
+			if (covering != _covering)
+			{
+				still?.Dispose();
+				return;
+			}
+			_frame?.Dispose();
+			_frame = still;
+			_makesWay = true;
+			Changed?.Invoke(this, EventArgs.Empty);
+		});
+	}
+
+	// The picture of a page that is there itself again, once it is not the page's any more.
+	void DropStill()
+	{
+		if (DrawsFrames || _frame is null)
+			return;
+		_frame.Dispose();
+		_frame = null;
 	}
 
 	public virtual void Dispose()

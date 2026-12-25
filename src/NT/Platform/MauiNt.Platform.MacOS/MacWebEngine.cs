@@ -773,7 +773,33 @@ internal sealed unsafe class MacWebView : IPlatformWebView
     public void OpenDevTools()
         => throw new NotSupportedException("WKWebView has no public API to open the Web Inspector from code; with AreDevToolsEnabled (WKWebView's isInspectable, macOS 13.3 or later) the page is inspected from Safari's Develop menu");
 
-    public Task<bool> CapturePngAsync(Stream png) => Task.FromResult(false);
+    public Task<bool> CapturePngAsync(Stream png)
+    {
+        var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // no configuration: all of the page that is seen, at the screen's scale
+        ObjC.Send(_webView, "takeSnapshotWithConfiguration:completionHandler:", 0, ObjCBlock.Create((delegate* unmanaged<nint, nint, nint, void>)&OnSnapshot, (result, png)));
+        return result.Task;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void OnSnapshot(nint block, nint image, nint error)
+    {
+        var (result, png) = ((TaskCompletionSource<bool>, Stream))ObjCBlock.TakeState(block)!;
+        try
+        {
+            byte[]? bytes = image != 0 && ObjC.ToBytes(ObjC.Send(image, "TIFFRepresentation")) is { } tiff ? MacImages.TiffToPng(tiff) : null;
+            if (bytes is not null)
+            {
+                png.Write(bytes);
+            }
+
+            result.TrySetResult(bytes is not null);
+        }
+        catch (Exception ex)
+        {
+            result.TrySetException(ex);
+        }
+    }
 
     public void Dispose()
     {

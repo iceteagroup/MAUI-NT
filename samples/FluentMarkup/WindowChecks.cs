@@ -7,6 +7,7 @@ using MauiNt.Platform.Headless;
 using MauiNt.Platform.Windowing;
 using MauiNt.Testing;
 using Microsoft.Maui.Platform.MauiGraphics;
+using Microsoft.Maui.Platform.MauiGraphics.Controls;
 using MauiGraphicsButton = Microsoft.Maui.Platform.MauiGraphics.Controls.MgWindowButton;
 
 namespace FluentMarkup;
@@ -25,6 +26,7 @@ static class WindowChecks
 		Selection(app, check);
 		ChatSelection(app, check);
 		PageKeys(app, check);
+		PageUnderOverlays(app, check);
 	}
 
 	static HeadlessWindow Newest() => ((HeadlessWindowing)PlatformServices.Current.Windowing!).Windows.Last(w => w.Kind == PlatformWindowKind.TopLevel);
@@ -389,10 +391,60 @@ static class WindowChecks
 		check("a page that takes Tab gets it, and keeps the focus (" + string.Join(" ", page.Keys) + ")", page.Keys.Count(key => key == "Tab") == 2 && !after.IsFocused);
 	}
 
-	/// <summary>A page as an engine draws it into the window: it only writes down the keys it gets.</summary>
+	/// <summary>
+	/// What is shown over the window leaves a page in its place: one that is drawn into the window stays, and one of the system's own is told to make
+	/// way for what lies over it, which a tooltip beside it does not.
+	/// </summary>
+	static void PageUnderOverlays(HeadlessApp app, Action<string, bool> check)
+	{
+		var web = new WebView { HeightRequest = 200 };
+		app.Show(new ContentPage { Content = new VerticalStackLayout { Children = { web, new Entry() } } });
+		var host = (MgNativeViewHost)web.Handler!.PlatformView!;
+		var root = host.Root!;
+		void Draw()
+		{
+			app.DoEvents();
+			app.Screenshot();
+		}
+		foreach (var drawn in new[] { true, false })
+		{
+			var kind = drawn ? "a page that is drawn into the window" : "a page of the system's own";
+			var page = new Page { DrawsFrames = drawn };
+			host.Native = page;
+			Draw();
+			check(kind + " is shown", page is { Visible: true, Covered: false });
+
+			var beside = new MgToolTip("Beside the page", new Point(10, host.BoundsInRoot().Bottom + 40));
+			root.ShowOverlay(beside);
+			Draw();
+			check(kind + " stays for a tooltip beside it", page is { Visible: true, Covered: false });
+			root.HideOverlay(beside);
+
+			var over = new MgToolTip("Over the page", new Point(20, host.BoundsInRoot().Top + 20));
+			root.ShowOverlay(over);
+			Draw();
+			check(kind + (drawn ? " stays under a tooltip" : " makes way for a tooltip over it"), page.Visible && page.Covered == !drawn);
+			root.HideOverlay(over);
+			Draw();
+			check(kind + " is itself again when the tooltip is gone", page is { Visible: true, Covered: false });
+
+			host.MakesWay = true;
+			Draw();
+			check(kind + (drawn ? " stays under a layer of the application's" : " makes way for a layer of the application's"), page.Visible && page.Covered == !drawn);
+			host.MakesWay = false;
+			Draw();
+			check(kind + " is itself again when the layer is gone", page is { Visible: true, Covered: false });
+		}
+	}
+
+	/// <summary>A page as an engine shows it: it only writes down the keys it gets, and what it is told of its place.</summary>
 	sealed class Page : IMgFramedNativeView
 	{
 		public List<string> Keys { get; } = [];
+		public bool DrawsFrames { get; init; } = true;
+		public bool Visible { get; private set; }
+		public bool Covered { get; private set; }
+		public void SetCovered(bool covered) => Covered = covered;
 		public MgNativeViewHost? Host { get; set; }
 		public Microsoft.Maui.Platform.MauiGraphics.RenderImage? Frame => null;
 		public MgCursor Cursor => MgCursor.Default;
@@ -401,7 +453,7 @@ static class WindowChecks
 		public void OnKey(MgKeyEventArgs e, bool down) { if (down) Keys.Add(e.Key); }
 		public void OnText(string text) { }
 		public void OnFocusChanged(bool focused) { }
-		public void Place(Rect bounds, Rect clip, bool visible) { }
+		public void Place(Rect bounds, Rect clip, bool visible) => Visible = visible;
 		public void Dispose() { }
 	}
 }

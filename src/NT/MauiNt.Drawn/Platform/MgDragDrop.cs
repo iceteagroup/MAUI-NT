@@ -173,6 +173,8 @@ internal sealed class MgDragPreview : MgOverlay
 
 	public override MgView? HitTest(Point point) => null;
 
+	public override bool Covers(Rect bounds) => new Rect(_at.X - _grab.X, _at.Y - _grab.Y, _size.Width, _size.Height).IntersectsWith(bounds);
+
 	public override void Layout(Size windowSize) => Frame = new Rect(0, 0, windowSize.Width, windowSize.Height);
 
 	public void MoveTo(Point window)
