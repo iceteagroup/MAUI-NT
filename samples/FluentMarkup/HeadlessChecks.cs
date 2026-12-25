@@ -87,6 +87,7 @@ static class HeadlessChecks
 			var main = (MainPage)app.Windows[0].Page!;
 			var oldContent = main.Content;
 			ViewCaptureChecks.Run(app, Check);
+			WebCaptureChecks.Run(app, Check);
 			var rebuilt = false;
 			Action<Type[]?> onUpdated = _ => rebuilt = true;
 			MauiNt.Markup.MarkupHotReload.Updated += onUpdated;

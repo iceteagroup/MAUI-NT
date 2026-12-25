@@ -533,39 +533,33 @@ sealed class NtScreenshot : IScreenshot, IViewScreenshot
 {
 	public bool IsCaptureSupported => true;
 
-	public Task<IScreenshotResult> CaptureAsync()
+	public Task<IScreenshotResult> CaptureAsync() => OnUiThread(async () =>
 	{
-		var tcs = new TaskCompletionSource<IScreenshotResult>();
-		NtEssentials.OnUiThread(() =>
-		{
-			try
-			{
-				var host = NtEssentials.Application?.WindowHosts.LastOrDefault(h => !h.IsClosed) ?? throw new InvalidOperationException("No window is shown.");
-				var picture = MauiNt.Mcp.McpEngine.Frame(host) ?? throw new InvalidOperationException("The window has not been drawn.");
-				tcs.SetResult(new NtScreenshotResult(picture));
-			}
-			catch (Exception e)
-			{
-				tcs.SetException(e);
-			}
-		});
-		return tcs.Task;
-	}
+		var host = NtEssentials.Application?.WindowHosts.LastOrDefault(h => !h.IsClosed) ?? throw new InvalidOperationException("No window is shown.");
+		var picture = await NtWebView.DrawWithPagesAsync(host.Root, () => MauiNt.Mcp.McpEngine.Frame(host)).ConfigureAwait(true)
+			?? throw new InvalidOperationException("The window has not been drawn.");
+		return (IScreenshotResult)new NtScreenshotResult(picture);
+	});
 
-	public Task<IScreenshotResult?> CaptureViewAsync(object platformView)
+	public Task<IScreenshotResult?> CaptureViewAsync(object platformView) => OnUiThread(async () =>
 	{
-		var tcs = new TaskCompletionSource<IScreenshotResult?>();
-		NtEssentials.OnUiThread(() =>
+		var bitmap = await NtWebView.DrawWithPagesAsync(platformView as MgView, () => platformView switch
+		{
+			MgRoot root => root.Snapshot(),
+			MgView view => view.Capture(),
+			_ => null,
+		}).ConfigureAwait(true);
+		return (IScreenshotResult?)(bitmap is null ? null : new NtScreenshotResult(Straight(bitmap)));
+	});
+
+	static Task<T> OnUiThread<T>(Func<Task<T>> capture)
+	{
+		var tcs = new TaskCompletionSource<T>();
+		NtEssentials.OnUiThread(async () =>
 		{
 			try
 			{
-				var bitmap = platformView switch
-				{
-					MgRoot root => root.Snapshot(),
-					MgView view => view.Capture(),
-					_ => null,
-				};
-				tcs.SetResult(bitmap is null ? null : new NtScreenshotResult(Straight(bitmap)));
+				tcs.SetResult(await capture().ConfigureAwait(true));
 			}
 			catch (Exception e)
 			{

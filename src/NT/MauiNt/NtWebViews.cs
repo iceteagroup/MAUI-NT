@@ -131,6 +131,114 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		_frame?.Dispose();
 	}
 
+	// ── Captures ─────────────────────────────────────────────────────────────
+
+	/// <summary>The page's picture while a capture draws the scene, for an engine whose own view is placed over the window.</summary>
+	RenderImage? _page;
+
+	/// <summary>How long a capture waits for an engine that doesn't answer; the picture is then without the page.</summary>
+	static readonly TimeSpan CaptureTimeout = TimeSpan.FromSeconds(5);
+
+	/// <summary>
+	/// Runs <paramref name="draw"/> with the pages of the web views in <paramref name="scene"/> in place: a page that the engine
+	/// shows in a view of its own isn't part of the scene. On the UI thread.
+	/// </summary>
+	internal static async Task<T> DrawWithPagesAsync<T>(MgView? scene, Func<T> draw)
+	{
+		var views = new List<NtWebView>();
+		// The page of a minimized window isn't on the screen, and WebView2 can show wrong colors after a capture of it.
+		if (scene?.Root?.Host is not NtWindowHost { IsMinimized: true })
+			Find(scene);
+		if (views.Count == 0)
+			return draw();
+		var pages = await Task.WhenAll(views.Select(v => v.CapturePageAsync())).ConfigureAwait(true);
+		try
+		{
+			for (var i = 0; i < views.Count; i++)
+				views[i].SetPage(pages[i]);
+			return draw();
+		}
+		finally
+		{
+			foreach (var view in views)
+				view.SetPage(null);
+		}
+
+		void Find(MgView? node)
+		{
+			if (node is null)
+				return;
+			// (a view that isn't shown, such as one that is partly scrolled out, isn't on the screen either)
+			if (node is MgNativeViewHost { Native: NtWebView { _disposed: false, _shown: true, View.Presentation: PlatformWebPresentation.NativeView } view })
+				views.Add(view);
+			foreach (var child in node.Children)
+				Find(child);
+		}
+	}
+
+	void SetPage(RenderImage? page)
+	{
+		if (_page == page || _disposed)
+			return;
+		_page = page;
+		Changed?.Invoke(this, EventArgs.Empty);
+	}
+
+	async Task<RenderImage?> CapturePageAsync()
+	{
+		try
+		{
+			var png = new MemoryStream();
+			var capture = View.CapturePngAsync(png);
+			if (await Task.WhenAny(capture, Task.Delay(CaptureTimeout)).ConfigureAwait(true) != capture || !await capture.ConfigureAwait(true))
+				return null;
+			return await RenderImage.FromEncodedDataAsync(png.ToArray()).ConfigureAwait(true) is { } page ? Fit(page) : null;
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			Console.Error.WriteLine($"MAUI NT: no picture of the web page: {ex.Message}");
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// The part of the picture that the view shows. The engine's can be a little larger, because a page has whole CSS pixels
+	/// (702 for a view of 700 at 175%): scaled down instead, its text would be blurred.
+	/// </summary>
+	RenderImage Fit(RenderImage page)
+	{
+		var scale = WindowScale;
+		// (as the engines place their view)
+		var width = (int)Math.Round(_placed.Width * scale);
+		var height = (int)Math.Round(_placed.Height * scale);
+		var (right, bottom) = (page.Width - width, page.Height - height);
+		// (up to a CSS pixel, and the view's own rounding to device pixels)
+		var rounding = Math.Ceiling(scale) + 1;
+		if (page.Bitmap is not { } bitmap || width <= 0 || height <= 0 || right < 0 || bottom < 0 || (right == 0 && bottom == 0) || right > rounding || bottom > rounding)
+			return page;
+		var fitted = new RenderBitmap(width, height);
+		for (var y = 0; y < height; y++)
+			bitmap.Pixels.AsSpan(y * bitmap.RowBytes, fitted.RowBytes).CopyTo(fitted.Pixels.AsSpan(y * fitted.RowBytes));
+		return RenderImage.FromBitmap(fitted);
+	}
+
+	double WindowScale => _window.Scale > 0 ? _window.Scale : 1;
+
+	/// <summary>Draws the page on whole device pixels, where the engine's view is; stretched where the scene is transformed.</summary>
+	void DrawPage(MgCanvas canvas, RenderImage page)
+	{
+		var bounds = new MauiRect(0, 0, _placed.Width, _placed.Height);
+		var scale = WindowScale;
+		var (width, height) = (page.Width / scale, page.Height / scale);
+		var matrix = canvas.TotalMatrix;
+		if (matrix.SkewX == 0 && matrix.SkewY == 0 && Math.Abs(matrix.ScaleX - scale) < 0.001 && Math.Abs(matrix.ScaleY - scale) < 0.001
+			&& Math.Abs(width - bounds.Width) < 1 && Math.Abs(height - bounds.Height) < 1)
+		{
+			bounds = new MauiRect((Math.Round(matrix.TransX) - matrix.TransX) / scale, (Math.Round(matrix.TransY) - matrix.TransY) / scale, width, height);
+		}
+		canvas.DrawImage(page, bounds.ToRenderRect());
+	}
+
 	// ── IMgFramedNativeView (frame-presenting engines) ───────────────────────
 
 	public MgNativeViewHost? Host { get; set; }
@@ -371,6 +479,8 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 
 	public void DrawOver(MgCanvas canvas)
 	{
+		if (_page is { } page)
+			DrawPage(canvas, page);
 		if (_drag is not { Picture: { } picture } drag || _frame is null || _placed.Width <= 0)
 			return;
 		var scale = _frame.Width / _placed.Width;
