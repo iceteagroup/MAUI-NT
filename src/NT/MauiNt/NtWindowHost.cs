@@ -482,10 +482,12 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	bool _stopped;
 
+	internal bool IsMinimized => _state == PlatformWindowState.Minimized;
+
 	/// <summary>A minimized window is stopped and a restored one resumed, as on Windows (Window.Stopped, Application.OnSleep).</summary>
 	void UpdateStopped()
 	{
-		var stopped = _state == PlatformWindowState.Minimized;
+		var stopped = IsMinimized;
 		if (_closed || stopped == _stopped || _root?.VirtualWindow is not { } window)
 			return;
 		_stopped = stopped;

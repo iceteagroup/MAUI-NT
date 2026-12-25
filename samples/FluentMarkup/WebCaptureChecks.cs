@@ -1,7 +1,10 @@
 // Copyright (c) Ice Tea Group LLC.
 // Licensed under the MIT license.
 
+using MauiNt.Platform;
+using MauiNt.Platform.Headless;
 using MauiNt.Platform.Web;
+using MauiNt.Platform.Windowing;
 using MauiNt.Testing;
 using Microsoft.Maui.Media;
 
@@ -26,7 +29,7 @@ static class WebCaptureChecks
 		}
 		var native = views[^1];
 		native.Presentation = PlatformWebPresentation.NativeView;
-		// The left column is another color, and there are 2 pixels too many on the right, as from an engine that rounds up
+		// The left column and every other row have another color, and there are 2 pixels too many on the right, as from an engine that rounds up
 		native.CaptureHandler = (width, height) => Page(width + 2, height);
 		app.Screenshot(window);
 
@@ -43,6 +46,25 @@ static class WebCaptureChecks
 
 		using var drawn = new System.Drawing.Bitmap(new MemoryStream(app.Screenshot(window)));
 		check("the page isn't left in the scene", !Is(drawn, 30, 20, System.Drawing.Color.Red));
+
+		// A height and a place between two pixels
+		web.HeightRequest = 38.5;
+		web.VerticalOptions = LayoutOptions.Start;
+		web.Margin = new Thickness(0.3, 0, 0, 0);
+		native.CaptureHandler = (width, height) => Page(width + 1, height + 1);
+		app.Screenshot(window);
+		check("a page at a fraction of a pixel isn't blurred", Capture(app, grid.CaptureAsync()) is { } sharp
+			&& Enumerable.Range(12, 25).All(y => Is(sharp, 30, y, y % 2 == 0 ? System.Drawing.Color.Red : System.Drawing.Color.Maroon))
+			&& Is(sharp, 0, 20, System.Drawing.Color.Yellow) && Is(sharp, 1, 20, System.Drawing.Color.Red));
+
+		var os = ((HeadlessWindowing)PlatformServices.Current.Windowing!).Windows.Last(w => w.Kind == PlatformWindowKind.TopLevel);
+		var size = new PixelRect(0, 0, 400, 300);
+		os.UserSetState(PlatformWindowState.Minimized, size);
+		app.DoEvents();
+		check("the page of a minimized window isn't captured", Capture(app, grid.CaptureAsync()) is not { } minimized || !Is(minimized, 30, 20, System.Drawing.Color.Red));
+		os.UserSetState(PlatformWindowState.Normal, size);
+		app.Screenshot(window);
+		check("the page of a restored window is captured", Capture(app, grid.CaptureAsync()) is { } restored && Is(restored, 30, 20, System.Drawing.Color.Red));
 
 		native.CaptureHandler = (_, _) => throw new InvalidOperationException("no picture");
 		check("a page that can't be captured leaves the rest of the picture", Capture(app, grid.CaptureAsync()) is { } without
@@ -67,7 +89,7 @@ static class WebCaptureChecks
 		for (var y = 0; y < height; y++)
 		{
 			for (var x = 0; x < width; x++)
-				page.SetPixel(x, y, x == 0 ? System.Drawing.Color.Yellow : System.Drawing.Color.Red);
+				page.SetPixel(x, y, x == 0 ? System.Drawing.Color.Yellow : y % 2 == 0 ? System.Drawing.Color.Red : System.Drawing.Color.Maroon);
 		}
 		var png = new MemoryStream();
 		page.Save(png, System.Drawing.Imaging.ImageFormat.Png);

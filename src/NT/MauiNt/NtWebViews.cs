@@ -146,7 +146,9 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	internal static async Task<T> DrawWithPagesAsync<T>(MgView? scene, Func<T> draw)
 	{
 		var views = new List<NtWebView>();
-		Find(scene);
+		// The page of a minimized window isn't on the screen, and WebView2 can show wrong colors after a capture of it.
+		if (scene?.Root?.Host is not NtWindowHost { IsMinimized: true })
+			Find(scene);
 		if (views.Count == 0)
 			return draw();
 		var pages = await Task.WhenAll(views.Select(v => v.CapturePageAsync())).ConfigureAwait(true);
@@ -205,9 +207,10 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	/// </summary>
 	RenderImage Fit(RenderImage page)
 	{
-		var scale = _window.Scale > 0 ? _window.Scale : 1;
-		var width = (int)Math.Ceiling(_placed.Width * scale);
-		var height = (int)Math.Ceiling(_placed.Height * scale);
+		var scale = WindowScale;
+		// (as the engines place their view)
+		var width = (int)Math.Round(_placed.Width * scale);
+		var height = (int)Math.Round(_placed.Height * scale);
 		var (right, bottom) = (page.Width - width, page.Height - height);
 		// (up to a CSS pixel, and the view's own rounding to device pixels)
 		var rounding = Math.Ceiling(scale) + 1;
@@ -219,11 +222,28 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		return RenderImage.FromBitmap(fitted);
 	}
 
+	double WindowScale => _window.Scale > 0 ? _window.Scale : 1;
+
+	/// <summary>Draws the page on whole device pixels, where the engine's view is; stretched where the scene is transformed.</summary>
+	void DrawPage(MgCanvas canvas, RenderImage page)
+	{
+		var bounds = new MauiRect(0, 0, _placed.Width, _placed.Height);
+		var scale = WindowScale;
+		var (width, height) = (page.Width / scale, page.Height / scale);
+		var matrix = canvas.TotalMatrix;
+		if (matrix.SkewX == 0 && matrix.SkewY == 0 && Math.Abs(matrix.ScaleX - scale) < 0.001 && Math.Abs(matrix.ScaleY - scale) < 0.001
+			&& Math.Abs(width - bounds.Width) < 1 && Math.Abs(height - bounds.Height) < 1)
+		{
+			bounds = new MauiRect((Math.Round(matrix.TransX) - matrix.TransX) / scale, (Math.Round(matrix.TransY) - matrix.TransY) / scale, width, height);
+		}
+		canvas.DrawImage(page, bounds.ToRenderRect());
+	}
+
 	// ── IMgFramedNativeView (frame-presenting engines) ───────────────────────
 
 	public MgNativeViewHost? Host { get; set; }
 
-	public RenderImage? Frame => _page ?? _frame;
+	public RenderImage? Frame => _frame;
 
 	public MgCursor Cursor => _drag is not null ? _drag.Effect == MgDragEffects.None ? MgCursor.NotAllowed : MgCursor.Default : _cursor;
 
@@ -459,6 +479,8 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 
 	public void DrawOver(MgCanvas canvas)
 	{
+		if (_page is { } page)
+			DrawPage(canvas, page);
 		if (_drag is not { Picture: { } picture } drag || _frame is null || _placed.Width <= 0)
 			return;
 		var scale = _frame.Width / _placed.Width;
