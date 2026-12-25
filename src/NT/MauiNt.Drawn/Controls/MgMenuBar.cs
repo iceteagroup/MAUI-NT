@@ -249,6 +249,8 @@ public sealed class MgToolTip : MgOverlay
 
 	public override MgView? HitTest(Point point) => null;
 
+	public override bool Covers(Rect bounds) => _bubble.IntersectsWith(bounds);
+
 	public override void Layout(Size windowSize)
 	{
 		Frame = new Rect(0, 0, windowSize.Width, windowSize.Height);

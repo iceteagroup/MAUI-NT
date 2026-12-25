@@ -460,6 +460,7 @@ internal sealed class MgPointerExtras : IDisposable
 		node.PointerEntered += OnEntered;
 		node.PointerExited += OnExited;
 		node.PointerCanceled += OnCanceled;
+		node.Detached += OnDetached;
 	}
 
 	public string? ToolTip { get; set; }
@@ -489,6 +490,17 @@ internal sealed class MgPointerExtras : IDisposable
 		HideTip();
 	}
 
+	// A view that is taken out of the window under the pointer (a list that was built again) is not told that the pointer left it. The tooltip goes a
+	// moment later: the window's views are being changed now.
+	void OnDetached(object? sender, EventArgs e)
+	{
+		_timer?.Stop();
+		if (_shown is not { } shown)
+			return;
+		_shown = null;
+		Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()?.Dispatch(() => shown.Root?.HideOverlay(shown));
+	}
+
 	void Start(TimeSpan delay, Action action)
 	{
 		_timer?.Stop();
@@ -512,8 +524,9 @@ internal sealed class MgPointerExtras : IDisposable
 
 	void HideTip()
 	{
+		// (through the window the tooltip is in, which the node may have left)
 		if (_shown is not null)
-			_node.Root?.HideOverlay(_shown);
+			_shown.Root?.HideOverlay(_shown);
 		_shown = null;
 	}
 
@@ -527,5 +540,6 @@ internal sealed class MgPointerExtras : IDisposable
 		_node.PointerEntered -= OnEntered;
 		_node.PointerExited -= OnExited;
 		_node.PointerCanceled -= OnCanceled;
+		_node.Detached -= OnDetached;
 	}
 }
