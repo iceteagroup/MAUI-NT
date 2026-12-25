@@ -164,10 +164,10 @@ public class ItemsViewHandler<TItemsView> : MgViewHandler<TItemsView, MgItemsVie
 			[nameof(ItemsView.ItemTemplate)] = (h, _) => h.Engine.Reset(recycle: false),
 			[nameof(ItemsView.EmptyView)] = (h, _) => h.Engine.Reset(),
 			[nameof(ItemsView.EmptyViewTemplate)] = (h, _) => h.Engine.Reset(),
-			[nameof(StructuredItemsView.Header)] = (h, _) => h.Engine.Reset(),
-			[nameof(StructuredItemsView.HeaderTemplate)] = (h, _) => h.Engine.Reset(),
-			[nameof(StructuredItemsView.Footer)] = (h, _) => h.Engine.Reset(),
-			[nameof(StructuredItemsView.FooterTemplate)] = (h, _) => h.Engine.Reset(),
+			[nameof(StructuredItemsView.Header)] = (h, _) => h.Engine.ResetHeader(),
+			[nameof(StructuredItemsView.HeaderTemplate)] = (h, _) => h.Engine.ResetHeader(),
+			[nameof(StructuredItemsView.Footer)] = (h, _) => h.Engine.ResetFooter(),
+			[nameof(StructuredItemsView.FooterTemplate)] = (h, _) => h.Engine.ResetFooter(),
 			[nameof(StructuredItemsView.ItemsLayout)] = (h, _) => h.Engine.UpdateLayoutSettings(),
 			[nameof(StructuredItemsView.ItemSizingStrategy)] = (h, _) => h.Engine.Reset(),
 			[nameof(GroupableItemsView.IsGrouped)] = (h, _) => h.Engine.Reset(),
@@ -365,7 +365,7 @@ internal partial class ItemsEngine
 	bool ScrollToIndexForAccessibility(int index)
 	{
 		if (_resetPending)
-			Rebuild();
+			Rebuild(_cross);
 		if (index < 0 || index >= _flatItems.Count)
 			return false;
 		ScrollToItemIndex(index, ScrollToPosition.MakeVisible, false);
@@ -441,7 +441,7 @@ internal partial class ItemsEngine
 			_countBeforeChange = _flatItems.Count;
 			_anchor = FirstVisibleRow();
 		}
-		Reset();
+		Reset(keepSizes: true);
 	}
 
 	/// <summary>The number of items before the collection changed, until the change is arranged; -1 without one.</summary>
@@ -548,20 +548,68 @@ internal partial class ItemsEngine
 
 	bool _resetPending;
 
-	/// <summary>Rebuilds the rows from the items source. Realized views are kept for items that are still there.</summary>
-	public void Reset(bool recycle = true)
+	/// <summary>The rows that stay keep their measured sizes in the pending reset.</summary>
+	bool _keepSizes;
+
+	/// <summary>
+	/// Rebuilds the rows from the items source. Realized views are kept for items that are still there. With
+	/// <paramref name="keepSizes"/>, for a change that leaves the look of the items alone, rows that are still there keep their
+	/// measured sizes: guessed ones would move what the list shows, or make its extent too short for its scroll offset.
+	/// </summary>
+	public void Reset(bool recycle = true, bool keepSizes = false)
 	{
 		if (Node is null)
 			return;
 		if (!recycle)
 			ReleaseAll(recycle: false);
+		_keepSizes = keepSizes && (_keepSizes || !_resetPending);
 		_resetPending = true;
 		Node.InvalidateLayout();
 		((IView)Owner).InvalidateMeasure();
 	}
 
-	void Rebuild()
+	/// <summary>The header or its template changed.</summary>
+	public void ResetHeader() => ResetEdge(RowKind.Header);
+
+	/// <summary>The footer or its template changed.</summary>
+	public void ResetFooter() => ResetEdge(RowKind.Footer);
+
+	void ResetEdge(RowKind kind)
 	{
+		foreach (var row in Rows)
+		{
+			if (row.Kind == kind)
+				row.Size = double.NaN;
+		}
+		Reset(keepSizes: true);
+	}
+
+	/// <summary>Gives the rows the sizes that the same rows had in <paramref name="old"/>, before and after those that changed.</summary>
+	void KeepSizes(List<Row> old)
+	{
+		var start = 0;
+		while (start < old.Count && start < Rows.Count && Keep(old[start], Rows[start]))
+			start++;
+		for (int from = old.Count - 1, to = Rows.Count - 1; from >= start && to >= start && Keep(old[from], Rows[to]); from--, to--)
+		{
+		}
+
+		bool Keep(Row from, Row to)
+		{
+			if (from.Kind != to.Kind || !Equals(from.Group, to.Group) || !from.Items.SequenceEqual(to.Items))
+				return false;
+			// (the empty view's size depends on the other rows)
+			if (to.Kind != RowKind.Empty)
+				to.Size = from.Size;
+			return true;
+		}
+	}
+
+	/// <param name="cross">The size across the scrolling axis that the rows are for: measured sizes are kept only for the same one.</param>
+	void Rebuild(double cross)
+	{
+		var old = _keepSizes && cross == _cross ? Rows.ToList() : null;
+		_keepSizes = false;
 		_resetPending = false;
 		_rebuilt = true;
 		CancelReorder();
@@ -640,6 +688,8 @@ internal partial class ItemsEngine
 		if (structured is { Footer: not null } or { FooterTemplate: not null })
 			Rows.Add(new Row { Kind = RowKind.Footer, Items = { structured!.Footer } });
 
+		if (old is not null)
+			KeepSizes(old);
 		_lastRemainingTrigger = -1;
 		UpdateOffsets(0);
 	}
@@ -681,11 +731,11 @@ internal partial class ItemsEngine
 	/// <summary>The desired size: the constraint along the cross axis; the content's extent (capped) along the scrolling axis.</summary>
 	public Size Measure(double width, double height)
 	{
-		if (_resetPending || Rows.Count == 0)
-			Rebuild();
 		var cross = Horizontal ? height : width;
 		if (!double.IsFinite(cross))
 			cross = Horizontal ? 200 : 400;
+		if (_resetPending || Rows.Count == 0)
+			Rebuild(cross);
 		_viewport = Horizontal ? new Size(Math.Max(_viewport.Width, 1), cross) : new Size(cross, Math.Max(_viewport.Height, 1));
 		_cross = cross;
 
@@ -719,7 +769,7 @@ internal partial class ItemsEngine
 	public void Arrange(Size size)
 	{
 		if (_resetPending)
-			Rebuild();
+			Rebuild(Horizontal ? size.Height : size.Width);
 		var resized = size != _viewport;
 		_viewport = size;
 		_cross = Horizontal ? size.Height : size.Width;
@@ -1293,7 +1343,7 @@ internal partial class ItemsEngine
 	public void ScrollTo(ScrollToRequestEventArgs request)
 	{
 		if (_resetPending)
-			Rebuild();
+			Rebuild(_cross);
 		var index = request.Mode == ScrollToMode.Position ? FlatIndex(request.GroupIndex, request.Index) : _flatItems.IndexOf(request.Item);
 		ScrollToItemIndex(index, request.ScrollToPosition, request.IsAnimated);
 	}
