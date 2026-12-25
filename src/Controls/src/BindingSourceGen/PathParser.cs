@@ -268,6 +268,12 @@ internal class PathParser
 			return Result<List<IPathPart>>.Failure(DiagnosticsFactory.UnableToResolvePath(indexExpression.GetLocation()));
 		}
 
+		// The constant of an enum value is only its number
+		if (_context.SemanticModel.GetTypeInfo(indexExpression).Type is { TypeKind: TypeKind.Enum } enumType)
+		{
+			indexValue = new EnumIndex($"({enumType.CreateTypeDescription(_enabledNullable).GlobalName})({indexValue})");
+		}
+
 		var name = elementAccessSymbol.GetIndexerName();
 		var isReferenceType = typeSymbol?.IsReferenceType ?? false;
 		var isArrayElement = receiverType is IArrayTypeSymbol;

@@ -69,7 +69,7 @@ public record MemberAccess(
 /// <param name="ElementType">The type of the element, when it is known.</param>
 public sealed record IndexAccess(string DefaultMemberName, object Index, bool IsValueType = false, bool IsArrayElement = false, TypeDescription? ElementType = null) : IPathPart
 {
-	public string? PropertyName => $"{DefaultMemberName}[{Index}]";
+	public string? PropertyName => FormattableString.Invariant($"{DefaultMemberName}[{Index}]");
 
 	public bool Equals(IPathPart other)
 	{
