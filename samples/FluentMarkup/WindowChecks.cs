@@ -27,6 +27,7 @@ static class WindowChecks
 		ChatSelection(app, check);
 		PageKeys(app, check);
 		PageUnderOverlays(app, check);
+		TooltipOfARemovedView(app, check);
 	}
 
 	static HeadlessWindow Newest() => ((HeadlessWindowing)PlatformServices.Current.Windowing!).Windows.Last(w => w.Kind == PlatformWindowKind.TopLevel);
@@ -435,6 +436,25 @@ static class WindowChecks
 			Draw();
 			check(kind + " is itself again when the layer is gone", page is { Visible: true, Covered: false });
 		}
+	}
+
+	/// <summary>A view that is taken out of the window while its tooltip is shown takes the tooltip with it.</summary>
+	static void TooltipOfARemovedView(HeadlessApp app, Action<string, bool> check)
+	{
+		var button = new Button { Text = "Build", HorizontalOptions = LayoutOptions.Start };
+		ToolTipProperties.SetText(button, "Builds the solution");
+		var stack = new VerticalStackLayout { Children = { button, new Entry() } };
+		app.Show(new ContentPage { Content = stack });
+		app.DoEvents();
+		var node = (MgView)button.Handler!.PlatformView!;
+		var root = node.Root!;
+		root.OnPointerMoved(0, node.BoundsInRoot().Center, MgPointerDevice.Mouse, MgPointerButtons.None, MgKeyModifiers.None);
+		var end = DateTime.UtcNow.AddSeconds(5);
+		app.WaitUntil(() => root.Overlays.OfType<MgToolTip>().Any() || DateTime.UtcNow >= end);
+		check("a tooltip is shown after a while", root.Overlays.OfType<MgToolTip>().Count() == 1);
+		stack.Children.Remove(button);
+		app.DoEvents();
+		check("the tooltip of a view that was removed goes with it", !root.Overlays.OfType<MgToolTip>().Any());
 	}
 
 	/// <summary>A page as an engine shows it: it only writes down the keys it gets, and what it is told of its place.</summary>

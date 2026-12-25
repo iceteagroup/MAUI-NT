@@ -346,7 +346,9 @@ public sealed partial class MgRoot : MgView
 			Focus(null);
 		foreach (var state in _pointers.Values.Where(s => s.Capture == view))
 			state.Capture = null;
-		_hoverChain.Remove(view);
+		// the pointer is over it no more: a view that comes back later would be drawn as if it were
+		if (_hoverChain.Remove(view))
+			view.IsPointerOver = false;
 	}
 
 	// ── Invalidation and frames ─────────────────────────────────────────────

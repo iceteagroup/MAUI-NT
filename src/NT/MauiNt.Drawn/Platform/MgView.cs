@@ -424,7 +424,11 @@ public class MgView
 		_root = null;
 		root?.OnViewDetached(this);
 		OnDetached();
+		Detached?.Invoke(this, EventArgs.Empty);
 	}
+
+	/// <summary>The view was taken out of its window. Raised while the window's views change: what answers it changes no views itself.</summary>
+	internal event EventHandler? Detached;
 
 	protected virtual void OnAttached()
 	{
