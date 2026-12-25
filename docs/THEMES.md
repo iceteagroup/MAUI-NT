@@ -52,6 +52,8 @@ resources and styles always win. It contains:
 * Metrics: `Nt.FontFamily` (the first installed family of the theme's list), `Nt.MonospaceFontFamily`, `Nt.FontSize`,
   `Nt.SmallFontSize`, the type scale `Nt.DisplayFontSize`, `Nt.H1FontSize` ... `Nt.H6FontSize`, `Nt.LeadFontSize`,
   `Nt.CornerRadius`, `Nt.SmallCornerRadius`, `Nt.LargeCornerRadius`, `Nt.ControlHeight` and the paddings.
+  A menu and the list of a `Picker` follow them too: text of `FontSize`, `MenuItemPadding` around an item, `LargeCornerRadius` at the corners, and rows no
+  lower than `ControlHeight` in a list. On Android and iOS an item is never lower than 32.
 * Implicit styles for Page, NavigationPage, TabbedPage, Shell, Label, Button, ImageButton, Entry, Editor, SearchBar,
   Picker, DatePicker, TimePicker, CheckBox, RadioButton, Switch, Slider, ProgressBar, ActivityIndicator, RefreshView.
 * Keyed styles: `AccentButtonStyle`, `SubtleButtonStyle`, `OutlineButtonStyle`, `DangerButtonStyle`;

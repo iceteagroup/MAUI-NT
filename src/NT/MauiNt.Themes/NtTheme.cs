@@ -205,6 +205,10 @@ internal static class NtTheme
 				FocusRingWidth = (float)theme.Number("FocusRingThickness", basis.FocusRingWidth),
 				FontFamily = Family(theme, "FontFamily"),
 				FontSize = (float)theme.Number("FontSize", basis.FontSize),
+				MenuItemPadding = theme.Thickness("MenuItemPadding", basis.MenuItemPadding),
+				// (a finger needs more than a theme made for a pointer gives)
+				MinimumItemHeight = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? 32 : 0,
+				PopupCornerRadius = (float)theme.Number("LargeCornerRadius", basis.PopupCornerRadius),
 			};
 		}
 

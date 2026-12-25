@@ -145,6 +145,17 @@ public sealed class SdmPlatformCanvas : IMgPlatformCanvas
 			var bottom = (int)Math.Ceiling(corners.Max(p => p.Y)) + 1;
 			device = Rectangle.Intersect(device, Rectangle.FromLTRB(left, top, right, bottom));
 		}
+		var deviceClip = SdmShadow.DeviceClip(outer);
+		if (shadow is not null && deviceClip is not null)
+		{
+			// What is drawn again is only a part of the window (the clip of a partial repaint), but the shadow that falls into it is cast by what lies around it too. So
+			// the clip does not cut the caster, which would cut its shadow off at the edge of the part: it cuts what EndLayer draws. Past the shadow's reach nothing
+			// falls into the clip, and nothing is drawn there.
+			var reach = Rectangle.Ceiling(deviceClip.GetBounds(outer));
+			var pad = SdmShadow.Pad(Math.Max(shadow.SigmaX, shadow.SigmaY)) + 1;
+			reach.Inflate((int)Math.Ceiling(Math.Abs(shadow.Dx)) + pad, (int)Math.Ceiling(Math.Abs(shadow.Dy)) + pad);
+			device = Rectangle.Intersect(device, reach);
+		}
 		if (device.Width <= 0 || device.Height <= 0)
 			device = new Rectangle(0, 0, 1, 1);
 		var bitmap = new Bitmap(device.Width, device.Height, PixelFormat.Format32bppPArgb);
@@ -154,23 +165,19 @@ public sealed class SdmPlatformCanvas : IMgPlatformCanvas
 			transform.Translate(-device.X, -device.Y, MatrixOrder.Append);
 			inner.Transform = transform;
 		}
-		using (var clip = outer.Clip)
+		if (shadow is null && deviceClip is not null)
 		{
-			if (!clip.IsInfinite(outer))
-			{
-				// The clip in device pixels, shifted into the layer.
-				using var deviceClip = clip.Clone();
-				using var toDevice = outer.Transform;
-				deviceClip.Transform(toDevice);
-				deviceClip.Translate(-device.X, -device.Y);
-				var saved = inner.Transform;
-				inner.ResetTransform();
-				inner.SetClip(deviceClip, CombineMode.Replace);
-				inner.Transform = saved;
-				saved.Dispose();
-			}
+			// The clip in device pixels, shifted into the layer.
+			deviceClip.Translate(-device.X, -device.Y);
+			var saved = inner.Transform;
+			inner.ResetTransform();
+			inner.SetClip(deviceClip, CombineMode.Replace);
+			inner.Transform = saved;
+			saved.Dispose();
+			deviceClip.Dispose();
+			deviceClip = null;
 		}
-		_layers.Push(new Layer(outer, bitmap, inner, device, opacity, shadow, shadow is null ? null : SdmShadow.DeviceClip(outer)));
+		_layers.Push(new Layer(outer, bitmap, inner, device, opacity, shadow, deviceClip));
 		sdm.Graphics = inner;
 		return true;
 	}
@@ -206,6 +213,8 @@ public sealed class SdmPlatformCanvas : IMgPlatformCanvas
 				layer.Outer.ResetClip();
 				if (shadow.ShadowOnly)
 					return;
+				if (layer.DeviceClip is { } visible)
+					layer.Outer.SetClip(visible, CombineMode.Replace);
 			}
 			if (layer.Opacity >= 1)
 			{
