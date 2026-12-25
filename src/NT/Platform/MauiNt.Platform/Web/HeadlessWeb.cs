@@ -189,6 +189,12 @@ public sealed class HeadlessWebView : IPlatformWebView
     /// </summary>
     public Func<string, string>? ScriptHandler { get; set; }
 
+    /// <summary>
+    /// Gets or sets the page's picture (<see cref="CapturePngAsync"/>): the size in device pixels in, PNG data out; null, the
+    /// default, for a view that can't be captured.
+    /// </summary>
+    public Func<int, int, byte[]>? CaptureHandler { get; set; }
+
     /// <summary>Gets the URI of the current document.</summary>
     public string Source { get; private set; } = "about:blank";
 
@@ -237,8 +243,11 @@ public sealed class HeadlessWebView : IPlatformWebView
     /// <summary>Gets the client (to raise notifications from tests).</summary>
     public IPlatformWebViewClient Client => _client;
 
-    /// <inheritdoc/>
-    public PlatformWebPresentation Presentation => PlatformWebPresentation.Frames;
+    /// <summary>
+    /// Gets or sets how the page reaches the window: as frames, the default, or as an engine's own view over the window (which
+    /// nothing shows here).
+    /// </summary>
+    public PlatformWebPresentation Presentation { get; set; }
 
     /// <inheritdoc/>
     public string UserAgent => Settings.UserAgent ?? "Mozilla/5.0 (MAUI NT headless web view)";
@@ -430,7 +439,7 @@ public sealed class HeadlessWebView : IPlatformWebView
     {
         lock (_frameLock)
         {
-            if (_frame is null)
+            if (_frame is null || Presentation == PlatformWebPresentation.NativeView)
             {
                 return false;
             }
@@ -473,7 +482,19 @@ public sealed class HeadlessWebView : IPlatformWebView
     }
 
     /// <inheritdoc/>
-    public Task<bool> CapturePngAsync(Stream png) => Task.FromResult(false);
+    public async Task<bool> CapturePngAsync(Stream png)
+    {
+        if (CaptureHandler is not { } capture)
+        {
+            return false;
+        }
+
+        // As an engine does, it answers later.
+        await Task.Yield();
+        byte[] data = capture(Math.Max(1, (int)Math.Round(Bounds.Width * Scale)), Math.Max(1, (int)Math.Round(Bounds.Height * Scale)));
+        png.Write(data, 0, data.Length);
+        return true;
+    }
 
     /// <inheritdoc/>
     public void Dispose()

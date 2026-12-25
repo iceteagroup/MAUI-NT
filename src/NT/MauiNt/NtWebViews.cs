@@ -131,11 +131,99 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		_frame?.Dispose();
 	}
 
+	// ── Captures ─────────────────────────────────────────────────────────────
+
+	/// <summary>The page's picture while a capture draws the scene, for an engine whose own view is placed over the window.</summary>
+	RenderImage? _page;
+
+	/// <summary>How long a capture waits for an engine that doesn't answer; the picture is then without the page.</summary>
+	static readonly TimeSpan CaptureTimeout = TimeSpan.FromSeconds(5);
+
+	/// <summary>
+	/// Runs <paramref name="draw"/> with the pages of the web views in <paramref name="scene"/> in place: a page that the engine
+	/// shows in a view of its own isn't part of the scene. On the UI thread.
+	/// </summary>
+	internal static async Task<T> DrawWithPagesAsync<T>(MgView? scene, Func<T> draw)
+	{
+		var views = new List<NtWebView>();
+		Find(scene);
+		if (views.Count == 0)
+			return draw();
+		var pages = await Task.WhenAll(views.Select(v => v.CapturePageAsync())).ConfigureAwait(true);
+		try
+		{
+			for (var i = 0; i < views.Count; i++)
+				views[i].SetPage(pages[i]);
+			return draw();
+		}
+		finally
+		{
+			foreach (var view in views)
+				view.SetPage(null);
+		}
+
+		void Find(MgView? node)
+		{
+			if (node is null)
+				return;
+			// (a view that isn't shown, such as one that is partly scrolled out, isn't on the screen either)
+			if (node is MgNativeViewHost { Native: NtWebView { _disposed: false, _shown: true, View.Presentation: PlatformWebPresentation.NativeView } view })
+				views.Add(view);
+			foreach (var child in node.Children)
+				Find(child);
+		}
+	}
+
+	void SetPage(RenderImage? page)
+	{
+		if (_page == page || _disposed)
+			return;
+		_page = page;
+		Changed?.Invoke(this, EventArgs.Empty);
+	}
+
+	async Task<RenderImage?> CapturePageAsync()
+	{
+		try
+		{
+			var png = new MemoryStream();
+			var capture = View.CapturePngAsync(png);
+			if (await Task.WhenAny(capture, Task.Delay(CaptureTimeout)).ConfigureAwait(true) != capture || !await capture.ConfigureAwait(true))
+				return null;
+			return await RenderImage.FromEncodedDataAsync(png.ToArray()).ConfigureAwait(true) is { } page ? Fit(page) : null;
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			Console.Error.WriteLine($"MAUI NT: no picture of the web page: {ex.Message}");
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// The part of the picture that the view shows. The engine's can be a little larger, because a page has whole CSS pixels
+	/// (702 for a view of 700 at 175%): scaled down instead, its text would be blurred.
+	/// </summary>
+	RenderImage Fit(RenderImage page)
+	{
+		var scale = _window.Scale > 0 ? _window.Scale : 1;
+		var width = (int)Math.Ceiling(_placed.Width * scale);
+		var height = (int)Math.Ceiling(_placed.Height * scale);
+		var (right, bottom) = (page.Width - width, page.Height - height);
+		// (up to a CSS pixel, and the view's own rounding to device pixels)
+		var rounding = Math.Ceiling(scale) + 1;
+		if (page.Bitmap is not { } bitmap || width <= 0 || height <= 0 || right < 0 || bottom < 0 || (right == 0 && bottom == 0) || right > rounding || bottom > rounding)
+			return page;
+		var fitted = new RenderBitmap(width, height);
+		for (var y = 0; y < height; y++)
+			bitmap.Pixels.AsSpan(y * bitmap.RowBytes, fitted.RowBytes).CopyTo(fitted.Pixels.AsSpan(y * fitted.RowBytes));
+		return RenderImage.FromBitmap(fitted);
+	}
+
 	// ── IMgFramedNativeView (frame-presenting engines) ───────────────────────
 
 	public MgNativeViewHost? Host { get; set; }
 
-	public RenderImage? Frame => _frame;
+	public RenderImage? Frame => _page ?? _frame;
 
 	public MgCursor Cursor => _drag is not null ? _drag.Effect == MgDragEffects.None ? MgCursor.NotAllowed : MgCursor.Default : _cursor;
 
