@@ -9,7 +9,7 @@ public partial class MainPage : ContentPage
 		InitializeComponent();
 	}
 
-	void OnCounterClicked(object sender, EventArgs e)
+	void OnCounterClicked(object? sender, EventArgs e)
 	{
 		_count++;
 		StatusLabel.Text = $"Clicked {_count} time{(_count == 1 ? "" : "s")}";

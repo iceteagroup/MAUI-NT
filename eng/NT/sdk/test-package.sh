@@ -12,6 +12,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 dotnet="${DOTNET:-dotnet}"
 feed="$root/artifacts/packages/NT"
+# In NuGet.config, a path that NuGet on Windows understands (C:/..., not Git Bash's /c/...).
+[ ! -d "$feed" ] || feed="$(cd "$feed" && { pwd -W 2>/dev/null || pwd; })"
 package="$(ls -t "$feed"/IceTeaGroup.MAUI-NT.[0-9]*.nupkg 2>/dev/null | head -1)"
 [ -n "$package" ] || { echo "no package in $feed: run eng/NT/sdk/pack-sdk.sh" >&2; exit 1; }
 version="$(basename "$package" .nupkg)"; version="${version#IceTeaGroup.MAUI-NT.}"

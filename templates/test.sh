@@ -26,7 +26,7 @@ KEEP=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --nt-version) NT_VERSION=$2; shift ;;
-    --source) SOURCE=$(cd "$2" && pwd); shift ;;
+    --source) SOURCE=$(cd "$2" && { pwd -W 2>/dev/null || pwd; }); shift ;; # C:/..., not /c/..., on Windows
     --quick) QUICK=1 ;;
     --mobile) MOBILE=1 ;;
     --pdf) PDF=1 ;;

@@ -1,5 +1,6 @@
+using System;
+using System.IO;
 using System.Threading.Tasks;
-using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
 using Xunit;
 
@@ -8,15 +9,36 @@ namespace Tests
 	public class FileSystem_Tests
 	{
 		[Fact]
-		public void FileSystem_Fail_On_NetStandard()
+		public void AppDataDirectory_Is_An_Existing_Folder()
 		{
-			Assert.Throws<NotImplementedInReferenceAssemblyException>(() => FileSystem.AppDataDirectory);
+			// MAUI NT implements IFileSystem without a native platform (FileSystem.netstandard.cs).
+			var path = FileSystem.AppDataDirectory;
+
+			Assert.True(Path.IsPathRooted(path), path);
+			Assert.True(Directory.Exists(path), path);
 		}
 
 		[Fact]
-		public async Task OpenAppPackageFileAsync_Fail_On_NetStandard()
+		public async Task OpenAppPackageFileAsync_Opens_A_File_Next_To_The_App()
 		{
-			await Assert.ThrowsAsync<NotImplementedInReferenceAssemblyException>(() => FileSystem.OpenAppPackageFileAsync("filename.txt"));
+			var name = $"{Guid.NewGuid():N}.txt";
+			var path = Path.Combine(AppContext.BaseDirectory, name);
+			File.WriteAllText(path, "packaged");
+			try
+			{
+				using var reader = new StreamReader(await FileSystem.OpenAppPackageFileAsync(name));
+				Assert.Equal("packaged", await reader.ReadToEndAsync());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[Fact]
+		public async Task OpenAppPackageFileAsync_Throws_When_The_File_Is_Missing()
+		{
+			await Assert.ThrowsAsync<FileNotFoundException>(() => FileSystem.OpenAppPackageFileAsync("missing.txt"));
 		}
 
 		[Theory]

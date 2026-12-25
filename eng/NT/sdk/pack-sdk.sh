@@ -167,6 +167,10 @@ $groups    </dependencies>
 </package>
 NUSPEC
 
+# MSBuild on Windows reads Git Bash's /c/... as C:\c\...: pwd -W gives C:/... there, and fails elsewhere.
+mkdir -p "$out"
+out="$(cd "$out" && { pwd -W 2>/dev/null || pwd; })"
+
 # Pack with the .NET SDK (a project that only carries the nuspec).
 cat > "$stage/pack.csproj" <<PROJ
 <Project Sdk="Microsoft.NET.Sdk">
@@ -181,23 +185,19 @@ cat > "$stage/pack.csproj" <<PROJ
   </PropertyGroup>
 </Project>
 PROJ
+# One entry per file: with src="lib/**", NuGet on Windows repeats the folder in the package (lib/lib/...).
 python3 - "$stage/MAUI-NT.nuspec" <<'PY'
-import sys
+import os, sys
+from xml.sax.saxutils import quoteattr
 path = sys.argv[1]
-text = open(path).read()
-files = """  <files>
-    <file src="lib/**" target="lib" />
-    <file src="Sdk/**" target="Sdk" />
-    <file src="buildTransitive/**" target="buildTransitive" />
-    <file src="buildMultiTargeting/**" target="buildMultiTargeting" />
-    <file src="buildTasks/**" target="buildTasks" />
-    <file src="backends/**" target="backends" />
-    <file src="README.md" target="" />
-    <file src="maui-nt-icon.png" target="" />
-  </files>
-</package>"""
-open(path, "w").write(text.replace("</package>", files))
+stage = os.path.dirname(path)
+sources = ["README.md", "maui-nt-icon.png"]
+for folder in ("lib", "Sdk", "buildTransitive", "buildMultiTargeting", "buildTasks", "backends"):
+    for directory, _, names in os.walk(os.path.join(stage, folder)):
+        sources += [os.path.relpath(os.path.join(directory, name), stage).replace(os.sep, "/") for name in names]
+entries = "".join(f"    <file src={quoteattr(s)} target={quoteattr(s.rpartition('/')[0])} />\n" for s in sorted(sources))
+text = open(path, encoding="utf-8").read()
+open(path, "w", encoding="utf-8").write(text.replace("</package>", f"  <files>\n{entries}  </files>\n</package>"))
 PY
-mkdir -p "$out"
 "$dotnet" pack "$stage/pack.csproj" -v q -nologo > "$stage/pack.log" 2>&1 || { cat "$stage/pack.log"; exit 1; }
 echo "$out/IceTeaGroup.MAUI-NT.$version.nupkg"
