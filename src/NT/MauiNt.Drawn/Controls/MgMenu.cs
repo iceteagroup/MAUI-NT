@@ -29,10 +29,11 @@ public sealed class MgMenu : MgOverlay
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
-	const double ItemHeight = 32;
 	const double SeparatorHeight = 9;
 	const double MinWidth = 160;
-	const double HorizontalPadding = 12;
+	// What the theme says, as the menu was laid out with it.
+	double _horizontalPadding = 12;
+	double _radius = 8;
 	readonly IReadOnlyList<MgMenuEntry> _entries;
 	readonly Point _anchor;
 	readonly Rect? _anchorRect;
@@ -106,12 +107,16 @@ public sealed class MgMenu : MgOverlay
 	{
 		Frame = new Rect(0, 0, windowSize.Width, windowSize.Height);
 		var theme = MgTheme.Current;
-		var style = new TextStyle { FontSize = 14, Color = theme.OnSurface };
+		// The size of the theme's text, as every other control has it: a menu of a theme of 12 is not written in 14.
+		var style = new TextStyle { FontSize = theme.FontSize, Color = theme.OnSurface };
+		var itemHeight = Math.Max(theme.MinimumItemHeight, Math.Ceiling(new TextLayout("Xg", style, new TextLayoutOptions()).Size.Height + theme.MenuItemPadding.VerticalThickness));
+		_horizontalPadding = Math.Max(4, theme.MenuItemPadding.Left);
+		_radius = theme.PopupCornerRadius;
 		var muted = style with { Color = theme.OnSurfaceMuted };
 		_rows.Clear();
 
 		var hasIcons = _entries.Any(e => e.Icon is not null || e.IsChecked);
-		var textLeft = HorizontalPadding + (hasIcons ? 24 : 0);
+		var textLeft = _horizontalPadding + (hasIcons ? 24 : 0);
 		var width = MinWidth;
 		var layouts = _entries.Select(e => e.IsSeparator
 			? (null, null)
@@ -120,7 +125,7 @@ public sealed class MgMenu : MgOverlay
 			.ToList();
 		foreach (var (text, shortcut) in layouts.Where(l => l.Item1 is not null))
 		{
-			var rowWidth = textLeft + text!.Size.Width + (shortcut is null ? 0 : 32 + shortcut.Size.Width) + HorizontalPadding + 16;
+			var rowWidth = textLeft + text!.Size.Width + (shortcut is null ? 0 : 32 + shortcut.Size.Width) + _horizontalPadding + 16;
 			width = Math.Max(width, rowWidth);
 		}
 		// The card stays clear of the status bar, home indicator and side rails.
@@ -131,7 +136,7 @@ public sealed class MgMenu : MgOverlay
 		for (var i = 0; i < _entries.Count; i++)
 		{
 			var entry = _entries[i];
-			var height = entry.IsSeparator ? SeparatorHeight : ItemHeight;
+			var height = entry.IsSeparator ? SeparatorHeight : itemHeight;
 			_rows.Add((entry, new Rect(0, y, width, height), layouts[i].Item1, layouts[i].Item2));
 			y += height;
 		}
@@ -264,7 +269,7 @@ public sealed class MgMenu : MgOverlay
 	{
 		var theme = MgTheme.Current;
 		var shadow = new RenderPaint { IsAntialias = true, ImageFilter = RenderImageFilter.CreateDropShadowOnly(0, 4, 8, 8, new RenderColor(0, 0, 0, 0x40)) };
-		var card = MgPaints.RoundRect(_card, 8);
+		var card = MgPaints.RoundRect(_card, _radius);
 		canvas.DrawRoundRect(card, shadow);
 		var fill = new RenderPaint { IsAntialias = true, Color = theme.Surface };
 		canvas.DrawRoundRect(card, fill);
@@ -275,7 +280,7 @@ public sealed class MgMenu : MgOverlay
 		canvas.ClipRoundRect(card, antialias: true);
 		canvas.Translate((float)_card.X, (float)_card.Y);
 		var hasIcons = _entries.Any(e => e.Icon is not null || e.IsChecked);
-		var textLeft = HorizontalPadding + (hasIcons ? 24 : 0);
+		var textLeft = _horizontalPadding + (hasIcons ? 24 : 0);
 		var paint = new RenderPaint { IsAntialias = true };
 		for (var i = 0; i < _rows.Count; i++)
 		{
@@ -297,7 +302,7 @@ public sealed class MgMenu : MgOverlay
 				if (entry.Icon is { } icon)
 				{
 					var size = 16.0;
-					canvas.DrawImage(icon, new RenderRect((float)HorizontalPadding, (float)(cy - size / 2), (float)(HorizontalPadding + size), (float)(cy + size / 2)), new RenderSamplingOptions(RenderFilterMode.Linear), null);
+					canvas.DrawImage(icon, new RenderRect((float)_horizontalPadding, (float)(cy - size / 2), (float)(_horizontalPadding + size), (float)(cy + size / 2)), new RenderSamplingOptions(RenderFilterMode.Linear), null);
 				}
 				else if (entry.IsChecked)
 				{
@@ -305,22 +310,22 @@ public sealed class MgMenu : MgOverlay
 					paint.Style = RenderPaintStyle.Stroke;
 					paint.StrokeWidth = 1.8f;
 					var check = new RenderPath();
-					check.MoveTo((float)HorizontalPadding + 2, (float)cy);
-					check.LineTo((float)HorizontalPadding + 6, (float)cy + 4);
-					check.LineTo((float)HorizontalPadding + 13, (float)cy - 4);
+					check.MoveTo((float)_horizontalPadding + 2, (float)cy);
+					check.LineTo((float)_horizontalPadding + 6, (float)cy + 4);
+					check.LineTo((float)_horizontalPadding + 13, (float)cy - 4);
 					canvas.DrawPath(check, paint);
 					paint.Style = RenderPaintStyle.Fill;
 				}
 				text?.Draw(canvas, (float)textLeft, (float)(cy - text.Size.Height / 2), (float)text.Size.Width);
 				if (shortcut is not null)
-					shortcut.Draw(canvas, (float)(bounds.Right - HorizontalPadding - shortcut.Size.Width), (float)(cy - shortcut.Size.Height / 2), (float)shortcut.Size.Width);
+					shortcut.Draw(canvas, (float)(bounds.Right - _horizontalPadding - shortcut.Size.Width), (float)(cy - shortcut.Size.Height / 2), (float)shortcut.Size.Width);
 				if (entry.Children is { Count: > 0 })
 				{
 					paint.Color = theme.OnSurfaceMuted;
 					paint.Style = RenderPaintStyle.Stroke;
 					paint.StrokeWidth = 1.5f;
 					var chevron = new RenderPath();
-					var cx = (float)(bounds.Right - HorizontalPadding);
+					var cx = (float)(bounds.Right - _horizontalPadding);
 					chevron.MoveTo(cx - 4, (float)cy - 4);
 					chevron.LineTo(cx, (float)cy);
 					chevron.LineTo(cx - 4, (float)cy + 4);

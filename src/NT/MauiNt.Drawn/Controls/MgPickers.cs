@@ -229,7 +229,7 @@ public abstract class MgAnchoredPopup : MgOverlay
 	{
 		var theme = MgTheme.Current;
 		var shadow = new RenderPaint { IsAntialias = true, ImageFilter = RenderImageFilter.CreateDropShadowOnly(0, 4, 10, 10, new RenderColor(0, 0, 0, 0x40)) };
-		var card = MgPaints.RoundRect(_card, 10);
+		var card = MgPaints.RoundRect(_card, theme.PopupCornerRadius);
 		canvas.DrawRoundRect(card, shadow);
 		var fill = new RenderPaint { IsAntialias = true, Color = theme.Surface };
 		canvas.DrawRoundRect(card, fill);
@@ -241,7 +241,8 @@ public abstract class MgAnchoredPopup : MgOverlay
 /// <summary>A scrollable list of choices (Picker), with the selected one marked; arrows, Home/End, Enter and type-ahead.</summary>
 public sealed class MgListPopup : MgAnchoredPopup
 {
-	const double RowHeight = 34;
+	// A row is as high as a control of the theme, a little higher where there is room for it, and its text the theme's size.
+	readonly double _rowHeight = Math.Max(MgTheme.Current.MinimumItemHeight, MgTheme.Current.ControlHeight);
 	readonly IReadOnlyList<string> _items;
 	readonly Action<int> _picked;
 	readonly MgListPopupRows _rows;
@@ -252,7 +253,7 @@ public sealed class MgListPopup : MgAnchoredPopup
 	{
 		_items = items;
 		_picked = picked;
-		_rows = new MgListPopupRows(items, selected, RowHeight);
+		_rows = new MgListPopupRows(items, selected, _rowHeight);
 		_rows.Picked += (_, index) => Pick(index);
 		Add(_rows);
 	}
@@ -265,9 +266,9 @@ public sealed class MgListPopup : MgAnchoredPopup
 
 	protected override Size ContentSize(Size windowSize)
 	{
-		var style = new TextStyle { FontSize = 14 };
+		var style = new TextStyle { FontSize = MgTheme.Current.FontSize };
 		var widest = _items.Count == 0 ? 0 : _items.Max(i => new TextLayout(i, style, new TextLayoutOptions { LineBreakMode = LineBreakMode.NoWrap }).Size.Width);
-		return new Size(widest + 56, Math.Min(_items.Count * RowHeight + 8, Math.Min(360, windowSize.Height * 0.6)));
+		return new Size(widest + 56, Math.Min(_items.Count * _rowHeight + 8, Math.Min(360, windowSize.Height * 0.6)));
 	}
 
 	protected override void LayoutContent(Rect card)
@@ -335,7 +336,7 @@ public sealed class MgListPopupRows : MgScrollView
 		_selected = selected;
 		_rowHeight = rowHeight;
 		_highlight = selected;
-		var style = new TextStyle { FontSize = 14, Color = MgTheme.Current.OnSurface };
+		var style = new TextStyle { FontSize = MgTheme.Current.FontSize, Color = MgTheme.Current.OnSurface };
 		_layouts = items.Select(i => new TextLayout(i, style, new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation })).ToList();
 		HandlesInput = true;
 		Semantics.Role = MgSemanticRole.List;

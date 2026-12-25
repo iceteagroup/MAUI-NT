@@ -33,6 +33,13 @@ public sealed record MgTheme
 	public string FontFamily { get; init; } = "";
 	public float FontSize { get; init; } = 14;
 
+	/// <summary>The room around the text of a menu's item: left and right of it, and what is above and below it.</summary>
+	public Thickness MenuItemPadding { get; init; } = new(12, 6.5);
+	/// <summary>The least height of a menu's item and of a list's row; a touch screen has 32, whatever the theme's padding is.</summary>
+	public float MinimumItemHeight { get; init; } = 32;
+	/// <summary>The corners of a menu and of a field's list.</summary>
+	public float PopupCornerRadius { get; init; } = 8;
+
 	/// <summary>Opacity of a disabled control.</summary>
 	public float DisabledOpacity { get; init; } = 0.38f;
 
