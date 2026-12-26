@@ -114,6 +114,9 @@ each remote client gives the script, so each stack flings as it does on the desk
 - **The focused editor on a phone or tablet** lies under the browser's own text field, which scrolls by itself, at once: the
   page moves the editor's pixels to the field's position (`onTextScroll`) and sends it (`TEXTSCROLL`, numbered); the server's
   position goes to the field only after it rested for a second (`MIRROR_REST_MS`).
+  A finger elsewhere may take the focus from the field, which the page learns a round trip later: until then (at most a
+  second) the browser's field lets taps through (`suspendMirror`), so a quick tap back on the field reaches the server and
+  the keyboard stays open.
 - **Reconciliation.** Events carry a sequence number, and each frame says the last one applied. The page shows the frame's
   position plus its own scrolls the frame does not include yet, so a wrong guess lasts one round trip. A scroll no frame
   acknowledges is forgotten after four times the measured acknowledgement time (0.5 to 4 s).
