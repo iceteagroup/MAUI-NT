@@ -524,6 +524,8 @@ public sealed class MgCalendarPopup : MgAnchoredPopup
 			Invalidate();
 	}
 
+	internal override bool TakesScroll => true;
+
 	protected override void OnPointerWheel(MgPointerEventArgs e)
 	{
 		if (e.WheelDelta.Y == 0 || !Card.Contains(e.Position))

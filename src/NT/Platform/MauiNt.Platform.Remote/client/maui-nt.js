@@ -544,18 +544,18 @@ export function init() {
   }, { passive: true });
   desktop.addEventListener('pointerleave', () => push(EV.LEAVE));
   desktop.addEventListener('wheel', (e) => {
-    // A notch of a mouse wheel is 100 CSS pixels (deltaMode 0) or 3 lines; the toolkit takes notches, positive away from the user.
+    // A notch of a mouse wheel is 100 CSS pixels (deltaMode 0) or 3 lines; the toolkit takes notches, positive away from the user, or right.
     const unit = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 100;
     const seq = ++state.seq;
-    if (state.wheelListener) {
+    if (state.wheelListener && !e.ctrlKey) {
       try {
-        state.wheelListener(e.clientX, e.clientY, -e.deltaY / unit, seq, e.timeStamp);
+        state.wheelListener(e.clientX, e.clientY, e.deltaX / unit, -e.deltaY / unit, seq, e.timeStamp);
       } catch (error) {
         console.error(LOG, error);
       }
     }
 
-    push(EV.WHEEL, 0, e.clientX, e.clientY, -e.deltaX / unit, -e.deltaY / unit, modifiers(e), seq);
+    push(EV.WHEEL, 0, e.clientX, e.clientY, e.deltaX / unit, -e.deltaY / unit, modifiers(e), seq);
     e.preventDefault();
   }, { passive: false });
   desktop.addEventListener('contextmenu', (e) => {

@@ -292,6 +292,8 @@ public class MgSliderView : MgView
 		return true;
 	}
 
+	internal override bool TakesScroll => true;
+
 	double Fraction => _maximum > _minimum ? Math.Clamp((_value - _minimum) / (_maximum - _minimum), 0, 1) : 0;
 
 	const float ThumbRadius = 10;

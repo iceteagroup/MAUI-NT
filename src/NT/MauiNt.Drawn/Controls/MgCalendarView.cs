@@ -115,6 +115,8 @@ public class MgCalendarView : MgView
 			Invalidate();
 	}
 
+	internal override bool TakesScroll => true;
+
 	protected override void OnPointerWheel(MgPointerEventArgs e)
 	{
 		if (!IsEffectivelyEnabled || e.WheelDelta.Y == 0)

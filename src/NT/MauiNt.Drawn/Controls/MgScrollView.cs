@@ -253,6 +253,55 @@ public class MgScrollView : MgView
 		e.Handled = ChildrenOffset != before;
 	}
 
+	// ── The remote backend's page (docs/REMOTE.md, "Local scrolling") ───────
+
+	/// <summary>A view that snaps (a carousel) or that the user can't scroll takes the wheel and the finger as it does.</summary>
+	internal override bool TakesScroll => base.TakesScroll || AllowsMouseDrag;
+
+	/// <summary>The largest offsets the user can scroll to (0 on an axis it doesn't scroll).</summary>
+	internal Size UserScrollRange => AllowsUserScroll ? new Size(MaxX, MaxY) : Size.Zero;
+
+	/// <summary>Whether the wheel turns sideways here: a horizontal-only scroller takes the vertical wheel too.</summary>
+	internal bool TurnsWheel => ScrollsHorizontally && !ScrollsVertically;
+
+	/// <summary>The visible part of the content, in window units.</summary>
+	internal Rect ScrollViewport
+	{
+		get
+		{
+			var bounds = BoundsInRoot();
+			if (!ClipsToContentInset || ContentInset == default)
+				return bounds;
+			var inner = InsetBounds;
+			return new Rect(bounds.X + inner.X, bounds.Y + inner.Y, inner.Width, inner.Height);
+		}
+	}
+
+	/// <summary>The thumbs of the scroll bars drawn over the content now, in window units.</summary>
+	internal IEnumerable<Rect> VisibleBars
+	{
+		get
+		{
+			if (_barOpacity <= 0 && _verticalBar != ScrollBarVisibility.Always && _horizontalBar != ScrollBarVisibility.Always)
+				yield break;
+			var origin = BoundsInRoot().Location;
+			if (ShowsVerticalBar)
+				yield return VerticalThumb().Offset(origin.X, origin.Y);
+			if (ShowsHorizontalBar)
+				yield return HorizontalThumb().Offset(origin.X, origin.Y);
+		}
+	}
+
+	/// <summary>A finger panned the content on one axis by <paramref name="delta"/> (positive: towards the end). False at its end.</summary>
+	internal bool PanBy(bool vertical, double delta)
+	{
+		var before = ChildrenOffset;
+		_animation = null;
+		_flinging = false;
+		SetOffset(vertical ? new Point(before.X, before.Y + delta) : new Point(before.X + delta, before.Y));
+		return ChildrenOffset != before;
+	}
+
 	// ── Drag (touch and pen) ────────────────────────────────────────────────
 
 	/// <summary>Mouse drags scroll too (a carousel), not only touch and pen.</summary>

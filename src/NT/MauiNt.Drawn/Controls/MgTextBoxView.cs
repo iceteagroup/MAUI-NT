@@ -765,6 +765,8 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		}
 	}
 
+	internal override bool TakesScroll => _isMultiline && CurrentLayout.Size.Height > ContentRect.Height;
+
 	protected override void OnPointerWheel(MgPointerEventArgs e)
 	{
 		if (!_isMultiline)

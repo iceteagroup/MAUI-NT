@@ -327,6 +327,8 @@ public class MgNativeViewHost : MgView, IMgTextInputClient, IMgDragTarget
 		e.Handled = true;
 	}
 
+	internal override bool TakesScroll => true;
+
 	protected override void OnPointerPressed(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Down, e);
 	protected override void OnPointerMoved(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Move, e);
 	protected override void OnPointerReleased(MgPointerEventArgs e) => Pointer(MgNativePointerKind.Up, e);

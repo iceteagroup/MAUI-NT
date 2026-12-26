@@ -11,15 +11,18 @@ namespace MauiNt.Platform.Remote;
 
 /// <summary>
 /// Touch screens in the page (pointer events of type "touch"), for any toolkit: the first finger is the mouse, except
-/// that a finger that moves past the touch slop soon after it went down pans what is under it (wheel steps, so every
-/// scrollable view follows), and the page's fling after the lift continues the pan. A finger held still is the mouse
-/// (press, drag a slider, select text). The soft keyboard is armed for a finger on something that takes text
+/// that a finger that moves past the touch slop soon after it went down pans what is under it, and the page's fling after
+/// the lift continues the pan. What scrolls there (<see cref="IPageToolkit.FindPan"/>) is panned by the rules the page
+/// predicts with (docs/REMOTE.md, "Local scrolling"): from where the finger passed the slop, locked to an axis by a clear
+/// first direction, by whole device pixels. Elsewhere (a carousel, a map) the pan is wheel steps. A finger held still is
+/// the mouse (press, drag a slider, select text). The soft keyboard is armed for a finger on something that takes text
 /// (<see cref="RemoteTextInput.SetTouchTarget"/>).
 /// </summary>
 internal sealed class RemoteTouchInput
 {
-    private const double Slop = 8; // CSS pixels
+    private const double Slop = 8; // CSS pixels, both axes added
     private const int HoldMs = 150;
+    private const int LongPressMs = 450; // over something that scrolls (maui-nt-remote.js: LONG_PRESS_MS)
     private const double WheelNotch = 48; // logical units per wheel step (the hosts' wheel)
 
     private readonly RemotePlatform _platform;
@@ -28,6 +31,10 @@ internal sealed class RemoteTouchInput
     private int _downTime;
     private Mode _mode;
     private readonly HashSet<int> _flinging = [];
+    private IPagePan? _pan; // what the finger pans, of a window of this scale; null: wheel steps
+    private double _panScale;
+    private bool _panX, _panY; // the axes of the pan
+    private double _restX, _restY; // device pixels not scrolled yet
 
     private enum Mode { Undecided, Mouse, Pan }
 
@@ -91,13 +98,18 @@ internal sealed class RemoteTouchInput
             _downY = _lastY = y;
             _downTime = time;
             _mode = Mode.Undecided;
+            _pan = null;
+            _restX = _restY = 0;
             PageKeyboard? keyboard = null;
             if (_platform.WindowAt(x, y) is { } window && Remote.Toolkit is { } toolkit)
             {
                 double scale = window.Scale > 0 ? window.Scale : 1;
+                var point = new System.Drawing.PointF((float)((x - window.ScreenPosition.X) / scale), (float)((y - window.ScreenPosition.Y) / scale));
                 try
                 {
-                    keyboard = toolkit.EditableAt(window.Client, new System.Drawing.PointF((float)((x - window.ScreenPosition.X) / scale), (float)((y - window.ScreenPosition.Y) / scale)));
+                    keyboard = toolkit.EditableAt(window.Client, point);
+                    _pan = window.IsEnabled ? toolkit.FindPan(window.Client, point) : null;
+                    _panScale = scale;
                 }
                 catch (Exception e) when (Remote.ReportUnhandled(e))
                 {
@@ -125,9 +137,11 @@ internal sealed class RemoteTouchInput
             case 0:
                 if (_mode == Mode.Undecided)
                 {
-                    if (Math.Abs(x - _downX) <= slop && Math.Abs(y - _downY) <= slop)
+                    int held = unchecked(time - _downTime);
+                    double wayX = Math.Abs(x - _downX), wayY = Math.Abs(y - _downY);
+                    if (wayX + wayY <= slop)
                     {
-                        if (unchecked(time - _downTime) >= HoldMs)
+                        if (held >= (_pan is null ? HoldMs : LongPressMs))
                         {
                             Press();
                         }
@@ -135,9 +149,20 @@ internal sealed class RemoteTouchInput
                         return;
                     }
 
-                    if (unchecked(time - _downTime) < HoldMs)
+                    // A clear first direction locks the pan to that axis. Across what scrolls, a finger held a moment drags
+                    // (a row that swipes).
+                    _panX = !(wayY >= 2 * wayX);
+                    _panY = !(wayX >= 2 * wayY) || !_panX;
+                    bool scrolls = _pan is not null && ((_panX && _pan.Scrolls(vertical: false)) || (_panY && _pan.Scrolls(vertical: true)));
+                    if (held < (scrolls ? LongPressMs : HoldMs))
                     {
                         _mode = Mode.Pan;
+                        if (_pan is not null)
+                        {
+                            // The pan starts here.
+                            _lastX = x;
+                            _lastY = y;
+                        }
                     }
                     else
                     {
@@ -196,9 +221,33 @@ internal sealed class RemoteTouchInput
         }
     }
 
-    // The finger's move as wheel steps on the window under it (the content follows the finger).
+    // The finger moved: what is under it follows by whole device pixels, the rest kept; where the toolkit does not say what
+    // scrolls, wheel steps on the window under the finger.
     private void Pan(double dx, double dy, double x, double y)
     {
+        if (_pan is { } pan)
+        {
+            if (RemotePlatform.TraceEnabled)
+            {
+                RemotePlatform.Trace($"touch pan {dx:0.#},{dy:0.#}");
+            }
+
+            Axis(vertical: false, _panX ? dx : 0, ref _restX);
+            Axis(vertical: true, _panY ? dy : 0, ref _restY);
+            return;
+
+            void Axis(bool vertical, double delta, ref double rest)
+            {
+                rest -= delta;
+                double steps = Math.Floor(rest + 0.5); // as the page's Math.round
+                if (delta != 0 && steps != 0)
+                {
+                    rest -= steps;
+                    pan.Scroll(vertical, steps / _panScale);
+                }
+            }
+        }
+
         if (_platform.WindowAt(x, y) is not { IsEnabled: true } window)
         {
             if (RemotePlatform.TraceEnabled)

@@ -164,6 +164,12 @@ public class MgView
 	/// </summary>
 	public virtual bool HandlesPointerNatively => false;
 
+	/// <summary>
+	/// Whether the wheel or a finger that moves on the view does something of the view's own: a scroll view around it is not
+	/// scrolled ahead of the server by the page of the remote backend there (docs/REMOTE.md, "Local scrolling").
+	/// </summary>
+	internal virtual bool TakesScroll => TakesOverDescendantDrags;
+
 	/// <summary>What the view says when the app gives it no Description: a label's or button's text.</summary>
 	protected internal virtual string? SemanticText => null;
 

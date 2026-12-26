@@ -1054,7 +1054,7 @@ public sealed partial class MgRoot : MgView
 			(state.Watchers ??= new()).Add((node, released));
 	}
 
-	MgView? HitTestActive(Point position)
+	internal MgView? HitTestActive(Point position)
 	{
 		// The window's own buttons work under a dialog too, as the system's do.
 		if (WindowButtons.IsVisible && WindowButtons.Frame.Contains(position))

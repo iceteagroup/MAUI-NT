@@ -3,7 +3,7 @@
 The remote backend (src/NT/Platform/MauiNt.Platform.Remote) runs the application on a server and
 shows it in any web browser over a WebSocket. The application is unchanged: its drawn MAUI views are rendered on the
 server by SDM, the frames go to the page as tiles, and the page sends the mouse, keyboard, touch, clipboard, files and
-its screen back. There is no native code in the browser and none in the application: the page is three scripts
+its screen back. There is no native code in the browser and none in the application: the page is a few scripts
 (client/), served by the application itself or by `maui-nt serve`.
 
 MAUI NT's host references the backend, so every MAUI NT application ships it. It is never chosen by default: a
@@ -45,8 +45,7 @@ which it proves with a key it made (Web Crypto) and the session bound itself to.
 - **Mouse and keyboard**: as on a desktop backend, including double clicks, the wheel, capture, keyboard shortcuts,
   composition (IME) and the clipboard both ways.
 - **Touch** (phones, tablets): a finger is the mouse (tap, press and drag a slider, select text); a finger that moves
-  quickly after it went down pans what is under it, as wheel steps, so every scrollable MAUI view follows, and the
-  page runs the fling after the lift.
+  quickly after it went down pans what is under it, and the page runs the fling after the lift ("Scrolling and touch").
 - **The soft keyboard**: MAUI NT tells the backend which drawn view takes text (`IRemoteToolkit`,
   src/NT/MauiNt/NtRemoteToolkit.cs). The page opens the phone's keyboard when a tap lifts on an `Entry`, `Editor` or
   `SearchBar` that is enabled and not read-only, with the keyboard its MAUI `Keyboard` asks for (numeric, telephone,
@@ -71,6 +70,8 @@ The backend is toolkit-neutral in MAUI NT. What it needs from the application go
 | `EditableAt` | the text field under a finger, or none (a button or other input view stops the search) |
 | `FocusedKeyboard`, `FocusChanged` | the focused text field's keyboard, raised when the focus moves to or from one |
 | `BringFocusedIntoView` | scrolls every `ScrollView` around the focused field |
+| `CollectScrollAreas` | what scrolls in a window as its last frame shows it, for the page's local scrolling |
+| `FindPan` | what a finger that went down at a point pans: the scroll views there, innermost first |
 | `Shutdown` | `Application.Quit()` when the page's session ends |
 
 ## Settings
@@ -83,4 +84,31 @@ its environment to the sessions.
 
 ## Scrolling and touch
 
-The server draws every scroll and maps touch to the mouse and the wheel.
+The wheel or a finger over a `ScrollView`, `CollectionView`, `ListView` or another view that scrolls moves it in the page
+at once, before the server answers, as RDP moves the pixels it has and then paints what came in. The server's frames then
+bring the rows that came in.
+
+`remote-scroll.js` and `RemoteFrames.Regions.cs` (the wire format) are the same in WinForms-NT, WPF NT and MAUI NT: change
+them in all three. What differs (when a press becomes a pan, the release velocity, the curve of a fling) is in the rules
+each remote client gives the script, so each stack flings as it does on the desktop.
+
+- **The regions.** With its pixels, a frame carries what scrolls in the window when it or the input applied changed
+  (operation 5, `RemoteFrames.ScrollRegion`, collected by `RemoteScrollRegions` from `CollectScrollAreas`): the viewport,
+  the position and the largest position (device pixels), the axes, what a wheel notch scrolls, whether the vertical wheel
+  scrolls it sideways, and the parts of it where another view takes the wheel or the finger (sliders, pickers, editors).
+- **The prediction.** An event goes to the server as before. The page also finds the region the server will scroll and
+  moves the pixels it has: smoothly under the wheel (a notch in about 100 ms), with the finger under a finger.
+- **The strip that came in.** What the server has not sent yet has the region's background color at first (the most
+  common color in it), so nothing flickers on a fast link; when its rows are later than 150 ms (`LATE_MS`) it shimmers, a
+  light that crosses the region, until they come (a plain tint with reduced motion). RDP shows the old pixels twice there.
+- **What stays in place.** Headers and frozen columns are parts of the region that move on one axis or not at all; scroll
+  indicators drawn over the content are drawn again where they are.
+- **Under a finger** the page and `RemoteTouchInput` have the same rules: a press becomes a pan after 8 CSS pixels unless
+  the finger was held still 450 ms, a clear first direction locks the axis, and the pan stays with the innermost view at
+  the point that could scroll that way. After the lift the page runs the fling and sends each step to the server, which
+  applies it as it applied the finger's moves: one curve.
+- **Reconciliation.** Events carry a sequence number, and each frame says the last one applied. The page shows the frame's
+  position plus its own scrolls the frame does not include yet, so a wrong guess lasts one round trip. A scroll no frame
+  acknowledges is forgotten after four times the measured acknowledgement time (0.5 to 4 s).
+- Where nothing scrolls by a region (a view that scrolls itself), a pan becomes wheel steps and the server's frames show it.
+- Not predicted: carousels, the inside of editors, and touchpad momentum beyond what the wheel events say.

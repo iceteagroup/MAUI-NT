@@ -547,10 +547,9 @@ public sealed unsafe class RemoteWindow : IPlatformWindow, IPlatformSurface
         _presentedWidth = width;
         _presentedHeight = height;
 
-        // The scroll regions and the input applied as the UI thread knew them when it committed what these pixels show
-        // (RemoteScrollRegions, captured at the commit): they go with the last tiles of the frame.
-        // Local scrolling in the page is MAUI NT's: here the server draws every scroll (no regions).
-        RemoteFrames.ScrollRegion[]? regions = null;
+        // What scrolls in the window as these pixels show it, for the page's local scrolling, and the input applied: MAUI NT
+        // draws and presents on the UI thread, before anything scrolls further. They go with the last tiles of the frame.
+        RemoteFrames.ScrollRegion[]? regions = RemoteScrollRegions.Collect(this, width, height);
         long applied = RemoteInterop.Remote is null ? 0 : _platform.AppliedInput;
         object frameLock = RemoteInterop.Remote?.Frames.FrameLock(Id) ?? new object();
         lock (frameLock)

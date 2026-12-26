@@ -15,6 +15,27 @@ public readonly record struct PageKeyboard(string Mode, string Hint, string Capi
 public readonly record struct PageTextArea(RectangleF Bounds, PageKeyboard Keyboard);
 
 /// <summary>
+/// Something in a window that scrolls (a page, a panel, a list), in logical units of the window's client area: its id
+/// (stable while it lives), what shows of its content, its offsets and the largest ones (0 on an axis it does not
+/// scroll), and the parts of it where the wheel or a finger does something else. <paramref name="TurnsWheel"/>: the
+/// vertical wheel scrolls it sideways. <paramref name="Indicators"/>: the scroll bars drawn over the content.
+/// </summary>
+public sealed record PageScrollArea(int Id, RectangleF Bounds, PointF Position, SizeF Max, bool TurnsWheel, List<RectangleF> Others, List<RectangleF> Indicators);
+
+/// <summary>
+/// What a finger pans (<see cref="IPageToolkit.FindPan"/>): the scrolling elements under the point where it went down. Each
+/// axis stays with the innermost one that could scroll when it first moved, until the gesture and its fling end.
+/// </summary>
+public interface IPagePan
+{
+    /// <summary>Whether something under the finger scrolls on an axis (whether or not it is at its end).</summary>
+    bool Scrolls(bool vertical);
+
+    /// <summary>Scrolls an axis by <paramref name="delta"/> logical units (positive: towards the end); false when all are at their end.</summary>
+    bool Scroll(bool vertical, double delta);
+}
+
+/// <summary>
 /// The UI toolkit that runs on a backend whose screen is a web page (the remote backend, the browser backend): what the
 /// backend asks of the elements in its windows without knowing their framework (MAUI NT's host implements it). Called on
 /// the UI thread. Set <see cref="PageToolkit.Current"/> before the first window.
@@ -29,6 +50,14 @@ public interface IPageToolkit
 
     /// <summary>The keyboard of the focused element, or null when it takes no text.</summary>
     PageKeyboard? FocusedKeyboard { get; }
+
+    /// <summary>Adds what scrolls in a window's content as it was last drawn, outer before inner (none: the backend's page scrolls nothing itself).</summary>
+    void CollectScrollAreas(IPlatformWindowClient client, SizeF size, List<PageScrollArea> areas)
+    {
+    }
+
+    /// <summary>What a finger that goes down at a point of a window's client area (logical units) pans; null: nothing, or an element that takes the finger itself.</summary>
+    IPagePan? FindPan(IPlatformWindowClient client, PointF point) => null;
 
     /// <summary>Raised when the focus moved (the backend shows or hides the soft keyboard).</summary>
     event Action? FocusChanged;
