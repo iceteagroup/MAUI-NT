@@ -33,6 +33,35 @@ public partial class MgItemsView : MgScrollView
 
 	protected override bool OnDragReleased(Vector2 velocity) => DragReleased?.Invoke(velocity) ?? false;
 
+	/// <summary>The carousel whose pages this shows; null for a list.</summary>
+	internal CarouselEngine? Paging { get; set; }
+
+	internal override double SnapLength => Paging?.PageStride ?? 0;
+
+	// A looping carousel goes on and on for the remote backend's page: from the middle of a long way of whole pages.
+	double LoopMiddle => Paging is { Loops: true, PageStride: var stride } ? Math.Ceiling(LoopWay / stride) * stride : 0;
+
+	const double LoopWay = 1 << 18;
+
+	internal override Point PageOffset
+	{
+		get
+		{
+			if (LoopMiddle is not (> 0 and var middle))
+				return base.PageOffset;
+			var way = middle - Paging!.LoopedPages * Paging.PageStride % middle;
+			return new Point(base.PageOffset.X + (ScrollsHorizontally ? way : 0), base.PageOffset.Y + (ScrollsVertically ? way : 0));
+		}
+	}
+
+	internal override Size PageRange
+		=> base.PageRange is { IsZero: false } && LoopMiddle is > 0 and var middle
+			? new Size(ScrollsHorizontally ? 2 * middle : 0, ScrollsVertically ? 2 * middle : 0) : base.PageRange;
+
+	internal override void BeginPan() => Paging?.BeginPan();
+
+	internal override void EndPan() => Paging?.EndPan();
+
 	/// <summary>The list's size for assistive technology, counted from its items source (set by the handler).</summary>
 	public Func<MgSemanticCollection?>? CollectionInfo { get; set; }
 
@@ -1435,12 +1464,14 @@ public class CarouselViewHandler : ItemsViewHandler<CarouselView>
 		base.ConnectHandler(platformView);
 		platformView.DragReleased = velocity => ((CarouselEngine)Engine).OnDragReleased(velocity);
 		platformView.PageInfo = () => ((CarouselEngine)Engine).PageInfo;
+		platformView.Paging = (CarouselEngine)Engine;
 		platformView.ScrollFinished += OnScrollFinished;
 	}
 
 	protected override void DisconnectHandler(MgItemsView platformView)
 	{
 		platformView.ScrollFinished -= OnScrollFinished;
+		platformView.Paging = null;
 		base.DisconnectHandler(platformView);
 	}
 
@@ -1471,7 +1502,7 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 
 	protected override double Buffer => PageSize;
 
-	double PageStride => PageSize + ItemSpacing;
+	internal double PageStride => PageSize + ItemSpacing;
 
 	double Offset => Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
 
@@ -1483,6 +1514,11 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 	const int LoopRows = 8;
 
 	int _loopRows;
+
+	internal bool Loops => _loopRows > 0;
+
+	/// <summary>The pages it started over by so far (positive: towards the end).</summary>
+	internal long LoopedPages { get; private set; }
 
 	/// <summary>The row at the offset. Each row is a page.</summary>
 	int CurrentRow => FlatItems.Count == 0 ? -1 : (int)Math.Clamp(Math.Round(Offset / PageStride), 0, Rows.Count - 1);
@@ -1524,6 +1560,7 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 			var by = rounds * count;
 			Node.MoveOffset(Horizontal ? by * PageStride : 0, Horizontal ? 0 : by * PageStride);
 			MoveRealizedRows(by);
+			LoopedPages += by;
 		}
 		// For the application the first item is at 0.
 		var first = _loopRows * PageStride;
@@ -1652,7 +1689,7 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 	protected override void OnScrolledCore(Point offset)
 	{
 		// A wheel or trackpad scroll settles on a page once it stops; drags snap on release.
-		if (Node.IsPointerOver && !Node.IsPressed)
+		if (!_panning && (_settles || Node.IsPointerOver && !Node.IsPressed))
 			ScheduleSnap();
 		UpdatePosition();
 	}
@@ -1672,8 +1709,31 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 	void ScheduleSnap()
 	{
 		_snapTimer ??= CreateSnapTimer();
+		if (_snapTimer is null)
+			return;
+		_snapTimer.Stop();
+		_snapTimer.Interval = TimeSpan.FromMilliseconds(_settles ? 400 : 160);
+		_snapTimer.Start();
+	}
+
+	// A finger of the remote backend's page pans it (IMgPageScroll): it settles after the lift, once the page's own snap is
+	// over (its steps can come late), on the page that one ended on.
+	bool _panning;
+	bool _settles;
+
+	internal void BeginPan()
+	{
+		_panning = true;
 		_snapTimer?.Stop();
-		_snapTimer?.Start();
+	}
+
+	internal void EndPan()
+	{
+		_panning = false;
+		if (Math.Abs(Offset - CurrentRow * PageStride) < 0.01)
+			return;
+		_settles = true;
+		ScheduleSnap();
 	}
 
 	public override void Detach()
@@ -1688,11 +1748,11 @@ internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
 		var timer = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()?.CreateTimer();
 		if (timer is null)
 			return null;
-		timer.Interval = TimeSpan.FromMilliseconds(160);
 		timer.IsRepeating = false;
 		timer.Tick += (_, _) =>
 		{
 			_scrollTarget = -1;
+			_settles = false;
 			SnapTo(CurrentRow);
 		};
 		return timer;

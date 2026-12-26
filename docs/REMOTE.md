@@ -71,7 +71,7 @@ The backend is toolkit-neutral in MAUI NT. What it needs from the application go
 | `FocusedKeyboard`, `FocusChanged` | the focused text field's keyboard, raised when the focus moves to or from one |
 | `BringFocusedIntoView` | scrolls every `ScrollView` around the focused field |
 | `CollectScrollAreas` | what scrolls in a window as its last frame shows it, for the page's local scrolling |
-| `FindPan` | what a finger that went down at a point pans: the scroll views there, innermost first |
+| `FindPan` | what a finger that went down at a point pans: the scroll views and editors there, innermost first |
 | `Shutdown` | `Application.Quit()` when the page's session ends |
 
 ## Settings
@@ -84,7 +84,7 @@ its environment to the sessions.
 
 ## Scrolling and touch
 
-The wheel or a finger over a `ScrollView`, `CollectionView`, `ListView` or another view that scrolls moves it in the page
+The wheel or a finger over a `ScrollView`, `CollectionView`, `ListView`, `CarouselView`, multiline `Editor` or another view that scrolls moves it in the page
 at once, before the server answers, as RDP moves the pixels it has and then paints what came in. The server's frames then
 bring the rows that came in.
 
@@ -95,7 +95,7 @@ each remote client gives the script, so each stack flings as it does on the desk
 - **The regions.** With its pixels, a frame carries what scrolls in the window when it or the input applied changed
   (operation 5, `RemoteFrames.ScrollRegion`, collected by `RemoteScrollRegions` from `CollectScrollAreas`): the viewport,
   the position and the largest position (device pixels), the axes, what a wheel notch scrolls, whether the vertical wheel
-  scrolls it sideways, and the parts of it where another view takes the wheel or the finger (sliders, pickers, editors).
+  scrolls it sideways, and the parts of it where another view takes the wheel or the finger (sliders, pickers).
 - **The prediction.** An event goes to the server as before. The page also finds the region the server will scroll and
   moves the pixels it has: smoothly under the wheel (a notch in about 100 ms), with the finger under a finger.
 - **The strip that came in.** What the server has not sent yet has the region's background color at first (the most
@@ -107,8 +107,15 @@ each remote client gives the script, so each stack flings as it does on the desk
   the finger was held still 450 ms, a clear first direction locks the axis, and the pan stays with the innermost view at
   the point that could scroll that way. After the lift the page runs the fling and sends each step to the server, which
   applies it as it applied the finger's moves: one curve.
+- **A carousel** (`RegionFlags.Pages`) turns the page in the page itself: after the lift it goes on to the next page when the
+  finger was faster than 300 units a second, else to the nearest, with the curve of the desktop's snap, and sends the steps
+  as a fling's. The server settles on that page 400 ms after the last step. A looping carousel's position goes on past its
+  last item for the page (`MgItemsView.PageOffset`), where the view itself starts over.
+- **The focused editor on a phone or tablet** lies under the browser's own text field, which scrolls by itself, at once: the
+  page moves the editor's pixels to the field's position (`onTextScroll`) and sends it (`TEXTSCROLL`, numbered); the server's
+  position goes to the field only after it rested for a second (`MIRROR_REST_MS`).
 - **Reconciliation.** Events carry a sequence number, and each frame says the last one applied. The page shows the frame's
   position plus its own scrolls the frame does not include yet, so a wrong guess lasts one round trip. A scroll no frame
   acknowledges is forgotten after four times the measured acknowledgement time (0.5 to 4 s).
 - Where nothing scrolls by a region (a view that scrolls itself), a pan becomes wheel steps and the server's frames show it.
-- Not predicted: carousels, the inside of editors, and touchpad momentum beyond what the wheel events say.
+- Not predicted: the snap of a carousel after the wheel (the server's), calendars and maps, and touchpad momentum beyond what the wheel events say.

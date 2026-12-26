@@ -9,7 +9,7 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Controls;
 /// editing, word and line navigation, clipboard, undo, input method composition, password masking, and scrolling
 /// to keep the caret in view. Typed characters arrive from the host as text input; this class handles the keys.
 /// </summary>
-public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText, IMgTextBaseline
+public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText, IMgTextBaseline, IMgPageScroll
 {
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
@@ -765,23 +765,51 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 		}
 	}
 
-	internal override bool TakesScroll => _isMultiline && CurrentLayout.Size.Height > ContentRect.Height;
-
 	protected override void OnPointerWheel(MgPointerEventArgs e)
 	{
-		if (!_isMultiline)
-			return;
-		var layout = CurrentLayout;
-		var maxScroll = Math.Max(0, layout.Size.Height - ContentRect.Height);
-		if (maxScroll <= 0)
-			return;
-		var scroll = Math.Clamp(_scrollY + e.WheelDelta.Y, 0, maxScroll);
-		if (scroll != _scrollY)
-		{
-			_scrollY = scroll;
+		if (ScrollBy(e.WheelDelta.Y))
 			e.Handled = true;
-			Invalidate();
+	}
+
+	/// <summary>Scrolls a multiline field; false at its end.</summary>
+	bool ScrollBy(double delta)
+	{
+		var scroll = Math.Clamp(_scrollY + delta, 0, MaxScrollY);
+		if (MaxScrollY <= 0 || scroll == _scrollY)
+			return false;
+		_scrollY = scroll;
+		Invalidate();
+		return true;
+	}
+
+	double MaxScrollY => _isMultiline ? Math.Max(0, CurrentLayout.Size.Height - ContentRect.Height) : 0;
+
+	// ── The remote backend's page (IMgPageScroll) ───────────────────────────
+
+	Rect IMgPageScroll.ScrollViewport
+	{
+		get
+		{
+			// (as OnDraw clips the text)
+			var content = ContentRect;
+			var clip = Rect.FromLTRB(content.Left - 1, _padding.Top / 2, content.Right + 1, Height - _padding.Bottom / 2);
+			return new Rect(ToRoot(clip.Location), clip.Size);
 		}
+	}
+
+	Point IMgPageScroll.PageOffset => new(0, _scrollY);
+	Size IMgPageScroll.PageRange => new(0, MaxScrollY);
+	bool IMgPageScroll.TurnsWheel => false;
+	double IMgPageScroll.SnapLength => 0;
+	IEnumerable<Rect> IMgPageScroll.VisibleBars => [];
+	bool IMgPageScroll.PanBy(bool vertical, double delta) => vertical && ScrollBy(delta);
+
+	void IMgPageScroll.BeginPan()
+	{
+	}
+
+	void IMgPageScroll.EndPan()
+	{
 	}
 
 	// ── Keyboard ────────────────────────────────────────────────────────────

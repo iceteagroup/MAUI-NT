@@ -130,7 +130,7 @@ sealed class NtPageToolkit : IPageToolkit, IPageTextMirror
 
 	// ── Scrolling in the page (docs/REMOTE.md, "Local scrolling") ──
 
-	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MgScrollView, object> s_scrollIds = new();
+	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MgView, object> s_scrollIds = new();
 	static int s_nextScrollId;
 
 	public void CollectScrollAreas(IPlatformWindowClient client, SizeF size, List<PageScrollArea> areas)
@@ -155,19 +155,43 @@ sealed class NtPageToolkit : IPageToolkit, IPageTextMirror
 				if (clip.Width < 1 || clip.Height < 1)
 					return;
 			}
-			if (view is MgScrollView scroll && scroll.UserScrollRange is var range && (range.Width > 0 || range.Height > 0)
-				&& root.HitTestActive(clip.Center) is { } hit && IsWithin(hit, scroll))
+			var scroll = view as IMgPageScroll;
+			var range = scroll?.PageRange ?? Size.Zero;
+			if (scroll is null || range.IsZero)
 			{
-				var id = (int)s_scrollIds.GetValue(scroll, _ => Interlocked.Increment(ref s_nextScrollId));
-				var offset = scroll.ScrollOffset;
+				scroll = null;
+			}
+			else if (view is MgTextBoxView)
+			{
+				// The finger pans the text from the frame around it too.
+				var text = clip.Intersect(scroll.ScrollViewport);
+				if (text.Width < 1 || text.Height < 1 || !IsOnTop(view, text))
+				{
+					Other(view.BoundsInRoot());
+					return;
+				}
+				foreach (var beside in Around(view.BoundsInRoot(), text))
+					Other(beside);
+				clip = text;
+			}
+			else if (!IsOnTop(view, clip))
+			{
+				scroll = null;
+			}
+			if (scroll is not null)
+			{
+				var id = (int)s_scrollIds.GetValue(view, _ => Interlocked.Increment(ref s_nextScrollId));
+				var offset = scroll.PageOffset;
 				var area = new PageScrollArea(id, ToRectangle(clip), new PointF((float)offset.X, (float)offset.Y),
 					new SizeF((float)range.Width, (float)range.Height), scroll.TurnsWheel, [],
-					[.. scroll.VisibleBars.Select(b => b.Intersect(clip)).Where(b => b.Width > 0 && b.Height > 0).Select(ToRectangle)]);
+					[.. scroll.VisibleBars.Select(b => b.Intersect(clip)).Where(b => b.Width > 0 && b.Height > 0).Select(ToRectangle)], scroll.SnapLength);
 				areas.Add(area);
 				around = [.. around, area];
 			}
 			foreach (var child in view.Children)
 				Walk(child, clip, around);
+
+			bool IsOnTop(MgView scrolls, Rect shown) => root.HitTestActive(shown.Center) is { } hit && IsWithin(hit, scrolls);
 
 			void Other(Rect bounds)
 			{
@@ -179,6 +203,15 @@ sealed class NtPageToolkit : IPageToolkit, IPageTextMirror
 	}
 
 	static RectangleF ToRectangle(Rect r) => new((float)r.X, (float)r.Y, (float)r.Width, (float)r.Height);
+
+	// What of outer is beside inner: above, below, left, right.
+	static IEnumerable<Rect> Around(Rect outer, Rect inner) =>
+	[
+		new(outer.X, outer.Y, outer.Width, inner.Top - outer.Top),
+		new(outer.X, inner.Bottom, outer.Width, outer.Bottom - inner.Bottom),
+		new(outer.X, inner.Y, inner.Left - outer.Left, inner.Height),
+		new(inner.Right, inner.Y, outer.Right - inner.Right, inner.Height),
+	];
 
 	// Something may cover a scroll view (a dialog, a menu, an open flyout): the wheel does not reach it.
 	static bool IsWithin(MgView? view, MgView ancestor)
@@ -192,7 +225,7 @@ sealed class NtPageToolkit : IPageToolkit, IPageTextMirror
 	{
 		if (client is not NtWindowHost { Root: { } root })
 			return null;
-		List<MgScrollView> chain = [];
+		List<IMgPageScroll> chain = [];
 		for (var view = root.HitTestWindow(new MauiPoint(point.X, point.Y)); view is not null && view != root; view = view.Parent)
 		{
 			if (view.TakesScroll || !view.IsEnabled)
@@ -202,27 +235,41 @@ sealed class NtPageToolkit : IPageToolkit, IPageTextMirror
 					return null;
 				break;
 			}
-			if (view is MgScrollView scroll && scroll.UserScrollRange is var range && (range.Width > 0 || range.Height > 0))
+			if (view is IMgPageScroll scroll && scroll.PageRange is var range && (range.Width > 0 || range.Height > 0))
 				chain.Add(scroll);
 		}
 		return chain.Count > 0 ? new ScrollPan(chain) : null;
 	}
 
 	/// <summary>The scroll views under a finger, the innermost first.</summary>
-	sealed class ScrollPan(List<MgScrollView> chain) : IPagePan
+	sealed class ScrollPan : IPagePan
 	{
-		MgScrollView? _x, _y;
+		readonly List<IMgPageScroll> _chain;
+		IMgPageScroll? _x, _y;
 
-		public bool Scrolls(bool vertical) => chain.Any(s => (vertical ? s.UserScrollRange.Height : s.UserScrollRange.Width) > 0);
+		public ScrollPan(List<IMgPageScroll> chain)
+		{
+			_chain = chain;
+			foreach (var scroll in chain)
+				scroll.BeginPan();
+		}
+
+		public void Release()
+		{
+			foreach (var scroll in _chain)
+				scroll.EndPan();
+		}
+
+		public bool Scrolls(bool vertical) => _chain.Any(s => (vertical ? s.PageRange.Height : s.PageRange.Width) > 0);
 
 		public bool Scroll(bool vertical, double delta)
 		{
 			ref var latched = ref vertical ? ref _y : ref _x;
 			if (latched is not null)
 				return latched.PanBy(vertical, delta);
-			foreach (var scroll in chain)
+			foreach (var scroll in _chain)
 			{
-				if ((vertical ? scroll.UserScrollRange.Height : scroll.UserScrollRange.Width) > 0 && scroll.PanBy(vertical, delta))
+				if ((vertical ? scroll.PageRange.Height : scroll.PageRange.Width) > 0 && scroll.PanBy(vertical, delta))
 				{
 					latched = scroll;
 					return true;

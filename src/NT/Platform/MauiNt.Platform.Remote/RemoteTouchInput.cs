@@ -14,7 +14,7 @@ namespace MauiNt.Platform.Remote;
 /// that a finger that moves past the touch slop soon after it went down pans what is under it, and the page's fling after
 /// the lift continues the pan. What scrolls there (<see cref="IPageToolkit.FindPan"/>) is panned by the rules the page
 /// predicts with (docs/REMOTE.md, "Local scrolling"): from where the finger passed the slop, locked to an axis by a clear
-/// first direction, by whole device pixels. Elsewhere (a carousel, a map) the pan is wheel steps. A finger held still is
+/// first direction, by whole device pixels. Elsewhere (a map) the pan is wheel steps. A finger held still is
 /// the mouse (press, drag a slider, select text). The soft keyboard is armed for a finger on something that takes text
 /// (<see cref="RemoteTextInput.SetTouchTarget"/>).
 /// </summary>
@@ -197,6 +197,7 @@ internal sealed class RemoteTouchInput
                     _flinging.Add(id);
                 }
 
+                _pan?.Release();
                 _platform.TouchLeave();
                 _finger = -1;
                 break;

@@ -6,7 +6,7 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Controls;
 /// Scrolls its content: mouse wheel and trackpad, touch drag with momentum, draggable overlay scroll bars, and
 /// animated <see cref="ScrollTo"/>. Nested scroll views pass the wheel on once they can't scroll further.
 /// </summary>
-public class MgScrollView : MgView
+public class MgScrollView : MgView, IMgPageScroll
 {
 	public override bool HandlesPointerNatively => true;
 
@@ -255,11 +255,32 @@ public class MgScrollView : MgView
 
 	// ── The remote backend's page (docs/REMOTE.md, "Local scrolling") ───────
 
-	/// <summary>A view that snaps (a carousel) or that the user can't scroll takes the wheel and the finger as it does.</summary>
-	internal override bool TakesScroll => base.TakesScroll || AllowsMouseDrag;
-
 	/// <summary>The largest offsets the user can scroll to (0 on an axis it doesn't scroll).</summary>
 	internal Size UserScrollRange => AllowsUserScroll ? new Size(MaxX, MaxY) : Size.Zero;
+
+	internal virtual Point PageOffset => ChildrenOffset;
+
+	internal virtual Size PageRange => UserScrollRange;
+
+	internal virtual double SnapLength => 0;
+
+	internal virtual void BeginPan()
+	{
+	}
+
+	internal virtual void EndPan()
+	{
+	}
+
+	Rect IMgPageScroll.ScrollViewport => ScrollViewport;
+	Point IMgPageScroll.PageOffset => PageOffset;
+	Size IMgPageScroll.PageRange => PageRange;
+	bool IMgPageScroll.TurnsWheel => TurnsWheel;
+	double IMgPageScroll.SnapLength => SnapLength;
+	IEnumerable<Rect> IMgPageScroll.VisibleBars => VisibleBars;
+	bool IMgPageScroll.PanBy(bool vertical, double delta) => PanBy(vertical, delta);
+	void IMgPageScroll.BeginPan() => BeginPan();
+	void IMgPageScroll.EndPan() => EndPan();
 
 	/// <summary>Whether the wheel turns sideways here: a horizontal-only scroller takes the vertical wheel too.</summary>
 	internal bool TurnsWheel => ScrollsHorizontally && !ScrollsVertically;

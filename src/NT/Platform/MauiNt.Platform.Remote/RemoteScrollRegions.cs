@@ -11,7 +11,7 @@ namespace MauiNt.Platform.Remote;
 
 /// <summary>
 /// The scroll regions of the remote backend's windows (docs/REMOTE.md, "Local scrolling"): what the toolkit says scrolls
-/// in a window (<see cref="IPageToolkit.CollectScrollAreas"/>: pages, panels, lists, all by pixels), in device pixels,
+/// in a window (<see cref="IPageToolkit.CollectScrollAreas"/>: pages, panels, lists, editors, carousels, all by pixels), in device pixels,
 /// for the page to scroll ahead of the server under the wheel and a finger.
 /// </summary>
 internal static class RemoteScrollRegions
@@ -47,7 +47,8 @@ internal static class RemoteScrollRegions
         RemoteFrames.RegionFlags flags = RemoteFrames.RegionFlags.ChainsHorizontally | RemoteFrames.RegionFlags.ChainsVertically
             | (area.Max.Width > 0 ? RemoteFrames.RegionFlags.Horizontal : 0)
             | (area.Max.Height > 0 ? RemoteFrames.RegionFlags.Vertical : 0)
-            | (area.TurnsWheel ? RemoteFrames.RegionFlags.TurnsWheel : 0);
+            | (area.TurnsWheel ? RemoteFrames.RegionFlags.TurnsWheel : 0)
+            | (area.Snap > 0 ? RemoteFrames.RegionFlags.Pages : 0);
         return new RemoteFrames.ScrollRegion(
             area.Id,
             Rectangle.FromLTRB(Pixels(area.Bounds.Left), Pixels(area.Bounds.Top), Pixels(area.Bounds.Right), Pixels(area.Bounds.Bottom)),
@@ -57,6 +58,7 @@ internal static class RemoteScrollRegions
         {
             Wheel = area.Max.Height > 0 ? (float)(WheelStep * scale) : 0,
             WheelX = area.Max.Width > 0 ? (float)(WheelStep * scale) : 0,
+            Line = (float)(area.Snap * scale),
             Fixed = [.. area.Indicators.Select(Outward)],
             Opaque = [.. area.Others.Select(Outward)],
         };

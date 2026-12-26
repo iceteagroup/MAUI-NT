@@ -19,8 +19,9 @@ public readonly record struct PageTextArea(RectangleF Bounds, PageKeyboard Keybo
 /// (stable while it lives), what shows of its content, its offsets and the largest ones (0 on an axis it does not
 /// scroll), and the parts of it where the wheel or a finger does something else. <paramref name="TurnsWheel"/>: the
 /// vertical wheel scrolls it sideways. <paramref name="Indicators"/>: the scroll bars drawn over the content.
+/// <paramref name="Snap"/>: the distance between the offsets it settles on after a finger (0: anywhere).
 /// </summary>
-public sealed record PageScrollArea(int Id, RectangleF Bounds, PointF Position, SizeF Max, bool TurnsWheel, List<RectangleF> Others, List<RectangleF> Indicators);
+public sealed record PageScrollArea(int Id, RectangleF Bounds, PointF Position, SizeF Max, bool TurnsWheel, List<RectangleF> Others, List<RectangleF> Indicators, double Snap = 0);
 
 /// <summary>
 /// What a finger pans (<see cref="IPageToolkit.FindPan"/>): the scrolling elements under the point where it went down. Each
@@ -33,6 +34,11 @@ public interface IPagePan
 
     /// <summary>Scrolls an axis by <paramref name="delta"/> logical units (positive: towards the end); false when all are at their end.</summary>
     bool Scroll(bool vertical, double delta);
+
+    /// <summary>The finger lifted (the steps of its fling follow): what settles on a page may do so.</summary>
+    void Release()
+    {
+    }
 }
 
 /// <summary>
