@@ -60,6 +60,7 @@ internal static class RemoteScrollRegions
             WheelX = area.Max.Width > 0 ? (float)(WheelStep * scale) : 0,
             Line = (float)(area.Snap * scale),
             Fixed = [.. area.Indicators.Select(Outward)],
+            Bars = [.. area.Bars.Select(b => new RemoteFrames.ScrollBarPart(b.Vertical, Outward(b.Track), Outward(b.Thumb)))],
             Opaque = [.. area.Others.Select(Outward)],
         };
 

@@ -26,6 +26,9 @@ internal interface IMgPageScroll
 	/// <summary>The thumbs of the scroll bars drawn over the content now, in window units.</summary>
 	IEnumerable<Rect> VisibleBars { get; }
 
+	/// <summary>The scroll bars whose thumb a mouse drags now (shown), with where the thumb runs, in window units.</summary>
+	IEnumerable<(bool Vertical, Rect Track, Rect Thumb)> DragBars { get; }
+
 	/// <summary>A finger panned the content on one axis by <paramref name="delta"/> (positive: towards the end). False at its end.</summary>
 	bool PanBy(bool vertical, double delta);
 

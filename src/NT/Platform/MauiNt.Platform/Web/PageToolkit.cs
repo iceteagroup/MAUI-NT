@@ -21,7 +21,14 @@ public readonly record struct PageTextArea(RectangleF Bounds, PageKeyboard Keybo
 /// vertical wheel scrolls it sideways. <paramref name="Indicators"/>: the scroll bars drawn over the content.
 /// <paramref name="Snap"/>: the distance between the offsets it settles on after a finger (0: anywhere).
 /// </summary>
-public sealed record PageScrollArea(int Id, RectangleF Bounds, PointF Position, SizeF Max, bool TurnsWheel, List<RectangleF> Others, List<RectangleF> Indicators, double Snap = 0);
+public sealed record PageScrollArea(int Id, RectangleF Bounds, PointF Position, SizeF Max, bool TurnsWheel, List<RectangleF> Others, List<RectangleF> Indicators, double Snap = 0)
+{
+	/// <summary>The scroll bars whose thumb a mouse drags.</summary>
+	public IReadOnlyList<PageScrollBar> Bars { get; init; } = [];
+}
+
+/// <summary>A scroll bar of a <see cref="PageScrollArea"/>: where its thumb runs and where it is.</summary>
+public sealed record PageScrollBar(bool Vertical, RectangleF Track, RectangleF Thumb);
 
 /// <summary>
 /// What a finger pans (<see cref="IPageToolkit.FindPan"/>): the scrolling elements under the point where it went down. Each
