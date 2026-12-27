@@ -41,6 +41,14 @@ on:
         description: IceTeaGroup.MAUI-NT.Templates version, e.g. 1.0.0-preview.1 (empty - the templates are not packed); its projects reference this run's MAUI-NT
         type: string
         default: ''
+      ios-backend-url:
+        description: iOS backend built on another Mac (when GitHub has no macOS runner) - HTTPS URL of a zip with ios-backend/MauiNt.Platform.iOS.dll built from this commit; the Device.AI job is then skipped (empty - build it on GitHub's macOS)
+        type: string
+        default: ''
+      ios-backend-sha256:
+        description: SHA-256 of that zip (required with ios-backend-url)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -60,16 +68,36 @@ jobs:
   # build theirs the same way). The package job packs it.
   ios:
     name: iOS backend
-    runs-on: macos-15-intel  # macOS arm64 runners had no capacity on 2026-12-21/22; this image has Xcode 26 too
+    # With ios-backend-url the backend was built on another Mac: this job only downloads and checks it, on Linux.
+    runs-on: ${{ inputs.ios-backend-url != '' && 'ubuntu-24.04' || 'macos-15-intel' }}  # macOS arm64 runners had no capacity on 2026-12-21/22; this image has Xcode 26 too
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
+      - name: iOS backend built on another Mac
+        if: inputs.ios-backend-url != ''
+        env:
+          URL: ${{ inputs.ios-backend-url }}
+          SHA256: ${{ inputs.ios-backend-sha256 }}
+        run: |
+          set -euo pipefail
+          [ -n "$SHA256" ] || { echo "::error::ios-backend-url needs ios-backend-sha256"; exit 1; }
+          curl -fsSL -o "$RUNNER_TEMP/ios-backend.zip" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/ios-backend.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/mac" artifacts/ios-backend
+          unzip -q "$RUNNER_TEMP/ios-backend.zip" -d "$RUNNER_TEMP/mac"
+          f=$(find "$RUNNER_TEMP/mac" -name MauiNt.Platform.iOS.dll | head -1)
+          [ -n "$f" ] || { echo "::error::the zip has no MauiNt.Platform.iOS.dll"; exit 1; }
+          cp "$f" artifacts/ios-backend/
+          sha256sum artifacts/ios-backend/MauiNt.Platform.iOS.dll
+
       - uses: actions/setup-dotnet@v4
+        if: inputs.ios-backend-url == ''
         with:
           dotnet-version: 10.0.112
 
       - name: Select Xcode
+        if: inputs.ios-backend-url == ''
         run: |
           xcode=/Applications/Xcode_26.2.app
           [ -d "$xcode" ] || xcode="$(ls -d /Applications/Xcode_26*.app | grep -iv beta | sort -V | tail -1)"
@@ -77,10 +105,12 @@ jobs:
           xcodebuild -version
 
       - name: iOS workload
+        if: inputs.ios-backend-url == ''
         timeout-minutes: 20
         run: dotnet workload install ios --source https://api.nuget.org/v3/index.json
 
       - name: Build
+        if: inputs.ios-backend-url == ''
         run: |
           dotnet build src/NT/Platform/MauiNt.Platform.iOS -c Release -v q -nologo -p:OutDir="$RUNNER_TEMP/ios-backend/"
           mkdir -p artifacts/ios-backend
@@ -246,6 +276,8 @@ jobs:
   ai:
     name: Device.AI (IceTeaGroup.MAUI-NT.AI)
     needs: package
+    # Its iOS part needs Xcode: skipped when the iOS backend was built on another Mac (the AI package keeps its last version).
+    if: inputs.ios-backend-url == ''
     runs-on: macos-15-intel  # macOS arm64 runners had no capacity on 2026-12-21/22; this image has Xcode 26 too
     timeout-minutes: 45
     steps:
