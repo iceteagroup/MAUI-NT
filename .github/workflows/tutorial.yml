@@ -51,8 +51,8 @@ jobs:
           powershell -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
           app/FirstApp.exe &
           sleep 8
-          # The runner's own message about its paging file.
-          python -c "import ctypes; u = ctypes.windll.user32; w = u.FindWindowW('#32770', None); w and u.PostMessageW(w, 0x10, 0, 0)"
+          # The runner's own message about its paging file, and the settings that open when it is closed.
+          python tools/tutorial/close-dialogs.py
           python tools/tutorial/record.py windows out "$STEPS"
       - uses: actions/upload-artifact@v4
         if: always()
