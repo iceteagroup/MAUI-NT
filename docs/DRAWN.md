@@ -22,3 +22,25 @@ MAUINT_PLATFORM=Headless MAUINT_SNAPSHOT=/tmp/hello.png MAUINT_QUIT_AFTER=3 \
 ```
 
 `MAUINT_THEME=Dark` starts in the dark theme; `MAUINT_VERBOSE=1` logs the platform, renderer and UI font.
+
+## GPU package
+
+SDM's optional package `IceTeaGroup.SystemDrawing-NT.Gpu` (Windows with Direct3D 12, Linux with Vulkan) can do large shadows
+and scaled or rotated images on the GPU. MAUI NT does not reference it; an app adds the package and turns it on at startup,
+in `MauiProgram.CreateMauiApp`:
+
+```csharp
+System.Drawing.GpuAcceleration.Mode = System.Drawing.GpuMode.Auto;
+```
+
+The package measures the computer and uses the GPU only where it expects it to be faster
+([its README](https://github.com/iceteagroup/System.Drawing.Managed/tree/main/Gpu)). It takes over, from 65,536 pixels on:
+
+| Operation | Where |
+|---|---|
+| The blur of a shadow, sigma 2 to 100 device pixels | `SdmShadow` |
+| A rotated or skewed image | `SdmCanvas.DrawImage` |
+| An image drawn smaller than it is, down to an eighth | `SdmCanvas.DrawImage`; needs an SDM version after 4.2.1-beta.14 |
+
+Everything else is drawn on the CPU. The pictures are the same to one level of 255. Shadows of filled shapes are kept between
+frames (`SdmShadowCache`), so only the first frame of such a shadow has a blur to do.

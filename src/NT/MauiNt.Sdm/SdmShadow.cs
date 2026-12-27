@@ -12,9 +12,10 @@ using PixelFormat = System.Drawing.Imaging.PixelFormat;
 namespace Microsoft.Maui.Platform.MauiGraphics.Sdm;
 
 /// <summary>
-/// Drop shadows on SDM, which has none of its own: the coverage (alpha) of what casts the shadow, blurred with three box
-/// passes (a close Gaussian), tinted with the shadow's color and composited under the caster at its device offset. A
-/// shadow larger than <see cref="MaxPixels"/> with its margins is blurred at a lower resolution and drawn scaled up.
+/// Drop shadows: the coverage (alpha) of what casts the shadow, blurred with SDM's Gaussian blur, tinted with the shadow's
+/// color and composited under the caster at its device offset. A shadow larger than <see cref="MaxPixels"/> with its margins
+/// is blurred at a lower resolution and drawn scaled up. An application that turns SDM's GPU package on
+/// (IceTeaGroup.SystemDrawing-NT.Gpu, <c>GpuAcceleration.Mode</c>) has the large blurs done there when that is faster.
 /// </summary>
 static class SdmShadow
 {
@@ -58,89 +59,86 @@ static class SdmShadow
 	/// <summary>
 	/// The shadow of <paramref name="source"/> (32bpp premultiplied): a bitmap <see cref="Pad"/> pixels larger on each
 	/// side whose alpha is the source's, blurred, times the color's alpha, at 1/<see cref="Scale"/> of the resolution
-	/// (draw it at <see cref="Extent"/>); null when the caster is larger than <see cref="MaxCasterPixels"/>. The working
-	/// buffers are pooled: shadows are drawn every frame.
+	/// (draw it at <see cref="Extent"/>); null when the caster is larger than <see cref="MaxCasterPixels"/>.
 	/// </summary>
 	public static Bitmap? Create(Bitmap source, float sigma, GdiColor color)
 	{
 		sigma = Sigma(sigma);
 		if (!Fits(source.Width, source.Height, sigma))
 			return null;
-		var scale = Scale(source.Width, source.Height, sigma);
+		var (size, scale, pad) = Layout(source.Width, source.Height, sigma);
+		var shadow = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+		Tint(source, shadow, scale, pad, color);
+		ImageEffects.GaussianBlur(shadow, new Rectangle(0, 0, size.Width, size.Height), sigma / scale);
+		return shadow;
+	}
+
+	/// <summary>
+	/// The shadow of a filled <paramref name="path"/> in device pixels inside <paramref name="bounds"/> (its pixel box), as
+	/// <see cref="Create(Bitmap, float, GdiColor)"/> makes it of a bitmap. Only its coverage is blurred: a quarter of the work.
+	/// </summary>
+	public static Bitmap? Create(GraphicsPath path, Rectangle bounds, float sigma, GdiColor color)
+	{
+		sigma = Sigma(sigma);
+		if (!Fits(bounds.Width, bounds.Height, sigma))
+			return null;
+		var (size, scale, pad) = Layout(bounds.Width, bounds.Height, sigma);
+		var shadow = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+		using var graphics = SdmGraphics.CreateGraphics(shadow);
+		graphics.TranslateTransform(pad, pad);
+		graphics.ScaleTransform(1f / scale, 1f / scale);
+		graphics.TranslateTransform(-bounds.X, -bounds.Y);
+		ImageEffects.DropShadow(graphics, path, color, sigma, System.Drawing.PointF.Empty);
+		return shadow;
+	}
+
+	// The size a shadow is blurred at, with its margins; the resolution divisor; and the margin at that resolution.
+	static (Size Size, int Scale, int Pad) Layout(int width, int height, float sigma)
+	{
+		var scale = Scale(width, height, sigma);
 		var pad = (int)Ceiling(Pad(sigma), scale);
-		var width = (int)Ceiling(source.Width, scale) + 2 * pad;
-		var height = (int)Ceiling(source.Height, scale) + 2 * pad;
-		sigma /= scale;
-		var length = width * height;
-		var alpha = ArrayPool<float>.Shared.Rent(length);
-		var scratch = sigma > 0 ? ArrayPool<float>.Shared.Rent(length) : null;
-		var row = ArrayPool<byte>.Shared.Rent(Math.Max(width, source.Width) * 4);
+		return (new Size((int)Ceiling(width, scale) + 2 * pad, (int)Ceiling(height, scale) + 2 * pad), scale, pad);
+	}
+
+	// The alpha of the source in the shadow's color, inside the margins.
+	static void Tint(Bitmap source, Bitmap shadow, int scale, int pad, GdiColor color)
+	{
+		var columns = (int)Ceiling(source.Width, scale);
+		var coverage = ArrayPool<int>.Shared.Rent(columns);
+		var row = ArrayPool<int>.Shared.Rent(source.Width);
+		// The color at every coverage.
+		Span<int> tints = stackalloc int[256];
+		for (var i = 0; i < tints.Length; i++)
+		{
+			var a = i / 255f * color.A / 255f;
+			tints[i] = ((int)MathF.Round(255 * a) << 24) | ((int)MathF.Round(color.R * a) << 16) | ((int)MathF.Round(color.G * a) << 8) | (int)MathF.Round(color.B * a);
+		}
+		var data = source.LockBits(new Rectangle(0, 0, source.Width, source.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+		var target = shadow.LockBits(new Rectangle(pad, pad, shadow.Width - 2 * pad, shadow.Height - 2 * pad), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
 		try
 		{
-			Array.Clear(alpha, 0, length);
-			var data = source.LockBits(new Rectangle(0, 0, source.Width, source.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
-			try
+			for (var top = 0; top < source.Height; top += scale)
 			{
-				// Each blurred pixel covers scale × scale source pixels: their mean coverage.
-				var weight = 1f / (scale * scale);
-				for (var y = 0; y < source.Height; y++)
+				// Each pixel covers scale × scale source pixels: their mean coverage.
+				Array.Clear(coverage, 0, columns);
+				for (var y = top; y < Math.Min(top + scale, source.Height); y++)
 				{
-					Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, source.Width * 4);
-					var offset = (y / scale + pad) * width + pad;
-					if (scale == 1)
-					{
-						for (var x = 0; x < source.Width; x++)
-							alpha[offset + x] = row[x * 4 + 3];
-					}
-					else
-					{
-						for (var x = 0; x < source.Width; x++)
-							alpha[offset + x / scale] += row[x * 4 + 3] * weight;
-					}
+					Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, source.Width);
+					for (var x = 0; x < source.Width; x++)
+						coverage[scale == 1 ? x : x / scale] += (int)((uint)row[x] >> 24);
 				}
+				var pixels = scale * scale;
+				for (var x = 0; x < columns; x++)
+					coverage[x] = tints[(coverage[x] + pixels / 2) / pixels];
+				Marshal.Copy(coverage, 0, target.Scan0 + top / scale * target.Stride, columns);
 			}
-			finally
-			{
-				source.UnlockBits(data);
-			}
-			if (scratch is not null)
-			{
-				foreach (var box in Boxes(sigma))
-				{
-					BlurRows(alpha, scratch, width, height, box);
-					BlurColumns(scratch, alpha, width, height, box);
-				}
-			}
-			var shadow = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
-			var target = shadow.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
-			try
-			{
-				for (var y = 0; y < height; y++)
-				{
-					for (var x = 0; x < width; x++)
-					{
-						var a = Math.Clamp(alpha[y * width + x] * color.A / 255f, 0, 255) / 255f;
-						var i = x * 4;
-						row[i] = (byte)MathF.Round(color.B * a);
-						row[i + 1] = (byte)MathF.Round(color.G * a);
-						row[i + 2] = (byte)MathF.Round(color.R * a);
-						row[i + 3] = (byte)MathF.Round(255 * a);
-					}
-					Marshal.Copy(row, 0, target.Scan0 + y * target.Stride, width * 4);
-				}
-			}
-			finally
-			{
-				shadow.UnlockBits(target);
-			}
-			return shadow;
 		}
 		finally
 		{
-			ArrayPool<float>.Shared.Return(alpha);
-			if (scratch is not null)
-				ArrayPool<float>.Shared.Return(scratch);
-			ArrayPool<byte>.Shared.Return(row);
+			shadow.UnlockBits(target);
+			source.UnlockBits(data);
+			ArrayPool<int>.Shared.Return(coverage);
+			ArrayPool<int>.Shared.Return(row);
 		}
 	}
 
@@ -190,57 +188,4 @@ static class SdmShadow
 		device.Transform(toDevice);
 		return device;
 	}
-
-	/// <summary>Three box widths whose passes approximate a Gaussian of <paramref name="sigma"/> (Kovesi's method).</summary>
-	static int[] Boxes(float sigma)
-	{
-		const int n = 3;
-		var ideal = Math.Sqrt(12 * sigma * sigma / n + 1);
-		var lower = (int)Math.Floor(ideal);
-		if (lower % 2 == 0)
-			lower--;
-		var upper = lower + 2;
-		var m = (int)Math.Round((12 * sigma * sigma - n * lower * lower - 4 * n * lower - 3 * n) / (-4.0 * lower - 4));
-		var sizes = new int[n];
-		for (var i = 0; i < n; i++)
-			sizes[i] = i < m ? lower : upper;
-		return sizes;
-	}
-
-	static void BlurRows(float[] source, float[] target, int width, int height, int box)
-	{
-		var radius = box / 2;
-		for (var y = 0; y < height; y++)
-		{
-			var row = y * width;
-			var sum = 0f;
-			for (var x = -radius; x <= radius; x++)
-				sum += At(source, row, x, width);
-			for (var x = 0; x < width; x++)
-			{
-				target[row + x] = sum / box;
-				sum += At(source, row, x + radius + 1, width) - At(source, row, x - radius, width);
-			}
-		}
-	}
-
-	static void BlurColumns(float[] source, float[] target, int width, int height, int box)
-	{
-		var radius = box / 2;
-		for (var x = 0; x < width; x++)
-		{
-			var sum = 0f;
-			for (var y = -radius; y <= radius; y++)
-				sum += y >= 0 && y < height ? source[y * width + x] : 0;
-			for (var y = 0; y < height; y++)
-			{
-				target[y * width + x] = sum / box;
-				var add = y + radius + 1;
-				var remove = y - radius;
-				sum += (add < height ? source[add * width + x] : 0) - (remove >= 0 ? source[remove * width + x] : 0);
-			}
-		}
-	}
-
-	static float At(float[] values, int row, int x, int width) => x >= 0 && x < width ? values[row + x] : 0;
 }
