@@ -1,6 +1,8 @@
 # Your first app on iPhone
 
-[All targets](README.md)
+[![Watch the video](images/ios-video.jpg)](videos/ios.mp4)
+
+[Watch the video](videos/ios.mp4) · [All targets](README.md)
 
 ## What you need
 
@@ -23,6 +25,8 @@ Run the app in the iPhone simulator:
 ```bash
 dotnet build -t:Run -f net10.0-ios
 ```
+
+![The app running](images/ios-order.png)
 
 ## Give it to others
 
