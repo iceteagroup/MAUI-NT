@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FirstApp.MainPage"
+             Title="Coffee order">
+
+	<ScrollView>
+		<VerticalStackLayout Padding="16" Spacing="6">
+			<Label Text="Your name" />
+			<Entry x:Name="NameEntry" />
+
+			<Label Text="Drink" Margin="0,8,0,0" />
+			<Picker x:Name="DrinkPicker">
+				<Picker.Items>
+					<x:String>Espresso</x:String>
+					<x:String>Cappuccino</x:String>
+					<x:String>Latte</x:String>
+					<x:String>Filter coffee</x:String>
+				</Picker.Items>
+			</Picker>
+
+			<Label Text="Size" Margin="0,8,0,0" />
+			<HorizontalStackLayout Spacing="8">
+				<RadioButton x:Name="SmallRadioButton" GroupName="Size" Content="Small" />
+				<RadioButton x:Name="MediumRadioButton" GroupName="Size" Content="Medium" IsChecked="True" />
+				<RadioButton x:Name="LargeRadioButton" GroupName="Size" Content="Large" />
+			</HorizontalStackLayout>
+
+			<HorizontalStackLayout Spacing="8">
+				<CheckBox x:Name="MilkCheckBox" />
+				<Label Text="Add milk" VerticalOptions="Center" />
+			</HorizontalStackLayout>
+
+			<Button Text="Place order" Margin="0,12,0,0" Clicked="OnPlaceOrder" />
+		</VerticalStackLayout>
+	</ScrollView>
+
+</ContentPage>

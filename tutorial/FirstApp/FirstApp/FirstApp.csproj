@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>
+		<!-- iPhone apps build on a Mac only: elsewhere the project builds without that target. -->
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
+		<!-- Runs on this .NET or, where it is not installed, on any newer one. -->
+		<RollForward>Major</RollForward>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<RootNamespace>FirstApp</RootNamespace>
+
+		<!-- The app on Android and iOS: MAUI NT generates the launcher activity and the application delegate. -->
+		<ApplicationTitle>FirstApp</ApplicationTitle>
+		<ApplicationId>com.companyname.firstapp</ApplicationId>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="IceTeaGroup.MAUI-NT" Version="*-*" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Theme files (ThemeMode="Themes/<name>.theme.json"): next to the application. -->
+		<None Update="Themes/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+</Project>
