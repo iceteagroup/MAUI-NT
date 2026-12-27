@@ -16,6 +16,11 @@
   </ItemGroup>
   <ItemGroup Condition="'$(_MauiNtTargetPlatform)' == 'ios'">
     <Reference Include="$(MauiNtPackageDirectory)backends/ios/MauiNt.Platform.iOS.dll" />
+    <!--
+      The scene life cycle (apps built with the iOS 27 SDK must have it), merged into the application's Info.plist unless
+      it has a scene manifest itself. MauiNtSceneManifest=false leaves it out.
+    -->
+    <PartialAppManifest Include="$(MSBuildThisFileDirectory)MauiNt.iOS.plist" Overwrite="false" Condition="'$(MauiNtSceneManifest)' != 'false'" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(RuntimeIdentifier)' == 'browser-wasm'">
     <Reference Include="$(MauiNtPackageDirectory)backends/browser/MauiNt.Platform.Browser.dll" />
