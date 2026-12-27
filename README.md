@@ -15,6 +15,10 @@ compatibility renderers). MAUI NT draws with [System.Drawing.Managed](https://gi
 on the NT platform backends, like its siblings [WinForms-NT](https://winforms-nt.org) and [WPF-NT](https://wpf-nt.org),
 with which it shares the fluent markup methods and the device modules behind MAUI's `Device` class.
 
+<p align="center">
+<a href="https://maui-nt.org"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/infographic/infographic-dark.svg"><img src="docs/images/infographic/infographic-light.svg" alt="MAUI-NT, New Technology for .NET MAUI. Every control is drawn, on every platform, Linux and the browser included, with the same XAML, startup code and Essentials. New ways to build: fluent C#, Reactor components, an MCP server for AI agents and a visual designer for Visual Studio, VS Code and Rider. Modern controls: charts, Kanban, planning, dashboards, chat and maps. Six theme families. Its drawing engine draws a 4K window 4.5x as fast as SkiaSharp on Linux. In any browser: as WebAssembly, or running on a server. Every platform: Windows, Linux, macOS, Android, iOS and the browser. Free and open source, MIT license." width="100%"></picture></a>
+</p>
+
 Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/packages/IceTeaGroup.MAUI-NT). The plan and progress: [docs/PLAN.md](docs/PLAN.md).
 
 ![The gallery's business controls](docs/images/modern/business.png)
