@@ -209,18 +209,20 @@ public partial class ChatBox
 	protected override void OnParentSet()
 	{
 		base.OnParentSet();
-		NtTheme.Changed -= OnThemeChanged;
+		Theme.Active = false;
 		if (Application.Current is { } app)
 			app.RequestedThemeChanged -= OnRequestedThemeChanged;
 		if (Parent is null)
 			return;
-		NtTheme.Changed += OnThemeChanged;
+		Theme.Active = true;
 		if (Application.Current is { } current)
 			current.RequestedThemeChanged += OnRequestedThemeChanged;
 		OnLookChanged();
 	}
 
-	void OnThemeChanged(object? sender, EventArgs e) => Dispatcher.Dispatch(OnLookChanged);
+	ThemeSubscription? _theme;
+
+	ThemeSubscription Theme => _theme ??= new ThemeSubscription(this, static view => ((ChatBox)view).OnLookChanged());
 
 	void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) => Dispatcher.Dispatch(OnLookChanged);
 
