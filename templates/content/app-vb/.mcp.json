@@ -4,6 +4,10 @@
       "type": "stdio",
       "command": "maui-nt",
       "args": [ "mcp" ]
+    },
+    "maui-nt-docs": {
+      "type": "http",
+      "url": "https://maui-nt.org/mcp"
     }
   }
 }
