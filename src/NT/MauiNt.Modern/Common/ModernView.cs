@@ -180,19 +180,21 @@ public abstract partial class ModernView : GraphicsView, IDrawable
 		base.OnParentSet();
 		if (Parent is not null)
 		{
-			NtTheme.Changed += OnThemeChanged;
+			Theme.Active = true;
 			if (Application.Current is { } app)
 				app.RequestedThemeChanged += OnRequestedThemeChanged;
 		}
 		else
 		{
-			NtTheme.Changed -= OnThemeChanged;
+			Theme.Active = false;
 			if (Application.Current is { } app)
 				app.RequestedThemeChanged -= OnRequestedThemeChanged;
 		}
 	}
 
-	void OnThemeChanged(object? sender, EventArgs e) => Dispatcher.Dispatch(Refresh);
+	ThemeSubscription? _theme;
+
+	ThemeSubscription Theme => _theme ??= new ThemeSubscription(this, static view => ((ModernView)view).Refresh());
 
 	void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) => Dispatcher.Dispatch(Refresh);
 
