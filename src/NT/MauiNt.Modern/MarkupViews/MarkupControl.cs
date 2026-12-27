@@ -544,20 +544,20 @@ public abstract partial class MarkupControl : ContentView
 	protected override void OnParentSet()
 	{
 		base.OnParentSet();
-		NtTheme.Changed -= OnThemeChanged;
-		MgFonts.FontsChanged -= OnThemeChanged;
+		Theme.Active = false;
 		if (Application.Current is { } app)
 			app.RequestedThemeChanged -= OnRequestedThemeChanged;
 		if (Parent is null)
 			return;
-		NtTheme.Changed += OnThemeChanged;
-		MgFonts.FontsChanged += OnThemeChanged;
+		Theme.Active = true;
 		if (Application.Current is { } current)
 			current.RequestedThemeChanged += OnRequestedThemeChanged;
 		UpdateView();
 	}
 
-	void OnThemeChanged(object? sender, EventArgs e) => Dispatcher.Dispatch(UpdateView);
+	ThemeSubscription? _theme;
+
+	ThemeSubscription Theme => _theme ??= new ThemeSubscription(this, static view => ((MarkupControl)view).UpdateView(), fonts: true);
 
 	void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) => Dispatcher.Dispatch(UpdateView);
 
