@@ -70,8 +70,10 @@ for tfm in $tfms; do
   done
 done
 
-# The XAML build tasks and generators (no platform folders, no AOT profiles).
+# The XAML build tasks and generators (no platform folders).
 find "$root/.buildtasks" -maxdepth 1 -type f \( -name '*.dll' -o -name '*.props' -o -name '*.targets' \) -exec cp {} "$stage/buildTasks/" \;
+# The profiles Android's Release builds compile ahead of time with (AndroidAotProfile in Microsoft.Maui.Controls.targets).
+cp "$root/src/Controls/src/Build.Tasks/nuget/buildTransitive/netstandard2.0/"*.aotprofile "$stage/buildTasks/"
 
 # The SDK and the package's build files.
 cp "$root/eng/NT/sdk/Sdk/"* "$stage/Sdk/"

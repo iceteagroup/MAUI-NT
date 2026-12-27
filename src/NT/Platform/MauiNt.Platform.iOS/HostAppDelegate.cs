@@ -19,8 +19,8 @@ namespace MauiNt.Platform.iOS;
 /// memory warning drops the frames of hidden windows.
 /// </summary>
 /// <remarks>
-/// The application uses the application delegate's lifecycle (no scene manifest in Info.plist): one window, the whole
-/// screen (or the app's area in Split View, Slide Over and Stage Manager). Derive from this class, register it
+/// The application has one window, in one scene (the package adds the scene manifest to Info.plist, see
+/// <see cref="HostSceneDelegate"/>; without one, the application delegate's lifecycle): the whole screen (or the app's area in Split View, Slide Over and Stage Manager). Derive from this class, register it
 /// (<c>[Register("AppDelegate")]</c>) and start it with <c>UIApplication.Main(args, null, typeof(AppDelegate))</c>.
 /// </remarks>
 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -53,11 +53,9 @@ public abstract class HostAppDelegate : UIApplicationDelegate
     /// <inheritdoc/>
     public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions)
     {
-        var window = new UIWindow(UIScreen.MainScreen.Bounds);
+        bool scenes = HostSceneDelegate.IsEnabled;
         var controller = new NtViewController();
         ViewController = controller;
-        Window = window;
-        window.RootViewController = controller;
         IosHostView view = controller.HostView;
         HostView = view;
 
@@ -79,8 +77,56 @@ public abstract class HostAppDelegate : UIApplicationDelegate
             s_started = true;
             platform.StartUiThread(RunApplication);
         };
-        window.MakeKeyAndVisible();
+        if (scenes)
+        {
+            // The scene shows the window. When iOS launches the application in the background (a push) there may be none:
+            // the view gets its size without it.
+            NSTimer.CreateScheduledTimer(1, false, _ =>
+            {
+                if (!s_started)
+                {
+                    view.SetNeedsLayout();
+                    view.LayoutIfNeeded();
+                }
+            });
+        }
+        else
+        {
+            Show(new UIWindow(UIScreen.MainScreen.Bounds));
+        }
+
         return true;
+    }
+
+    /// <summary>The scene connected: the window with the view, in it (again, when iOS had released the scene).</summary>
+    internal UIWindow ShowInScene(UIWindowScene scene)
+    {
+        if (Window is { } previous)
+        {
+            previous.RootViewController = null;
+        }
+
+        return Show(new UIWindow(scene));
+    }
+
+    private UIWindow Show(UIWindow window)
+    {
+        Window = window;
+        window.RootViewController = ViewController;
+        window.MakeKeyAndVisible();
+        return window;
+    }
+
+    /// <summary>The scene of the application's window (the scene life cycle): <see cref="HostSceneDelegate"/>.</summary>
+    public override UISceneConfiguration GetConfiguration(UIApplication application, UISceneSession connectingSceneSession, UISceneConnectionOptions options)
+    {
+        UISceneConfiguration configuration = connectingSceneSession.Configuration;
+        if (configuration.DelegateClass is not null)
+        {
+            return configuration; // the application's own scene manifest names a scene delegate
+        }
+
+        return new UISceneConfiguration("Default", connectingSceneSession.Role) { DelegateType = typeof(HostSceneDelegate) };
     }
 
     /// <summary>

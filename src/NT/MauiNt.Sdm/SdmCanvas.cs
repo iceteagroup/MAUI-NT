@@ -344,9 +344,9 @@ public sealed class SdmCanvas : ICanvas
 		Bitmap? cast;
 		Bitmap? owned = null;
 		if (cache)
-			cast = SdmShadowCache.Shared.GetOrCreate(device, bounds, sigma, color, () => Cast(device, bounds, sigma, color));
+			cast = SdmShadowCache.Shared.GetOrCreate(device, bounds, sigma, color, () => SdmShadow.Create(device, bounds, sigma, color));
 		else
-			cast = owned = Cast(device, bounds, sigma, color);
+			cast = owned = SdmShadow.Create(device, bounds, sigma, color);
 		if (cast is null)
 			return;
 		try
@@ -360,19 +360,6 @@ public sealed class SdmCanvas : ICanvas
 		{
 			owned?.Dispose();
 		}
-	}
-
-	// The blurred, tinted coverage of a device path inside its pixel box.
-	static Bitmap? Cast(GraphicsPath device, Rectangle bounds, float sigma, GdiColor color)
-	{
-		using var coverage = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-		using (var graphics = SdmGraphics.CreateGraphics(coverage))
-		{
-			graphics.TranslateTransform(-bounds.X, -bounds.Y);
-			using var black = new SolidBrush(GdiColor.Black);
-			graphics.FillPath(black, device);
-		}
-		return SdmShadow.Create(coverage, sigma, color);
 	}
 
 	Brush CreateBrush(GraphicsPath shape)
