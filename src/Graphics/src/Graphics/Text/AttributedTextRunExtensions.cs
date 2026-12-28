@@ -127,9 +127,9 @@ namespace Microsoft.Maui.Graphics.Text
 					var start1 = first.Start;
 					var length1 = second.Start - first.Start;
 					var start2 = start1 + length1;
-					var length2 = second.Length;
-					var start3 = start2 + length2;
-					var length3 = Math.Max(first.Length, second.Length) - (length1 + length2);
+					var start3 = Math.Min(first.GetEnd(), second.GetEnd());
+					var length2 = start3 - start2;
+					var length3 = Math.Max(first.GetEnd(), second.GetEnd()) - start3;
 
 					intersections.Add(new AttributedTextRun(start1, length1, first.Attributes));
 					intersections.Add(new AttributedTextRun(start2, length2, combined));
@@ -140,9 +140,9 @@ namespace Microsoft.Maui.Graphics.Text
 					var start1 = second.Start;
 					var length1 = first.Start - second.Start;
 					var start2 = start1 + length1;
-					var length2 = first.Length;
-					var start3 = start2 + length2;
-					var length3 = Math.Max(first.Length, second.Length) - (length1 + length2);
+					var start3 = Math.Min(first.GetEnd(), second.GetEnd());
+					var length2 = start3 - start2;
+					var length3 = Math.Max(first.GetEnd(), second.GetEnd()) - start3;
 
 					intersections.Add(new AttributedTextRun(start1, length1, second.Attributes));
 					intersections.Add(new AttributedTextRun(start2, length2, combined));
