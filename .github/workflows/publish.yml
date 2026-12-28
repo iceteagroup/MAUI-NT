@@ -49,6 +49,14 @@ on:
         description: SHA-256 of that zip (required with ios-backend-url)
         type: string
         default: ''
+      ai-package-url:
+        description: IceTeaGroup.MAUI-NT.AI packed on another Mac (when GitHub has no macOS runner) - HTTPS URL of the .nupkg, built from this commit with the version input; use with ios-backend-url (empty - no AI package from outside)
+        type: string
+        default: ''
+      ai-package-sha256:
+        description: SHA-256 of that .nupkg (required with ai-package-url)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -121,6 +129,30 @@ jobs:
           name: maui-nt-ios-backend
           path: artifacts/ios-backend
           retention-days: 3
+
+      # In this first job, because the URL may be a signed link that expires within minutes.
+      - name: Device.AI package built on another Mac
+        if: inputs.ai-package-url != ''
+        env:
+          URL: ${{ inputs.ai-package-url }}
+          SHA256: ${{ inputs.ai-package-sha256 }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [ -n "$SHA256" ] && [ -n "$VERSION" ] || { echo "::error::ai-package-url needs ai-package-sha256 and version"; exit 1; }
+          mkdir -p artifacts/ai-package
+          f="artifacts/ai-package/IceTeaGroup.MAUI-NT.AI.$VERSION.nupkg"
+          curl -fsSL -o "$f" "$URL"
+          echo "$SHA256  $f" | sha256sum -c -
+          unzip -p "$f" IceTeaGroup.MAUI-NT.AI.nuspec | grep -F "<version>$VERSION</version>"
+          unzip -l "$f"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.ai-package-url != ''
+        with:
+          name: MAUI-NT-AI-${{ inputs.version }}
+          path: artifacts/ai-package
+          retention-days: 14
 
   package:
     name: Build and pack
@@ -277,7 +309,7 @@ jobs:
     name: Device.AI (IceTeaGroup.MAUI-NT.AI)
     needs: package
     # Its iOS part needs Xcode: skipped when the iOS backend was built on another Mac (the AI package keeps its last version).
-    if: inputs.ios-backend-url == ''
+    if: inputs.ios-backend-url == '' && inputs.ai-package-url == ''
     runs-on: macos-15-intel  # macOS arm64 runners had no capacity on 2026-12-21/22; this image has Xcode 26 too
     timeout-minutes: 45
     steps:
@@ -339,7 +371,7 @@ jobs:
           path: packages
 
       - uses: actions/download-artifact@v4
-        if: ${{ needs.ai.result == 'success' }}
+        if: ${{ needs.ai.result == 'success' || inputs.ai-package-url != '' }}
         with:
           name: MAUI-NT-AI-${{ needs.package.outputs.version }}
           path: packages
