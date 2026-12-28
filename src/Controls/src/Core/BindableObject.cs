@@ -683,7 +683,12 @@ namespace Microsoft.Maui.Controls
 			}
 
 			if (property.CoerceValue != null)
+			{
+				object requested = value;
 				value = property.CoerceValue(this, value);
+				if (read != null)
+					read.IsCoerced = !property.KeepsSourceValue && !Equals(value, requested);
+			}
 
 			BindablePropertyContext context = GetOrCreateContext(property);
 
@@ -791,6 +796,14 @@ namespace Microsoft.Maui.Controls
 			}
 			else
 			{
+				// The target already had the coerced value, but the source doesn't (dotnet/maui#42276)
+				if (!silent && read != null && read.IsCoerced && !currentlyApplying && ReferenceEquals(read.Binding, binding))
+				{
+					_applying = true;
+					binding.ApplyBack(read);
+					_applying = false;
+				}
+
 				OnBindablePropertySet(property, original, value, !sameValue, false);
 			}
 		}

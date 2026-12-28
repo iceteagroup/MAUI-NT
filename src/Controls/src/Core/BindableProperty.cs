@@ -253,6 +253,17 @@ namespace Microsoft.Maui.Controls
 
 		internal CreateDefaultValueDelegate DefaultValueCreator { get; }
 
+		// Whether CoerceValue gives what the control can show for now, not the value the source should have: a Picker's index
+		// before its items, IsEnabled while the parent is disabled. A TwoWay binding doesn't write it back when the target
+		// already had it (dotnet/maui#42276).
+		internal bool KeepsSourceValue { get; private set; }
+
+		internal BindableProperty KeepSourceValue()
+		{
+			KeepsSourceValue = true;
+			return this;
+		}
+
 		internal BindingPropertyChangedDelegate PropertyChanged { get; private set; }
 
 		internal BindingPropertyChangingDelegate PropertyChanging { get; private set; }

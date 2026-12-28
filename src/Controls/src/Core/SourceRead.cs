@@ -21,6 +21,12 @@ namespace Microsoft.Maui.Controls
 
 		public BindingBase Binding { get; }
 
+		/// <summary>
+		/// Whether the target coerced the value to another one that is final. It then goes back even when the target already
+		/// had it and nothing changes (dotnet/maui#42276).
+		/// </summary>
+		public bool IsCoerced { get; set; }
+
 		public bool IsCurrent(bool found, object value) => found == _found && (!found || Equals(value, _value));
 
 		public bool IsSourceValue(object value) => _found && Equals(value, _value);
