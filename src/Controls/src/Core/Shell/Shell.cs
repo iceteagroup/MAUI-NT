@@ -2025,7 +2025,11 @@ namespace Microsoft.Maui.Controls
 			if (!shell.Items.Contains(shellItem))
 				shell.Items.Add(shellItem);
 
+			// An item without visible sections has nothing to navigate to yet
 			var shellSection = shellItem.CurrentItem;
+			if (shellSection is null)
+				return;
+
 			var shellContent = shellSection.CurrentItem;
 			var stack = shellSection.Stack;
 			shell._navigationManager.ProposeNavigationOutsideGotoAsync(ShellNavigationSource.ShellItemChanged, shellItem, shellSection, shellContent, stack, false, true);
