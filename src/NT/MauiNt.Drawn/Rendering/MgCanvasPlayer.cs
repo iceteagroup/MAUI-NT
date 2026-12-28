@@ -27,7 +27,7 @@ public sealed class MgCanvasPlayer
 		Picture,
 	}
 
-	readonly record struct Frame(FrameKind Kind, RenderMatrix Matrix, RenderMatrix Base, float Alpha, RenderColorFilter? Filter);
+	readonly record struct Frame(FrameKind Kind, RenderMatrix Matrix, RenderMatrix Base, float Alpha, RenderColorFilter? Filter, bool Collapsed);
 
 	readonly ICanvas _canvas;
 	readonly IMgPlatformCanvas? _platform;
@@ -37,6 +37,9 @@ public sealed class MgCanvasPlayer
 	float _alpha = 1;
 	// The color filter of the layer being drawn (a tinted vector icon): each color in it is filtered.
 	RenderColorFilter? _filter;
+	// Inside a transform that leaves no area (a view with ScaleY 0, as at the end of a collapse animation): nothing in it
+	// can be seen, and a canvas need not take a matrix without an inverse. The canvas keeps the transform it had.
+	bool _collapsed;
 
 	public MgCanvasPlayer(ICanvas canvas, IMgPlatformCanvas? platform = null)
 	{
@@ -63,11 +66,13 @@ public sealed class MgCanvasPlayer
 
 	void PlayOp(DrawOp op)
 	{
+		if (_collapsed && op is not (SaveOp or RestoreOp or SaveLayerOp or ConcatOp or SetMatrixOp))
+			return;
 		switch (op)
 		{
 			case SaveOp:
 				_canvas.SaveState();
-				_frames.Add(new Frame(FrameKind.Save, _matrix, _base, _alpha, _filter));
+				_frames.Add(new Frame(FrameKind.Save, _matrix, _base, _alpha, _filter, _collapsed));
 				break;
 			case RestoreOp:
 				Restore();
@@ -114,10 +119,10 @@ public sealed class MgCanvasPlayer
 		var opacity = paint is null ? 1f : paint.Color.Alpha / 255f;
 		var blend = paint?.BlendMode ?? RenderBlendMode.SrcOver;
 		var shadow = paint?.ImageFilter is RenderDropShadowFilter filter ? ToDevice(filter) : null;
-		var frame = new Frame(FrameKind.Layer, _matrix, _base, _alpha, _filter);
+		var frame = new Frame(FrameKind.Layer, _matrix, _base, _alpha, _filter, _collapsed);
 		_filter = paint?.ColorFilter ?? _filter;
 		var plain = opacity >= 1 && blend == RenderBlendMode.SrcOver && shadow is null;
-		if (!plain && _platform is not null && _platform.BeginLayer(_canvas, layer.Bounds, opacity, blend, shadow))
+		if (!plain && !_collapsed && _platform is not null && _platform.BeginLayer(_canvas, layer.Bounds, opacity, blend, shadow))
 		{
 			_frames.Add(frame with { Kind = FrameKind.PlatformLayer });
 			return;
@@ -141,14 +146,21 @@ public sealed class MgCanvasPlayer
 		_base = frame.Base;
 		_alpha = frame.Alpha;
 		_filter = frame.Filter;
+		_collapsed = frame.Collapsed;
 	}
 
 	void Concat(RenderMatrix matrix)
 	{
-		if (matrix.IsIdentity)
+		if (matrix.IsIdentity || _collapsed)
 			return;
+		var combined = _matrix.PreConcat(matrix);
+		if (!combined.IsInvertible)
+		{
+			_collapsed = true;
+			return;
+		}
 		ConcatenateTransform(matrix.ToMatrix3x2());
-		_matrix = _matrix.PreConcat(matrix);
+		_matrix = combined;
 	}
 
 	void ConcatenateTransform(System.Numerics.Matrix3x2 matrix)
@@ -162,8 +174,10 @@ public sealed class MgCanvasPlayer
 	{
 		if (!_matrix.TryInvert(out var inverse))
 			return;
+		_collapsed = false;
 		Concat(inverse.PreConcat(target));
-		_matrix = target;
+		if (!_collapsed)
+			_matrix = target;
 	}
 
 	void Clip(ClipOp clip)
@@ -382,7 +396,7 @@ public sealed class MgCanvasPlayer
 	void DrawPicture(RenderPicture picture)
 	{
 		_canvas.SaveState();
-		_frames.Add(new Frame(FrameKind.Picture, _matrix, _base, _alpha, _filter));
+		_frames.Add(new Frame(FrameKind.Picture, _matrix, _base, _alpha, _filter, _collapsed));
 		var depth = _frames.Count;
 		_base = _matrix;
 		PlayOps(picture.Ops);
