@@ -430,6 +430,37 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			Assert.Equal(7d, vm.Amount);
 		}
 
+		[Fact]
+		public void AClampedFallbackValueIsNotWrittenToTheSource()
+		{
+			var source = new Dictionary<string, double>();
+			var slider = new Slider { Maximum = 2, Minimum = 1, BindingContext = source };
+			slider.SetBinding(Slider.ValueProperty, new Binding("[missing]", BindingMode.TwoWay) { FallbackValue = 0d });
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Empty(source);
+		}
+
+		internal class NullableViewModel
+		{
+			public double? Amount { get; set; }
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void AClampedTargetNullValueIsNotWrittenToTheSource(bool compiled)
+		{
+			var vm = new NullableViewModel();
+			var slider = new Slider { Maximum = 2, Minimum = 1, BindingContext = vm };
+			slider.SetBinding(Slider.ValueProperty, compiled
+				? Binding.Create(static (NullableViewModel m) => m.Amount, BindingMode.TwoWay, targetNullValue: 0d)
+				: new Binding(nameof(NullableViewModel.Amount), BindingMode.TwoWay) { TargetNullValue = 0d });
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Null(vm.Amount);
+		}
+
 		class StateViewModel : INotifyPropertyChanged
 		{
 			object _value;

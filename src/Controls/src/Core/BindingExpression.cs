@@ -173,6 +173,8 @@ namespace Microsoft.Maui.Controls
 				if (found || part.IsSelf)
 				{
 					value = Binding.GetSourceValue(value, property.ReturnType);
+					if (newRead != null && value != null && ReferenceEquals(value, Binding.TargetNullValue))
+						newRead.IsSubstitute = true;
 				}
 				else
 					value = Binding.FallbackValue ?? property.GetDefaultValue(target);

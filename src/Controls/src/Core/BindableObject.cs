@@ -687,7 +687,7 @@ namespace Microsoft.Maui.Controls
 				object requested = value;
 				value = property.CoerceValue(this, value);
 				if (read != null)
-					read.IsCoerced = !property.KeepsSourceValue && !Equals(value, requested);
+					read.IsCoerced = !property.KeepsSourceValue && !read.IsSubstitute && !Equals(value, requested);
 			}
 
 			BindablePropertyContext context = GetOrCreateContext(property);
