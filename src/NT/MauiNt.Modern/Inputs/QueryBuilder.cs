@@ -76,6 +76,7 @@ public class QueryBuilder : ContentView, IAutomationActions, IAutomationData
 	readonly VerticalStackLayout _rows = new() { Spacing = 8 };
 	readonly SegmentedButton _match = new() { AutomationId = "QueryMatch" };
 	readonly Label _summary = new() { FontSize = 12, Opacity = 0.75, LineBreakMode = LineBreakMode.WordWrap };
+	readonly ObservableCollection<FilterField> _fields = [];
 	bool _matchAll = true;
 	bool _building;
 
@@ -91,7 +92,7 @@ public class QueryBuilder : ContentView, IAutomationActions, IAutomationData
 			_matchAll = _match.SelectedIndex == 0;
 			Changed();
 		};
-		var add = new Button { Text = "+ Add condition", HorizontalOptions = LayoutOptions.Start, AutomationId = "QueryAdd" };
+		var add = new Button { Text = "+ Add condition", HorizontalOptions = LayoutOptions.Start, AutomationId = "QueryAdd", IsEnabled = false };
 		add.Clicked += (s, e) => AddCondition();
 		var clear = new Button { Text = "Clear", HorizontalOptions = LayoutOptions.Start };
 		clear.Clicked += (s, e) => Clear();
@@ -107,10 +108,16 @@ public class QueryBuilder : ContentView, IAutomationActions, IAutomationData
 			},
 		};
 		Conditions.CollectionChanged += (s, e) => Rebuild();
+		_fields.CollectionChanged += (s, e) =>
+		{
+			add.IsEnabled = _fields.Count > 0;
+			if (Conditions.Count > 0)
+				Rebuild();
+		};
 	}
 
-	/// <summary>The fields offered.</summary>
-	public IList<FilterField> Fields { get; } = new List<FilterField>();
+	/// <summary>The fields offered. They can come after the conditions: a condition has no row and no effect while there are none.</summary>
+	public IList<FilterField> Fields => _fields;
 
 	/// <summary>The conditions.</summary>
 	public ObservableCollection<FilterCondition> Conditions { get; } = [];
@@ -178,7 +185,7 @@ public class QueryBuilder : ContentView, IAutomationActions, IAutomationData
 	{
 		_building = true;
 		_rows.Clear();
-		foreach (var condition in Conditions)
+		foreach (var condition in _fields.Count == 0 ? [] : Conditions)
 			_rows.Add(Row(condition));
 		_building = false;
 		Changed();
