@@ -88,6 +88,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Controls/src/Core/Layout/FlexLayout.cs` (`MeasureNestedLayouts`) | a nested `FlexLayout` is measured | dotnet/maui#42320: with a size of its own it was arranged as 0 x 0, in the wrong place and without its background |
 | `src/Core/tests/UnitTests/{LocalizationTests.cs,Handlers/ExternalBackendTargetFrameworkTests.cs}` | deleted | they test the iOS renderers' localized strings and the native target frameworks |
 | `src/Graphics/src/Graphics/PathF.cs` (`Equals`) | false for an object that is not a `PathF` | dotnet/maui#42290 |
+| `src/Graphics/src/Graphics/PathF.cs` (`Reverse`) | reverses figure by figure and segment by segment | dotnet/maui#42416: arcs and open figures came out wrong |
 | `src/Controls/tests/SourceGen.UnitTests/{SourceGen.UnitTests.csproj,SourceGeneratorDriver.cs}` | no BlazorWebView reference | BlazorWebView removed |
 | `src/Controls/tests/SourceGen.UnitTests/InitializeComponent/UnresolvedType.cs` (`UnresolvedWithClrNamespace`), `XamlHotReloadCrossProjectIsolationTests.cs` (`BlazorPatchDoesNotLeakIntoPlainProjectWithSameAssemblyName`) | test removed | they compile BlazorWebView pages |
 | `src/Controls/src/Core/BindableLayout/BindableLayout.cs` | `EmptyViewTemplate` can be a `DataTemplateSelector` | dotnet/maui#40807; upstream has it after 11.0.20 (dotnet/maui#40877) |
