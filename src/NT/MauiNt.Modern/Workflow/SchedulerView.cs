@@ -75,10 +75,10 @@ public partial class SchedulerView : ModernView
 	/// <summary>Gets or sets the days shown.</summary>
 	public SchedulerViewMode Mode { get => (SchedulerViewMode)GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
 
-	/// <summary>Gets or sets the first hour shown.</summary>
+	/// <summary>Gets or sets the first hour shown, from 0 to 23. The view begins at the nearest one for any other value.</summary>
 	public int FirstHour { get => (int)GetValue(FirstHourProperty); set => SetValue(FirstHourProperty, value); }
 
-	/// <summary>Gets or sets the hour the view ends at.</summary>
+	/// <summary>Gets or sets the hour the view ends at, up to 24. At least one hour is shown.</summary>
 	public int LastHour { get => (int)GetValue(LastHourProperty); set => SetValue(LastHourProperty, value); }
 
 	/// <summary>Gets or sets the height of an hour.</summary>
@@ -109,7 +109,10 @@ public partial class SchedulerView : ModernView
 		}
 	}
 
-	int Hours => Math.Max(1, LastHour - FirstHour);
+	// The hours shown: those the day has. The two properties keep what they were set to, so their order doesn't matter.
+	int FirstShown => Math.Clamp(FirstHour, 0, 23);
+
+	int Hours => Math.Clamp(LastHour, FirstShown + 1, 24) - FirstShown;
 
 	protected override Size MeasureContent(double widthConstraint, double heightConstraint) =>
 		new(Math.Max(GutterWidth + Days.Count * 120, double.IsInfinity(widthConstraint) ? 0 : widthConstraint), HeaderHeight + Hours * HourHeight + 1);
@@ -174,7 +177,7 @@ public partial class SchedulerView : ModernView
 				canvas.StrokeDashPattern = [2, 3];
 				canvas.DrawLine(bounds.X + GutterWidth, y + hour / 2, bounds.Right, y + hour / 2);
 				canvas.StrokeDashPattern = null;
-				var label = new DateTime(2000, 1, 1, FirstHour + h, 0, 0).ToString("t", CultureInfo.CurrentCulture);
+				var label = new DateTime(2000, 1, 1, FirstShown + h, 0, 0).ToString("t", CultureInfo.CurrentCulture);
 				DrawText(canvas, label, bounds.X, y - 7, 10.5f, muted, align: HorizontalAlignment.Right, width: GutterWidth - 10, height: 14, monospace: true);
 			}
 		}
@@ -200,8 +203,8 @@ public partial class SchedulerView : ModernView
 			var dayEvents = Events.Where(e => e.Start.Date == day && e.End > e.Start);
 			foreach (var (e, lane, lanes) in Lay(dayEvents))
 			{
-				var startHours = Math.Max(0, (e.Start - day).TotalHours - FirstHour);
-				var endHours = Math.Min(Hours, (e.End - day).TotalHours - FirstHour);
+				var startHours = Math.Max(0, (e.Start - day).TotalHours - FirstShown);
+				var endHours = Math.Min(Hours, (e.End - day).TotalHours - FirstShown);
 				if (endHours <= 0 || startHours >= Hours)
 					continue;
 				var laneWidth = (columnWidth - 6) / lanes;
@@ -233,7 +236,7 @@ public partial class SchedulerView : ModernView
 			// Now.
 			if (isToday)
 			{
-				var nowHours = (DateTime.Now - day).TotalHours - FirstHour;
+				var nowHours = (DateTime.Now - day).TotalHours - FirstShown;
 				if (nowHours >= 0 && nowHours <= Hours)
 				{
 					var y = top + (float)(nowHours * hour);
@@ -264,7 +267,7 @@ public partial class SchedulerView : ModernView
 		if (day >= 0 && day < days.Count)
 		{
 			var halfHours = Math.Floor((point.Y - HeaderHeight) / (HourHeight / 2));
-			var time = days[day].AddHours(FirstHour).AddMinutes(Math.Max(0, halfHours) * 30);
+			var time = days[day].AddHours(FirstShown).AddMinutes(Math.Max(0, halfHours) * 30);
 			SelectedEvent = null;
 			SlotClicked?.Invoke(this, new SchedulerSlotEventArgs(time));
 		}
