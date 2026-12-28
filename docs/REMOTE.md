@@ -111,6 +111,9 @@ each remote client gives the script, so each stack flings as it does on the desk
   finger was faster than 300 units a second, else to the nearest, with the curve of the desktop's snap, and sends the steps
   as a fling's. The server settles on that page 400 ms after the last step. A looping carousel's position goes on past its
   last item for the page (`MgItemsView.PageOffset`), where the view itself starts over.
+- **A dragged scroll bar.** An area says where the thumbs of the scroll bars it shows are and where they run
+  (`PageScrollArea.Bars`): the page moves the thumb with the mouse and the content with it, at the same share of the track.
+  A `SEQ` event (25) after the mouse move numbers it. The scroll views take no scroll keys, so there are none to predict.
 - **The focused editor on a phone or tablet** lies under the browser's own text field, which scrolls by itself, at once: the
   page moves the editor's pixels to the field's position (`onTextScroll`) and sends it (`TEXTSCROLL`, numbered); the server's
   position goes to the field only after it rested for a second (`MIRROR_REST_MS`).

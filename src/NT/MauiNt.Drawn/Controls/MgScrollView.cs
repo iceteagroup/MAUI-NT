@@ -278,6 +278,7 @@ public class MgScrollView : MgView, IMgPageScroll
 	bool IMgPageScroll.TurnsWheel => TurnsWheel;
 	double IMgPageScroll.SnapLength => SnapLength;
 	IEnumerable<Rect> IMgPageScroll.VisibleBars => VisibleBars;
+	IEnumerable<(bool Vertical, Rect Track, Rect Thumb)> IMgPageScroll.DragBars => DragBars;
 	bool IMgPageScroll.PanBy(bool vertical, double delta) => PanBy(vertical, delta);
 	void IMgPageScroll.BeginPan() => BeginPan();
 	void IMgPageScroll.EndPan() => EndPan();
@@ -310,6 +311,23 @@ public class MgScrollView : MgView, IMgPageScroll
 				yield return VerticalThumb().Offset(origin.X, origin.Y);
 			if (ShowsHorizontalBar)
 				yield return HorizontalThumb().Offset(origin.X, origin.Y);
+		}
+	}
+
+	/// <summary>The scroll bars a mouse drags, while they are shown, in window units.</summary>
+	internal IEnumerable<(bool Vertical, Rect Track, Rect Thumb)> DragBars
+	{
+		get
+		{
+			if (!AllowsUserScroll || (_barOpacity <= 0 && _verticalBar != ScrollBarVisibility.Always && _horizontalBar != ScrollBarVisibility.Always))
+				yield break;
+			var origin = BoundsInRoot().Location;
+			if (ShowsVerticalBar)
+				yield return (true, new Rect(origin.X + Width - BarThickness - BarMargin, origin.Y + BarMargin, BarThickness, Height - 2 * BarMargin),
+					VerticalThumb().Offset(origin.X, origin.Y));
+			if (ShowsHorizontalBar)
+				yield return (false, new Rect(origin.X + BarMargin, origin.Y + Height - BarThickness - BarMargin, Width - 2 * BarMargin, BarThickness),
+					HorizontalThumb().Offset(origin.X, origin.Y));
 		}
 	}
 

@@ -317,7 +317,8 @@ internal sealed class WebView2View : IPlatformWebView
         Apply(core, _settings);
         foreach (string scheme in SchemeFilters())
         {
-            core.AddWebResourceRequestedFilter(scheme, CoreWebView2WebResourceContext.All);
+            // All sources: without them WebView2 leaves out what a frame of another origin loads.
+            core.AddWebResourceRequestedFilter(scheme, CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         }
 
         core.NavigationStarting += OnNavigationStarting;

@@ -802,6 +802,7 @@ public partial class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 	bool IMgPageScroll.TurnsWheel => false;
 	double IMgPageScroll.SnapLength => 0;
 	IEnumerable<Rect> IMgPageScroll.VisibleBars => [];
+	IEnumerable<(bool Vertical, Rect Track, Rect Thumb)> IMgPageScroll.DragBars => [];
 	bool IMgPageScroll.PanBy(bool vertical, double delta) => vertical && ScrollBy(delta);
 
 	void IMgPageScroll.BeginPan()

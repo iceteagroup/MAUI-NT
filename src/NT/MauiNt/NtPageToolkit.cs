@@ -184,7 +184,11 @@ sealed class NtPageToolkit : IPageToolkit, IPageTextMirror
 				var offset = scroll.PageOffset;
 				var area = new PageScrollArea(id, ToRectangle(clip), new PointF((float)offset.X, (float)offset.Y),
 					new SizeF((float)range.Width, (float)range.Height), scroll.TurnsWheel, [],
-					[.. scroll.VisibleBars.Select(b => b.Intersect(clip)).Where(b => b.Width > 0 && b.Height > 0).Select(ToRectangle)], scroll.SnapLength);
+					[.. scroll.VisibleBars.Select(b => b.Intersect(clip)).Where(b => b.Width > 0 && b.Height > 0).Select(ToRectangle)], scroll.SnapLength)
+				{
+					// The bars whose whole track shows.
+					Bars = [.. scroll.DragBars.Where(b => clip.Contains(b.Track)).Select(b => new PageScrollBar(b.Vertical, ToRectangle(b.Track), ToRectangle(b.Thumb)))],
+				};
 				areas.Add(area);
 				around = [.. around, area];
 			}
