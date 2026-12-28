@@ -426,7 +426,19 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		}
 	}
 
-	bool IPlatformWindowClient.OnCloseRequested() => MayClose();
+	// The platform destroys the window next. As in Close(), what is in it goes first: a WebView2 left in a destroyed
+	// window throws when it is taken out of it.
+	bool IPlatformWindowClient.OnCloseRequested()
+	{
+		if (!MayClose())
+			return false;
+		if (!_closed)
+		{
+			_window.Hide();
+			((IPlatformWindowClient)this).OnClosed();
+		}
+		return true;
+	}
 
 	bool IPlatformWindowClient.OnCloseQuery() => MayClose();
 
