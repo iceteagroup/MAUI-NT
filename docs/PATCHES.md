@@ -94,6 +94,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Controls/src/Core/Layout/FlexLayout.cs` (`InitLayoutProperties`) | the `Position` of a nested layout counts when it is set before the layout has a parent | dotnet/maui#42256; upstream has the same fix after 11.0.20 (dotnet/maui#42263) |
 | `src/Controls/tests/Xaml.Benchmarks` | deleted | does not build without the upstream SDK's preview features |
 | `src/Graphics/src/Graphics/PathF.cs` (`Separate`) | an arc can start a figure | dotnet/maui#42281: a `NullReferenceException` |
+| `src/Graphics/src/Graphics/PathF.cs` (`GetBoundsByFlattening`) | only `Bounds` is cached | dotnet/maui#42482: every flatness got the result of the first call |
 | `src/Graphics/tests/Graphics.Tests/{Graphics.Tests.csproj,SkiaCanvasTests.cs,SkiaSharpScenarioTests.cs,ImageAssert.cs,TestImages}` | no SkiaSharp; the Skia canvas tests deleted | Graphics.Skia removed (MAUI NT draws with System.Drawing.Managed) |
 | `src/Essentials/src/AssemblyInfo/AssemblyInfo.shared.cs` | `InternalsVisibleTo("MauiNt")` | MAUI NT's host sets the Essentials implementations (`SetDefault`, `SetCurrent`, docs/DEVICE.md) |
 | `src/Graphics/src/Graphics/AbstractCanvas.cs` | the dashes are prepared again when the stroke size or the dash offset changes | dotnet/maui#42408, dotnet/maui#42484: a line kept the dashes of the one before |
