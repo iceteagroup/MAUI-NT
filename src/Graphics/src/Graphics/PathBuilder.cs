@@ -138,16 +138,7 @@ namespace Microsoft.Maui.Graphics
 #else
 				pathAsString = pathAsString.Replace("Infinity", "0", StringComparison.Ordinal);
 #endif
-				pathAsString = SeparateLetterCharsWithSpaces(pathAsString);
-#if NETSTANDARD2_0
-				pathAsString = pathAsString.Replace("-", " -");
-				pathAsString = pathAsString.Replace(" E  -", "E-");
-				pathAsString = pathAsString.Replace(" e  -", "e-");
-#else
-				pathAsString = pathAsString.Replace("-", " -", StringComparison.Ordinal);
-				pathAsString = pathAsString.Replace(" E  -", "E-", StringComparison.Ordinal);
-				pathAsString = pathAsString.Replace(" e  -", "e-", StringComparison.Ordinal);
-#endif
+				pathAsString = SeparateCommandsAndNumbers(pathAsString);
 #if DEBUG_PATH
 				System.Diagnostics.Debug.WriteLine(aPathString);
 #endif
@@ -235,12 +226,26 @@ namespace Microsoft.Maui.Graphics
 #endif
 			}
 
-			static string SeparateLetterCharsWithSpaces(string input)
+			static string SeparateCommandsAndNumbers(string input)
 			{
 				var sb = new StringBuilder(input.Length, maxCapacity: 3 * input.Length);
-				foreach (var character in input)
+				for (var i = 0; i < input.Length; i++)
 				{
-					if (char.IsLetter(character))
+					var character = input[i];
+					if (IsExponent(input, i))
+					{
+						// The exponent and its sign belong to the number
+						sb.Append(character);
+						if (!char.IsDigit(input[i + 1]))
+							sb.Append(input[++i]);
+					}
+					else if (character == '-' || character == '+')
+					{
+						// A sign starts the next number
+						sb.Append(' ');
+						sb.Append(character);
+					}
+					else if (char.IsLetter(character))
 					{
 						sb.Append(' ');
 						sb.Append(character);
@@ -254,6 +259,18 @@ namespace Microsoft.Maui.Graphics
 				return sb.ToString();
 			}
 
+			static bool IsExponent(string input, int index)
+			{
+				if ((input[index] != 'e' && input[index] != 'E') || index == 0 || (!char.IsDigit(input[index - 1]) && input[index - 1] != '.'))
+					return false;
+
+				var next = index + 1;
+				if (next < input.Length && (input[next] == '-' || input[next] == '+'))
+					next++;
+
+				return next < input.Length && char.IsDigit(input[next]);
+			}
+
 			return _path;
 		}
 
@@ -265,7 +282,7 @@ namespace Microsoft.Maui.Graphics
 			if (firstLetter == '.')
 				return false;
 
-			if (firstLetter == '-')
+			if (firstLetter == '-' || firstLetter == '+')
 				return false;
 
 			if (firstLetter == 'e' || firstLetter == 'E')
