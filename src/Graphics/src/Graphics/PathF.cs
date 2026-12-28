@@ -22,6 +22,7 @@ namespace Microsoft.Maui.Graphics
 	public class PathF : IDisposable
 	{
 		private const float K_RATIO = 0.551784777779014f; // ideal ratio of cubic Bezier points for a quarter circle
+		private const float DefaultFlatness = 0.001f; // of Bounds, which are cached
 
 		private readonly List<float> _arcAngles;
 		private readonly List<bool> _arcClockwise;
@@ -1808,7 +1809,7 @@ namespace Microsoft.Maui.Graphics
 				if (_cachedBounds != null)
 					return (RectF)_cachedBounds;
 
-				_cachedBounds = GetBoundsByFlattening();
+				_cachedBounds = CalculateBounds(DefaultFlatness);
 
 				return (RectF)_cachedBounds;
 			}
@@ -1820,10 +1821,10 @@ namespace Microsoft.Maui.Graphics
 		/// <param name="flatness">Maximum allowed deviation when flattening (smaller = more points).</param>
 		/// <returns>The bounding rectangle.</returns>
 		public RectF GetBoundsByFlattening(float flatness = 0.001f)
-		{
-			if (_cachedBounds != null)
-				return (RectF)_cachedBounds;
+			=> flatness == DefaultFlatness ? Bounds : CalculateBounds(flatness);
 
+		private RectF CalculateBounds(float flatness)
+		{
 			var path = GetFlattenedPath(flatness, true);
 
 			float l = 0f;
@@ -1853,8 +1854,7 @@ namespace Microsoft.Maui.Graphics
 				}
 			}
 
-			_cachedBounds = new RectF(l, t, r - l, b - t);
-			return (RectF)_cachedBounds;
+			return new RectF(l, t, r - l, b - t);
 		}
 
 		/// <summary>
