@@ -179,6 +179,9 @@ static class HeadlessChecks
 			SwipeRowChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			SingleDashChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			CarouselLoopChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
