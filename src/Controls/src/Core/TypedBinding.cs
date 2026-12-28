@@ -432,6 +432,8 @@ namespace Microsoft.Maui.Controls.Internals
 				if (ReferenceEquals(value, MultiBinding.DoNothing))
 					return;
 
+				bool isSubstitute = !found || (value != null && ReferenceEquals(value, TargetNullValue));
+
 				// Skip TryConvert when types match and no converter
 				if (!_skipConvert && !BindingExpressionHelper.TryConvert(ref value, property, property.ReturnType, true))
 				{
@@ -439,7 +441,7 @@ namespace Microsoft.Maui.Controls.Internals
 					return;
 				}
 				target.SetValueCore(property, value, SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.Default | BindableObject.SetValuePrivateFlags.Converted, specificity,
-					mode == BindingMode.TwoWay ? new SourceRead(this, found, sourceValue) : null);
+					mode == BindingMode.TwoWay ? new SourceRead(this, found, sourceValue) { IsSubstitute = isSubstitute } : null);
 				return;
 			}
 

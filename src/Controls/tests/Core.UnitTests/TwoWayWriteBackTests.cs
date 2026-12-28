@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Microsoft.Maui.Controls.Core.UnitTests
 {
-	// What a TwoWay binding writes to its source: dotnet/maui#42156 and dotnet/maui#42275
+	// What a TwoWay binding writes to its source: dotnet/maui#42156, dotnet/maui#42275 and dotnet/maui#42276
 	public class TwoWayWriteBackTests : BaseTestFixture
 	{
 		internal class ViewModel : INotifyPropertyChanged
@@ -351,6 +351,174 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 
 			Assert.Equal(1, picker.SelectedIndex);
 			Assert.Equal(1d, vm.Amount);
+		}
+
+		static BindableObject CreateRange(bool stepper, out BindableProperty value, out BindableProperty maximum)
+		{
+			(value, maximum) = stepper ? (Stepper.ValueProperty, Stepper.MaximumProperty) : (Slider.ValueProperty, Slider.MaximumProperty);
+			return stepper ? new Stepper { Maximum = 1 } : new Slider { Maximum = 1 };
+		}
+
+		[Theory]
+		[InlineData(false, false)]
+		[InlineData(true, false)]
+		[InlineData(false, true)]
+		[InlineData(true, true)]
+		public void AClampedValueIsWrittenBackWhenTheTargetHasIt(bool stepper, bool compiled)
+		{
+			var vm = new ViewModel();
+			var control = CreateRange(stepper, out var value, out _);
+			BindAmount(control, value, compiled);
+			control.BindingContext = vm;
+			vm.Amount = 5;
+			var changes = 0;
+			control.PropertyChanged += (_, _) => changes++;
+			vm.Writes.Clear();
+
+			vm.Amount = 7;
+
+			Assert.Equal(1d, control.GetValue(value));
+			Assert.Equal(new object[] { 7d, 1d }, vm.Writes);
+			Assert.Equal(0, changes);
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void ALaterMaximumRestoresAValueThatWasWrittenBack(bool stepper)
+		{
+			var vm = new ViewModel { Amount = 1 };
+			var control = CreateRange(stepper, out var value, out var maximum);
+			BindAmount(control, value, compiled: false);
+			control.BindingContext = vm;
+			vm.Amount = 7;
+			Assert.Equal(1d, vm.Amount);
+
+			control.SetValue(maximum, 10d);
+
+			Assert.Equal(7d, control.GetValue(value));
+			Assert.Equal(7d, vm.Amount);
+		}
+
+		static readonly BindableProperty EvenProperty = BindableProperty.CreateAttached("Even", typeof(double), typeof(TwoWayWriteBackTests), 0d,
+			coerceValue: (_, value) => Math.Floor((double)value / 2) * 2);
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void ACoercedValueOfACustomPropertyIsWrittenBackWhenTheTargetHasIt(bool compiled)
+		{
+			var vm = new ViewModel { Amount = 4 };
+			var label = new Label();
+			BindAmount(label, EvenProperty, compiled);
+			label.BindingContext = vm;
+
+			vm.Amount = 5;
+
+			Assert.Equal(4d, vm.Amount);
+		}
+
+		[Fact]
+		public void AOneWayBindingWritesNoClampedValue()
+		{
+			var vm = new ViewModel { Amount = 1 };
+			var slider = new Slider { BindingContext = vm };
+			slider.SetBinding(Slider.ValueProperty, new Binding(nameof(ViewModel.Amount), BindingMode.OneWay));
+
+			vm.Amount = 7;
+
+			Assert.Equal(7d, vm.Amount);
+		}
+
+		[Fact]
+		public void AClampedFallbackValueIsNotWrittenToTheSource()
+		{
+			var source = new Dictionary<string, double>();
+			var slider = new Slider { Maximum = 2, Minimum = 1, BindingContext = source };
+			slider.SetBinding(Slider.ValueProperty, new Binding("[missing]", BindingMode.TwoWay) { FallbackValue = 0d });
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Empty(source);
+		}
+
+		internal class NullableViewModel
+		{
+			public double? Amount { get; set; }
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void AClampedTargetNullValueIsNotWrittenToTheSource(bool compiled)
+		{
+			var vm = new NullableViewModel();
+			var slider = new Slider { Maximum = 2, Minimum = 1, BindingContext = vm };
+			slider.SetBinding(Slider.ValueProperty, compiled
+				? Binding.Create(static (NullableViewModel m) => m.Amount, BindingMode.TwoWay, targetNullValue: 0d)
+				: new Binding(nameof(NullableViewModel.Amount), BindingMode.TwoWay) { TargetNullValue = 0d });
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Null(vm.Amount);
+		}
+
+		class StateViewModel : INotifyPropertyChanged
+		{
+			object _value;
+
+			public object Value
+			{
+				get => _value;
+				set
+				{
+					_value = value;
+					PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+				}
+			}
+
+			public event PropertyChangedEventHandler PropertyChanged;
+		}
+
+		static StateViewModel BindState(BindableObject target, BindableProperty property, object value)
+		{
+			var vm = new StateViewModel { Value = value };
+			target.SetBinding(property, new Binding(nameof(StateViewModel.Value), BindingMode.TwoWay));
+			target.BindingContext = vm;
+			return vm;
+		}
+
+		[Fact]
+		public void EnabledIsNotWrittenBackWhileTheParentIsDisabled()
+		{
+			var button = new Button();
+			var layout = new VerticalStackLayout { IsEnabled = false, Children = { button } };
+			var vm = BindState(button, VisualElement.IsEnabledProperty, false);
+
+			vm.Value = true;
+			Assert.Equal(true, vm.Value);
+
+			layout.IsEnabled = true;
+			Assert.True(button.IsEnabled);
+		}
+
+		[Fact]
+		public void ALoadingFlagIsNotWrittenBackWhileRefreshIsDisabled()
+		{
+			var vm = BindState(new RefreshView { IsRefreshEnabled = false }, RefreshView.IsRefreshingProperty, false);
+
+			vm.Value = true;
+
+			Assert.Equal(true, vm.Value);
+		}
+
+		[Fact]
+		public void TheTimeOfTheDateShownIsNotLost()
+		{
+			var date = new DateTime(2026, 5, 5);
+			var vm = BindState(new DatePicker(), DatePicker.DateProperty, date);
+
+			vm.Value = date.AddHours(14);
+
+			Assert.Equal(date.AddHours(14), vm.Value);
 		}
 	}
 }

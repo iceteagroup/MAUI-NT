@@ -43,7 +43,7 @@ namespace Microsoft.Maui.Controls
 		/// <summary>Bindable property for <see cref="SelectedIndex"/>.</summary>
 		public static readonly BindableProperty SelectedIndexProperty =
 			BindableProperty.Create(nameof(SelectedIndex), typeof(int), typeof(Picker), -1, BindingMode.TwoWay,
-									propertyChanged: OnSelectedIndexChanged, coerceValue: CoerceSelectedIndex);
+									propertyChanged: OnSelectedIndexChanged, coerceValue: CoerceSelectedIndex).KeepSourceValue();
 
 		/// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
 		public static readonly BindableProperty ItemsSourceProperty =

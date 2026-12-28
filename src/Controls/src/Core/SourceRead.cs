@@ -17,9 +17,21 @@ namespace Microsoft.Maui.Controls
 			Binding = binding;
 			_found = found;
 			_value = value;
+			IsSubstitute = !found;
 		}
 
 		public BindingBase Binding { get; }
+
+		/// <summary>
+		/// Whether the target was set to FallbackValue, TargetNullValue or its default value, because the source has none.
+		/// </summary>
+		public bool IsSubstitute { get; set; }
+
+		/// <summary>
+		/// Whether the target coerced the value to another one that is final. It then goes back even when the target already
+		/// had it and nothing changes (dotnet/maui#42276).
+		/// </summary>
+		public bool IsCoerced { get; set; }
 
 		public bool IsCurrent(bool found, object value) => found == _found && (!found || Equals(value, _value));
 

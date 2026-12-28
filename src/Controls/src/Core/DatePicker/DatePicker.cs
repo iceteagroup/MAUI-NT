@@ -25,7 +25,7 @@ namespace Microsoft.Maui.Controls
 		public static readonly BindableProperty DateProperty = BindableProperty.Create(nameof(Date), typeof(DateTime?), typeof(DatePicker), null, BindingMode.TwoWay,
 			coerceValue: CoerceDate,
 			propertyChanged: DatePropertyChanged,
-			defaultValueCreator: (bindable) => DateTime.Today);
+			defaultValueCreator: (bindable) => DateTime.Today).KeepSourceValue();
 
 		/// <summary>Bindable property for <see cref="MinimumDate"/>.</summary>
 		public static readonly BindableProperty MinimumDateProperty = BindableProperty.Create(nameof(MinimumDate), typeof(DateTime?), typeof(DatePicker), new DateTime(1900, 1, 1),
