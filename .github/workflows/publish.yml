@@ -50,11 +50,11 @@ on:
         type: string
         default: ''
       ai-package-url:
-        description: IceTeaGroup.MAUI-NT.AI packed on another Mac (when GitHub has no macOS runner) - HTTPS URL of the .nupkg, built from this commit with the version input; use with ios-backend-url (empty - no AI package from outside)
+        description: IceTeaGroup.MAUI-NT.AI packed on another Mac (when GitHub has no macOS runner) - HTTPS URL of the .nupkg or of a zip with it, built from this commit with the version input; use with ios-backend-url (empty - no AI package from outside)
         type: string
         default: ''
       ai-package-sha256:
-        description: SHA-256 of that .nupkg (required with ai-package-url)
+        description: SHA-256 of that file (required with ai-package-url)
         type: string
         default: ''
 
@@ -142,8 +142,13 @@ jobs:
           [ -n "$SHA256" ] && [ -n "$VERSION" ] || { echo "::error::ai-package-url needs ai-package-sha256 and version"; exit 1; }
           mkdir -p artifacts/ai-package
           f="artifacts/ai-package/IceTeaGroup.MAUI-NT.AI.$VERSION.nupkg"
-          curl -fsSL -o "$f" "$URL"
-          echo "$SHA256  $f" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/ai-package" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/ai-package" | sha256sum -c -
+          if unzip -l "$RUNNER_TEMP/ai-package" "$(basename "$f")" > /dev/null; then
+            unzip -q -j "$RUNNER_TEMP/ai-package" "$(basename "$f")" -d artifacts/ai-package
+          else
+            cp "$RUNNER_TEMP/ai-package" "$f"
+          fi
           unzip -p "$f" IceTeaGroup.MAUI-NT.AI.nuspec | grep -F "<version>$VERSION</version>"
           unzip -l "$f"
 
