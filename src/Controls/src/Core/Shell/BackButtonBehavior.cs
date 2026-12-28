@@ -26,7 +26,8 @@ namespace Microsoft.Maui.Controls
 
 		/// <summary>Bindable property for <see cref="IsEnabled"/>.</summary>
 		public static readonly BindableProperty IsEnabledProperty =
-			BindableProperty.Create(nameof(IsEnabled), typeof(bool), typeof(BackButtonBehavior), BooleanBoxes.TrueBox, BindingMode.OneWay);
+			BindableProperty.Create(nameof(IsEnabled), typeof(bool), typeof(BackButtonBehavior), BooleanBoxes.TrueBox, BindingMode.OneWay,
+				coerceValue: CoerceIsEnabled);
 
 		/// <summary>Bindable property for <see cref="IsVisible"/>.</summary>
 		public static readonly BindableProperty IsVisibleProperty =
@@ -67,7 +68,7 @@ namespace Microsoft.Maui.Controls
 			set { SetValue(IconOverrideProperty, value); }
 		}
 
-		// Tracks the value explicitly set by the user (default matches IsEnabledProperty default of true).
+		// Tracks the value set by the user, in code, XAML or a binding (default matches IsEnabledProperty default of true).
 		bool _userDefinedIsEnabled = true;
 		// Tracks the enabled state derived from the command's CanExecute result.
 		bool _commandEnabled = true;
@@ -78,11 +79,7 @@ namespace Microsoft.Maui.Controls
 		public bool IsEnabled
 		{
 			get { return (bool)GetValue(IsEnabledProperty); }
-			set
-			{
-				_userDefinedIsEnabled = value;
-				SetValue(IsEnabledProperty, _userDefinedIsEnabled && _commandEnabled);
-			}
+			set { SetValue(IsEnabledProperty, BooleanBoxes.Box(value)); }
 		}
 
 		/// <summary>
@@ -113,12 +110,19 @@ namespace Microsoft.Maui.Controls
 			set { SetValue(AccessibilityLabelProperty, value); }
 		}
 
+		static object CoerceIsEnabled(BindableObject bindable, object value)
+		{
+			var behavior = (BackButtonBehavior)bindable;
+			behavior._userDefinedIsEnabled = (bool)value;
+			return BooleanBoxes.Box(behavior._userDefinedIsEnabled && behavior._commandEnabled);
+		}
+
 		bool IsEnabledCore
 		{
 			set
 			{
 				_commandEnabled = value;
-				SetValue(IsEnabledProperty, _userDefinedIsEnabled && value);
+				this.RefreshPropertyValue(IsEnabledProperty, BooleanBoxes.Box(_userDefinedIsEnabled));
 			}
 		}
 
