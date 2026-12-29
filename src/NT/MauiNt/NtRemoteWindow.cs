@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 using System.Net.WebSockets;
+using MauiNt.Platform.Dialogs;
 using MauiNt.Platform.Remote;
 using MauiWindow = Microsoft.Maui.Controls.Window;
 
@@ -29,7 +30,7 @@ public sealed class NtRemoteWindow
 {
 	readonly MauiWindow _window;
 	readonly NtUiLoop _loop;
-	RemoteSession? _session;
+	Session? _session;
 	NtWindowHost? _host;
 
 	/// <summary>Prepares <paramref name="window"/> for being shown elsewhere. UI thread.</summary>
@@ -68,7 +69,8 @@ public sealed class NtRemoteWindow
 	/// Gives the window to the page at the other end of <paramref name="socket"/>, and completes when the page is gone or the
 	/// window was taken back. Any thread. The application has decided before that this page may have the window.
 	/// </summary>
-	public async Task ServeAsync(WebSocket socket, CancellationToken cancel = default)
+	/// <returns>True when the window was taken from the page (<see cref="TakeBack"/>, a press on the computer, another page); false when the page went.</returns>
+	public async Task<bool> ServeAsync(WebSocket socket, CancellationToken cancel = default)
 	{
 		ArgumentNullException.ThrowIfNull(socket);
 		using var session = new Session(this, _loop);
@@ -82,7 +84,7 @@ public sealed class NtRemoteWindow
 			_loop.Post(() =>
 			{
 				session.IsOver = true;
-				if (_session == session.Remote)
+				if (_session == session)
 					Return(null);
 				session.Remote.Dispose();
 				over.SetResult();
@@ -90,6 +92,7 @@ public sealed class NtRemoteWindow
 			// (an application that ends meanwhile runs nothing more)
 			await Task.WhenAny(over.Task, Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
 		}
+		return session.WasTaken;
 	}
 
 	/// <summary>Brings the window back to the computer; the page says so. UI thread.</summary>
@@ -100,6 +103,20 @@ public sealed class NtRemoteWindow
 	{
 		ArgumentNullException.ThrowIfNull(uri);
 		return IsShown && uri.IsAbsoluteUri && MauiNt.Platform.Remote.Remote.OpenUri(uri.AbsoluteUri);
+	}
+
+	/// <summary>
+	/// Lets the user choose files where the window is shown, such as a photo of their phone: they are uploaded, and the paths are those of
+	/// the copies here. The other file dialogs of a window that is shown elsewhere are about the files of this computer. None when the user
+	/// chose none, or the window is at home. UI thread.
+	/// </summary>
+	public async Task<IReadOnlyList<string>> PickFilesThereAsync(PlatformFileDialogRequest request)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		if (_session is not { } session || PlatformDialogs.For(session.Remote.Platform) is not { } dialogs)
+			return [];
+		var result = await dialogs.ShowFileDialogAsync(request).ConfigureAwait(true);
+		return result.Status == PlatformDialogStatus.Accepted ? result.Paths : [];
 	}
 
 	/// <summary>
@@ -115,12 +132,13 @@ public sealed class NtRemoteWindow
 	{
 		if (session.IsOver || NtWindow.HostOf(_window) is not { } host)
 		{
+			session.WasTaken = true;
 			session.Remote.End(TakenText);
 			return;
 		}
 		// one page at a time: the last one says that the window went on
 		Current?.Return(Current.ElsewhereText);
-		_session = session.Remote;
+		_session = session;
 		_host = host;
 		Current = this;
 		host.GoRemote(session.Remote, this);
@@ -135,7 +153,10 @@ public sealed class NtRemoteWindow
 		if (Current == this)
 			Current = null;
 		if (said is not null)
-			session.End(said);
+		{
+			session.WasTaken = true;
+			session.Remote.End(said);
+		}
 		_host?.ComeHome();
 		_host = null;
 		Changed?.Invoke(this, EventArgs.Empty);
@@ -160,6 +181,8 @@ public sealed class NtRemoteWindow
 
 		internal bool IsOver { get; set; }
 
+		internal bool WasTaken { get; set; }
+
 		void OnWoken()
 		{
 			if (Interlocked.Exchange(ref _asked, 1) != 0)
@@ -167,7 +190,7 @@ public sealed class NtRemoteWindow
 			_loop.Post(() =>
 			{
 				Volatile.Write(ref _asked, 0);
-				if (!IsOver && Owner._session == Remote)
+				if (!IsOver && Owner._session == this)
 					Remote.ProcessEvents();
 			});
 		}
