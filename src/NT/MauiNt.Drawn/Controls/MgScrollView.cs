@@ -197,6 +197,15 @@ public class MgScrollView : MgView, IMgPageScroll
 		Invalidate();
 	}
 
+	/// <summary>Gives a running animated <see cref="ScrollTo"/> another end; false when none is running.</summary>
+	internal bool RetargetScroll(Point target)
+	{
+		if (_animation is not { } a)
+			return false;
+		_animation = a with { To = new Point(Math.Clamp(target.X, 0, MaxX), Math.Clamp(target.Y, 0, MaxY)) };
+		return true;
+	}
+
 	/// <summary>Scrolls to an offset, animated or at once; <see cref="ScrollFinished"/> follows.</summary>
 	public void ScrollTo(double x, double y, bool animated)
 	{
