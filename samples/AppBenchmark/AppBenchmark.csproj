@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- How long whole pages and the start of an app take, headless (docs/BENCHMARK.md). -->
+  <PropertyGroup>
+    <MauiNtGenerateEntryPoint>false</MauiNtGenerateEntryPoint>
+    <RootNamespace>AppBenchmark</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+</Project>
