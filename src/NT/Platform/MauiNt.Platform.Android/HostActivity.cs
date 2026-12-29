@@ -225,6 +225,7 @@ public abstract class HostActivity : Activity
         }
 
         base.OnDestroy();
+        s_platform?.EndProcess();
     }
 
     /// <inheritdoc/>

@@ -492,14 +492,23 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			UpdateStopped();
 	}
 
-	bool _stopped;
+	bool _stopped, _inBackground;
 
 	internal bool IsMinimized => _state == PlatformWindowState.Minimized;
 
-	/// <summary>A minimized window is stopped and a restored one resumed, as on Windows (Window.Stopped, Application.OnSleep).</summary>
+	/// <summary>A phone's application went behind others (Home) or came back. A desktop's window that is only covered or hidden goes on.</summary>
+	void IPlatformWindowClient.OnVisibilityChanged(bool visible)
+	{
+		if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
+			return;
+		_inBackground = !visible;
+		UpdateStopped();
+	}
+
+	/// <summary>A minimized window is stopped and a restored one resumed, as on Windows (Window.Stopped, Application.OnSleep); so is a phone's in the background.</summary>
 	void UpdateStopped()
 	{
-		var stopped = IsMinimized;
+		var stopped = IsMinimized || _inBackground;
 		if (_closed || stopped == _stopped || _root?.VirtualWindow is not { } window)
 			return;
 		_stopped = stopped;

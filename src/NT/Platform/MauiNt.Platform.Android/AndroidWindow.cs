@@ -85,6 +85,18 @@ public sealed class AndroidWindow : IPlatformWindow, IPlatformSurface
     /// <inheritdoc/>
     public PixelPoint ScreenPosition => _position;
 
+    /// <summary>The window is at another place of the screen (UI thread): what lies over it as a view of Android's own has to follow.</summary>
+    internal event Action? ScreenPositionChanged;
+
+    private void SetPosition(PixelPoint position)
+    {
+        if (position != _position)
+        {
+            _position = position;
+            ScreenPositionChanged?.Invoke();
+        }
+    }
+
     /// <inheritdoc/>
     public IPlatformSurface Surface => this;
 
@@ -108,7 +120,7 @@ public sealed class AndroidWindow : IPlatformWindow, IPlatformSurface
         {
             PixelRect area = _platform.WorkArea;
             _size = new PixelSize(area.Width, area.Height);
-            _position = new PixelPoint(area.X, area.Y);
+            SetPosition(new PixelPoint(area.X, area.Y));
         }
         else if (IsOwned && !_positioned)
         {
@@ -182,7 +194,7 @@ public sealed class AndroidWindow : IPlatformWindow, IPlatformSurface
         _positioned = true;
         if (position != _position)
         {
-            _position = position;
+            SetPosition(position);
             Clamp();
             Client.OnMoved(_position);
             _platform.RequestCompose();
@@ -352,7 +364,7 @@ public sealed class AndroidWindow : IPlatformWindow, IPlatformSurface
             var position = new PixelPoint(area.X, area.Y);
             if (position != _position)
             {
-                _position = position;
+                SetPosition(position);
                 Client.OnMoved(_position);
             }
 
@@ -393,7 +405,7 @@ public sealed class AndroidWindow : IPlatformWindow, IPlatformSurface
     private void Center()
     {
         PixelRect area = _platform.WorkArea;
-        _position = new PixelPoint(area.X + Math.Max(0, (area.Width - _size.Width) / 2), area.Y + Math.Max(0, (area.Height - _size.Height) / 2));
+        SetPosition(new PixelPoint(area.X + Math.Max(0, (area.Width - _size.Width) / 2), area.Y + Math.Max(0, (area.Height - _size.Height) / 2)));
     }
 
     private void Clamp()
@@ -408,7 +420,7 @@ public sealed class AndroidWindow : IPlatformWindow, IPlatformSurface
         _size = new PixelSize(Math.Min(_size.Width, area.Width), Math.Min(_size.Height, area.Height));
         int x = Math.Clamp(_position.X, area.X, Math.Max(area.X, area.X + area.Width - _size.Width));
         int y = Math.Clamp(_position.Y, area.Y, Math.Max(area.Y, area.Y + area.Height - _size.Height));
-        _position = new PixelPoint(x, y);
+        SetPosition(new PixelPoint(x, y));
     }
 
     /// <inheritdoc/>

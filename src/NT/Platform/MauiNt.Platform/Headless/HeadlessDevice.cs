@@ -142,6 +142,11 @@ public sealed class HeadlessDevice : IPlatformDevice
 
     IPlatformVibration? IPlatformDevice.Vibration => Vibration;
 
+    /// <summary>Gets the battery and the screen's timeout.</summary>
+    public HeadlessPower Power { get; } = new();
+
+    IPlatformPower? IPlatformDevice.Power => Power;
+
     IPlatformHapticFeedback? IPlatformDevice.HapticFeedback => HapticFeedback;
 
     IPlatformSensors? IPlatformDevice.Sensors => Sensors;
@@ -747,6 +752,19 @@ public sealed class HeadlessMap : IPlatformMap
         Requests.Add(request);
         return Task.FromResult(true);
     }
+}
+
+/// <summary>The scriptable fake of <see cref="IPlatformPower"/> (<see cref="HeadlessDevice"/>).</summary>
+public sealed class HeadlessPower : IPlatformPower
+{
+    /// <inheritdoc/>
+    public bool KeepScreenOn { get; set; }
+
+    /// <summary>Gets or sets the battery.</summary>
+    public PlatformBattery? Battery { get; set; }
+
+    /// <inheritdoc/>
+    public PlatformBattery? ReadBattery() => Battery;
 }
 
 /// <summary>The scriptable fake of <see cref="IPlatformVibration"/> (<see cref="HeadlessDevice"/>).</summary>

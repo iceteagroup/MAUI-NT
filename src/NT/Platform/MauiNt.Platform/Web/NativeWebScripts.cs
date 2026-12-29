@@ -47,6 +47,42 @@ public static class NativeWebScripts
     }
 
     /// <summary>
+    /// Puts <paramref name="script"/> first into an HTML document, for an engine without document-start scripts. It goes
+    /// behind the byte order mark, comments and the doctype: a document whose doctype is not its first tag is shown in quirks mode.
+    /// </summary>
+    public static byte[] InsertScript(byte[] html, string script)
+    {
+        ReadOnlySpan<byte> rest = html;
+        if (rest.StartsWith("\uFEFF"u8))
+        {
+            rest = rest.Slice(3);
+        }
+
+        while (true)
+        {
+            rest = rest.TrimStart(" \t\r\n\f"u8);
+            bool isComment = rest.StartsWith("<!--"u8);
+            if (!isComment && !(rest.StartsWith("<!"u8) && rest.Length >= 9 && System.Text.Ascii.EqualsIgnoreCase(rest.Slice(2, 7), "doctype"u8)))
+            {
+                break;
+            }
+
+            ReadOnlySpan<byte> close = isComment ? "-->"u8 : ">"u8;
+            int end = rest.IndexOf(close);
+            if (end < 0)
+            {
+                break;
+            }
+
+            rest = rest.Slice(end + close.Length);
+        }
+
+        // "</script" ends the element wherever it is, in a string too.
+        string text = "<script>" + script.Replace("</script", "<\\/script", StringComparison.OrdinalIgnoreCase) + "</script>";
+        return [.. html.AsSpan(0, html.Length - rest.Length), .. System.Text.Encoding.UTF8.GetBytes(text), .. rest];
+    }
+
+    /// <summary>
     /// Handles a bridge message (see <see cref="PlatformWeb.BridgeScript"/>) for a client. <paramref name="sourceUri"/> is
     /// the sending page as the engine knows it; the page's own claim (<c>u</c>) is used only where the engine has none
     /// (the browser's page frame), since a page can post the bridge's message with any <c>u</c> it likes.

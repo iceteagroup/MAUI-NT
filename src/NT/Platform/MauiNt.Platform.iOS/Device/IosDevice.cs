@@ -58,6 +58,7 @@ internal sealed partial class IosDevice : IPlatformDevice
         Flashlight = new IosFlashlight();
         Geocoding = new IosGeocoding();
         AppShortcuts = new IosAppShortcuts();
+        Power = new IosPower();
         _main = new IosMainThread(this);
     }
 
@@ -113,6 +114,8 @@ internal sealed partial class IosDevice : IPlatformDevice
 
     public IosAppShortcuts AppShortcuts { get; }
 
+    public IosPower Power { get; }
+
     IPlatformPermissions? IPlatformDevice.Permissions => _main.Permissions;
 
     IPlatformLauncher? IPlatformDevice.Launcher => _main.Launcher;
@@ -167,6 +170,8 @@ internal sealed partial class IosDevice : IPlatformDevice
     IPlatformGeocoding? IPlatformDevice.Geocoding => _main.Geocoding;
 
     IPlatformAppShortcuts? IPlatformDevice.AppShortcuts => _main.AppShortcuts;
+
+    IPlatformPower? IPlatformDevice.Power => _main.Power;
 
     internal static void Log(string message) => IosLog.Info(message);
 
