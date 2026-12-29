@@ -27,6 +27,7 @@ static class LongListChecks
 		JumpsFar(app, check);
 		ScrollsBack(app, check);
 		Animates(app, check);
+		AnimatesDuringChanges(app, check);
 		OtherLists(app, check);
 	}
 
@@ -195,6 +196,29 @@ static class LongListChecks
 					_ => at.Top,
 				}));
 			}
+		});
+	}
+
+	static void AnimatesDuringChanges(HeadlessApp app, Action<string, bool> check)
+	{
+		var items = new ObservableCollection<int>(Enumerable.Range(0, 20_000));
+		var list = List(0);
+		list.ItemsSource = items;
+		With(app, list, () =>
+		{
+			var done = false;
+			var scrolls = 0;
+			Node(list).ScrollFinished += (_, _) => done = true;
+			list.Scrolled += (_, _) => scrolls++;
+			list.ScrollTo(15_000, position: ScrollToPosition.Start, animate: true);
+			app.WaitUntil(() => scrolls > 1);
+			var running = !done;
+			items.Insert(0, -1);
+			items.Insert(0, -2);
+			items.RemoveAt(500);
+			app.WaitUntil(() => done);
+			Draw(app);
+			check("an animated ScrollTo ends at its item when others come and go meanwhile", running && Shown(list)[0] is { Item: 15_000 } first && Near(first.Top, 0) && IsWhole(list));
 		});
 	}
 
