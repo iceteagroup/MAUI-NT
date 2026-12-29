@@ -30,6 +30,22 @@
   <Import Project="$(MSBuildThisFileDirectory)MauiNt.EntryPoint.targets" />
 
   <!--
+    The files next to a desktop application (Content copied to the output) go into a phone's package, where
+    FileSystem.OpenAppPackageFileAsync and HybridWebView read them under the same names: Android's assets, the iOS bundle.
+    A target, because a page may be built first (a Content item of another target before AssignTargetPaths).
+  -->
+  <Target Name="MauiNtPackageContent" BeforeTargets="AssignTargetPaths;_ComputeAndroidAssetsPaths;_CollectBundleResources"
+          Condition="'$(_MauiNtTargetPlatform)' == 'android' or '$(_MauiNtTargetPlatform)' == 'ios'">
+    <ItemGroup>
+      <_MauiNtContent Include="@(Content)" Condition="'%(Content.CopyToOutputDirectory)' != '' and '%(Content.CopyToOutputDirectory)' != 'Never'" />
+      <_MauiNtContent Condition="'%(_MauiNtContent.Link)' == ''" Link="%(_MauiNtContent.Identity)" />
+      <Content Remove="@(_MauiNtContent)" />
+      <AndroidAsset Include="@(_MauiNtContent)" LogicalName="%(_MauiNtContent.Link)" Condition="'$(_MauiNtTargetPlatform)' == 'android'" />
+      <BundleResource Include="@(_MauiNtContent)" LogicalName="%(_MauiNtContent.Link)" Condition="'$(_MauiNtTargetPlatform)' == 'ios'" />
+    </ItemGroup>
+  </Target>
+
+  <!--
     Microsoft.Web.WebView2 (the Windows web engine's package) adds its WinForms and WPF controls too, which MAUI NT does
     not use (MauiNtKeepWebView2Controls=true keeps them for an application that does). An application published for
     another system (a non-Windows RuntimeIdentifier) gets none of it: no Core assembly, no WebView2Loader.dll.

@@ -272,7 +272,7 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
             if (_host is not null && _context.Platform.View.Parent is ViewGroup content)
             {
                 // Above the SurfaceView that shows the toolkit.
-                content.AddView(_view, new ViewGroup.LayoutParams(1, 1));
+                content.AddView(_view, new global::Android.Widget.FrameLayout.LayoutParams(1, 1));
                 Place();
             }
         });
@@ -287,7 +287,9 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
 
         double density = _context.Platform.Density;
         PixelPoint origin = _host.ScreenPosition;
-        _view.LayoutParameters = new ViewGroup.LayoutParams((int)Math.Round(_width * density), (int)Math.Round(_height * density));
+
+        // The activity's content is a FrameLayout, which takes no other kind.
+        _view.LayoutParameters = new global::Android.Widget.FrameLayout.LayoutParams((int)Math.Round(_width * density), (int)Math.Round(_height * density));
         _view.SetX((float)(origin.X + (_x * density)));
         _view.SetY((float)(origin.Y + (_y * density)));
         _view.Visibility = _visible ? ViewStates.Visible : ViewStates.Gone;
