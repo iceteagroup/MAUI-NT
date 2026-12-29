@@ -725,7 +725,7 @@ internal partial class ItemsEngine
 
 		if (old is not null)
 			KeepSizes(old);
-		_goal = goal is not null && RowOf(goal) is >= 0 and var moved ? (moved, _goal!.Value.Position) : null;
+		_goal = goal is not null && RowOf(goal) is >= 0 and var moved ? (moved, _goal!.Value.Position, _goal.Value.Scroll) : null;
 		_lastRemainingTrigger = -1;
 		UpdateOffsets(0);
 	}
@@ -1030,7 +1030,7 @@ internal partial class ItemsEngine
 			return (first, last, false);
 		UpdateOffsets(changed, hold);
 		if (_goal is { } goal)
-			_goal = Node.RetargetScroll(OffsetFor(goal.Row, goal.Position)) ? goal : null;
+			_goal = Node.RetargetScroll(goal.Scroll, OffsetFor(goal.Row, goal.Position)) ? goal : null;
 		return (first, last, true);
 	}
 
@@ -1516,16 +1516,15 @@ internal partial class ItemsEngine
 			position = row.Offset < current ? ScrollToPosition.Start : ScrollToPosition.End;
 			if (row.Offset >= current && row.Offset + size <= current + MainLength && Owner is not CarouselView)
 			{
-				_goal = null;
 				Node.ScrollTo(Node.ScrollOffset.X, Node.ScrollOffset.Y, animated);
 				RealizeVisible();
 				return;
 			}
 		}
-		// (a carousel's pages have their size from the start)
-		_goal = animated && Owner is not CarouselView ? (rowIndex, position) : null;
 		var target = OffsetFor(rowIndex, position);
 		var offset = Node.ScrollOffset;
+		// (a carousel's pages have their size from the start. Before the scroll: what answers it may start the next one)
+		_goal = animated && Owner is not CarouselView ? (rowIndex, position, Node.ScrollCount + 1) : null;
 		Node.ScrollTo(target.X, target.Y, animated);
 		// (it was there already: the rows that were measured are around it)
 		if (Node.ScrollOffset == offset)
@@ -1536,7 +1535,7 @@ internal partial class ItemsEngine
 	/// The row that an animated scroll goes to, and where it will be. The rows on its way are measured as they come by, so its offset
 	/// changes until the scroll gets there.
 	/// </summary>
-	(int Row, ScrollToPosition Position)? _goal;
+	(int Row, ScrollToPosition Position, int Scroll)? _goal;
 
 	/// <summary>The scroll offset that shows a row at the start, the center or the end of the viewport.</summary>
 	Point OffsetFor(int rowIndex, ScrollToPosition position)
