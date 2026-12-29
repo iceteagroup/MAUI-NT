@@ -292,16 +292,18 @@ namespace Microsoft.Maui.Controls
 					{
 						var displayedPage = shell.GetCurrentShellPage();
 
-						// Check whether the displayed page is in the current ShellContent
-						if (displayedPage is not null && shellContent is IShellContentController contentController && contentController.Page == displayedPage)
+						// The displayed page follows its ShellContent. A page behind another one does only if it did before: the value
+						// that it got then would count first when it comes back.
+						if (((IShellContentController)shellContent).Page is Page page && (page == displayedPage || shellContent.IsTabBarVisibilityCopied))
 						{
 							var shellContentValue = (bool)shellContent.GetValue(Shell.TabBarIsVisibleProperty);
-							var pageValue = (bool)displayedPage.GetValue(Shell.TabBarIsVisibleProperty);
+							var pageValue = (bool)page.GetValue(Shell.TabBarIsVisibleProperty);
 
 							if (shellContentValue != pageValue)
 							{
 								// Update the value to the page through SetTabBarIsVisible
-								Shell.SetTabBarIsVisible(displayedPage, shellContentValue);
+								shellContent.IsTabBarVisibilityCopied = true;
+								Shell.SetTabBarIsVisible(page, shellContentValue);
 							}
 						}
 					}
