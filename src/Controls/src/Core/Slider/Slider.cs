@@ -67,11 +67,16 @@ namespace Microsoft.Maui.Controls
 			_isRecoercing = true;
 			try
 			{
+				// With the priority of the current value, so that a OneWay binding stays in charge (dotnet/maui#42442)
+				var specificity = GetContext(ValueProperty)?.Values.GetSpecificity() ?? SetterSpecificity.DefaultValue;
+				if (specificity == SetterSpecificity.DefaultValue)
+					specificity = SetterSpecificity.FromHandler;
+
 				// If the user explicitly set Value, try to restore the requested value within the new range
 				if (_userSetValue)
-					Value = _requestedValue;
+					SetValue(ValueProperty, _requestedValue, specificity);
 				else
-					Value = Value.Clamp(Minimum, Maximum);
+					SetValue(ValueProperty, Value.Clamp(Minimum, Maximum), specificity);
 			}
 			finally
 			{
@@ -273,6 +278,13 @@ namespace Microsoft.Maui.Controls
 		}
 
 		IImageSource ISlider.ThumbImageSource => ThumbImageSource;
+
+		// The user's input, which a binding may replace
+		double IRange.Value
+		{
+			get => Value;
+			set => SetValue(ValueProperty, value, SetterSpecificity.FromHandler);
+		}
 
 		void ISlider.DragCompleted()
 		{
