@@ -238,7 +238,7 @@ interface DotNetInvokeResult {
         }
 
         // As a header, in ASCII: fetch refuses characters above U+00FF there, and JSON writes any as \uXXXX.
-        const message = JSON.stringify(body).replace(/[\u0080-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+        const message = JSON.stringify(body).replace(/[\u0080-\uffff]/g, c => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
 
         // send the request to .NET
         const requestUrl = `${window.location.origin}/${InvokeDotNetEndpoint}`;
