@@ -110,6 +110,9 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
     private readonly HashSet<string> _allowedOnce = new();
     private readonly PromptChannel _prompts = new();
     private AWebView? _view;
+
+    // The activity that shows the page: its lists (select), date fields and dialogs are windows of it. Another one can take over later.
+    private global::Android.Content.MutableContextWrapper? _activity;
     private AndroidWindow? _host;
     private double _x, _y, _width, _height;
     private bool _visible = true;
@@ -125,9 +128,11 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
     {
         _context = context;
         _client = client;
+        context.Platform.ViewAttached += OnViewAttached;
         Main(() =>
         {
-            _view = new AWebView(context.Platform.Context);
+            _activity = new global::Android.Content.MutableContextWrapper(context.Platform.View.Context);
+            _view = new AWebView(_activity);
             _view.Settings.JavaScriptEnabled = true;
             _view.Settings.DomStorageEnabled = true;
             _view.Settings.JavaScriptCanOpenWindowsAutomatically = true;
@@ -260,23 +265,48 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
 
     public void SetHost(IPlatformWindow? window)
     {
-        _host = window as AndroidWindow;
-        Main(() =>
+        if (_host is not null)
         {
-            if (_view is null)
-            {
-                return;
-            }
+            _host.ScreenPositionChanged -= OnHostMoved;
+        }
 
-            (_view.Parent as ViewGroup)?.RemoveView(_view);
-            if (_host is not null && _context.Platform.View.Parent is ViewGroup content)
-            {
-                // Above the SurfaceView that shows the toolkit.
-                content.AddView(_view, new global::Android.Widget.FrameLayout.LayoutParams(1, 1));
-                Place();
-            }
-        });
+        _host = window as AndroidWindow;
+        if (_host is not null)
+        {
+            // The view is the activity's, not the window's: the window moves without it, as when the system bars' insets come.
+            _host.ScreenPositionChanged += OnHostMoved;
+        }
+
+        Main(Attach);
     }
+
+    // Back and a new start, or the system, made a new activity for the running application.
+    private void OnViewAttached()
+    {
+        if (_activity is not null)
+        {
+            _activity.SetBaseContext(_context.Platform.View.Context);
+            Attach();
+        }
+    }
+
+    private void Attach()
+    {
+        if (_view is null)
+        {
+            return;
+        }
+
+        (_view.Parent as ViewGroup)?.RemoveView(_view);
+        if (_host is not null && _context.Platform.View.Parent is ViewGroup content)
+        {
+            // Above the SurfaceView that shows the toolkit.
+            content.AddView(_view, new global::Android.Widget.FrameLayout.LayoutParams(1, 1));
+            Place();
+        }
+    }
+
+    private void OnHostMoved() => Main(Place);
 
     private void Place()
     {
@@ -323,15 +353,24 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
 
     public Task<bool> CapturePngAsync(Stream png) => Task.FromResult(false);
 
-    public void Dispose() => Main(() =>
+    public void Dispose()
     {
-        if (_view is not null)
+        if (_host is not null)
         {
-            (_view.Parent as ViewGroup)?.RemoveView(_view);
-            _view.Destroy();
-            _view = null;
+            _host.ScreenPositionChanged -= OnHostMoved;
         }
-    });
+
+        Main(() =>
+        {
+            _context.Platform.ViewAttached -= OnViewAttached;
+            if (_view is not null)
+            {
+                (_view.Parent as ViewGroup)?.RemoveView(_view);
+                _view.Destroy();
+                _view = null;
+            }
+        });
+    }
 
     private bool IsCustomScheme(string uri)
     {
@@ -339,7 +378,7 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
         return colon > 0 && _context.Options.Schemes.Any(s => string.Equals(s.Name, uri.Substring(0, colon), StringComparison.OrdinalIgnoreCase));
     }
 
-    private WebResourceResponse ToResponse(PlatformWebResponse? response, string uri, bool isMainFrame)
+    private WebResourceResponse ToResponse(PlatformWebResponse? response, string uri, bool isMainFrame, bool isRange = false)
     {
         // WebResourceResponse takes no redirects.
         if (response is null || response.StatusCode is < 100 or > 599 or (>= 300 and < 400))
@@ -357,10 +396,48 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
         var headers = new Dictionary<string, string>();
         foreach (KeyValuePair<string, string> header in response.Headers)
         {
+            // WebView writes this one from the type below: a page would read "text/css, text/css".
+            if (header.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             headers[header.Key] = header.Key.Equals("Access-Control-Allow-Origin", StringComparison.OrdinalIgnoreCase) ? Alias.ToPage(header.Value) : header.Value;
         }
 
-        return new WebResourceResponse(mime, "utf-8", response.StatusCode, string.IsNullOrEmpty(response.ReasonPhrase) ? "OK" : response.ReasonPhrase, headers, new MemoryStream(body));
+        return new WebResourceResponse(mime, "utf-8", response.StatusCode, string.IsNullOrEmpty(response.ReasonPhrase) ? "OK" : response.ReasonPhrase, headers, new global::Android.Runtime.InputStreamInvoker(new AnswerStream(body, isRange)));
+    }
+
+    // The body of an answer. WebView takes it for the whole file, whatever the status says, and skips to the start of the request's
+    // Range itself: the application has done that, or has answered 200 with all of it. The page gets what the application gave.
+    private sealed class AnswerStream(byte[] body, bool isRange) : Java.IO.InputStream
+    {
+        private int _position;
+
+        public override long Skip(long n) => n;
+
+        // The Content-Length the page sees. WebView refuses a range that ends behind it, but not when there is none.
+        public override int Available() => isRange ? 0 : body.Length - _position;
+
+        public override int Read() => _position < body.Length ? body[_position++] : -1;
+
+        public override int Read(byte[]? b, int off, int len)
+        {
+            if (b is null || len == 0)
+            {
+                return 0;
+            }
+
+            int count = Math.Min(len, body.Length - _position);
+            if (count <= 0)
+            {
+                return -1;
+            }
+
+            Array.Copy(body, _position, b, off, count);
+            _position += count;
+            return count;
+        }
     }
 
     // The headers as the application knows the addresses.
@@ -460,7 +537,7 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
                 response = null;
             }
 
-            return host.ToResponse(response, uri, request.IsForMainFrame);
+            return host.ToResponse(response, uri, request.IsForMainFrame, requestHeaders.Exists(h => h.Key.Equals("Range", StringComparison.OrdinalIgnoreCase)));
         }
 
         public override void OnPageStarted(AWebView? view, string? url, Bitmap? favicon)
@@ -565,6 +642,55 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
             string uri = host.Alias.FromPage(view?.GetHitTestResult()?.Extra ?? "");
             host._client.OnNewWindowRequested(uri, isUserGesture, _ => { });
             return false;
+        }
+
+        // <input type="file">: the system's picker. The page waits until it hears of a choice, or of none.
+        public override bool OnShowFileChooser(AWebView? view, IValueCallback? callback, FileChooserParams? parameters)
+        {
+            if (callback is null || parameters is null)
+            {
+                return false;
+            }
+
+            var intent = new global::Android.Content.Intent(global::Android.Content.Intent.ActionGetContent);
+            intent.AddCategory(global::Android.Content.Intent.CategoryOpenable);
+            string[] types = AndroidDialogs.MimeTypesOf(parameters.GetAcceptTypes() ?? Array.Empty<string>());
+            intent.SetType(types.Length == 1 ? types[0] : "*/*");
+            if (types.Length > 1)
+            {
+                intent.PutExtra(global::Android.Content.Intent.ExtraMimeTypes, types);
+            }
+
+            intent.PutExtra(global::Android.Content.Intent.ExtraAllowMultiple, parameters.Mode == ChromeFileChooserMode.OpenMultiple);
+            if (!AndroidDialogs.StartForResult(host._context.Platform.CurrentActivity, intent, (_, data) => callback.OnReceiveValue(Chosen(data))))
+            {
+                callback.OnReceiveValue(null);
+            }
+
+            return true;
+        }
+
+        private static Java.Lang.Object? Chosen(global::Android.Content.Intent? data)
+        {
+            var uris = new List<global::Android.Net.Uri>();
+            if (data?.ClipData is { } clip)
+            {
+                for (int i = 0; i < clip.ItemCount; i++)
+                {
+                    if (clip.GetItemAt(i)?.Uri is { } uri)
+                    {
+                        uris.Add(uri);
+                    }
+                }
+            }
+            else if (data?.Data is { } single)
+            {
+                uris.Add(single);
+            }
+
+            // Only what another application offers: a file's path would be one of this application's own.
+            uris.RemoveAll(uri => uri.Scheme != "content");
+            return uris.Count == 0 ? null : Java.Lang.Object.FromArray(uris.ToArray());
         }
 
         public override void OnCloseWindow(AWebView? window) => host._client.OnCloseRequested();

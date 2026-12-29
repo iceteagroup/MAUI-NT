@@ -1,6 +1,7 @@
 // Copyright (c) Ice Tea Group LLC.
 // Licensed under the MIT license.
 
+using System.Linq;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -153,6 +154,46 @@ internal sealed class AndroidDialogs : IPlatformDialogs
         });
 
         return completion.Task;
+    }
+
+    /// <summary>Starts another application's activity and reports its answer (main thread); false when there is none for it.</summary>
+    internal static bool StartForResult(Activity? activity, Intent intent, Action<Result, Intent?> answered)
+    {
+        if (activity is null)
+        {
+            return false;
+        }
+
+        int code = RequestCodeBase + (Interlocked.Increment(ref s_nextRequest) & 0xFF);
+        s_pending[code] = answered;
+        try
+        {
+            activity.StartActivityForResult(intent, code);
+            return true;
+        }
+        catch (ActivityNotFoundException)
+        {
+            s_pending.TryRemove(code, out _);
+            return false;
+        }
+    }
+
+    /// <summary>The types of a page's <c>accept</c> list (<c>image/*</c>, <c>.pdf</c>); none when one of them is not known.</summary>
+    internal static string[] MimeTypesOf(IEnumerable<string> accept)
+    {
+        var types = new List<string>();
+        foreach (string item in accept.SelectMany(a => a.Split(',')).Select(a => a.Trim()).Where(a => a.Length > 0))
+        {
+            string? type = item.StartsWith('.') ? global::Android.Webkit.MimeTypeMap.Singleton?.GetMimeTypeFromExtension(item[1..].ToLowerInvariant()) : item;
+            if (type is null)
+            {
+                return Array.Empty<string>();
+            }
+
+            types.Add(type);
+        }
+
+        return types.Distinct().ToArray();
     }
 
     private static Intent CreateIntent(PlatformFileDialogRequest request)

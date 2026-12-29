@@ -13,7 +13,13 @@ internal sealed class AndroidPower : IPlatformPower
     private readonly AndroidDevice _device;
     private bool _keepScreenOn;
 
-    internal AndroidPower(AndroidDevice device) => _device = device;
+    internal AndroidPower(AndroidDevice device)
+    {
+        _device = device;
+
+        // The window of another activity does not have the flag.
+        device.Platform.ViewAttached += () => KeepScreenOn = _keepScreenOn;
+    }
 
     public bool KeepScreenOn
     {
@@ -21,7 +27,20 @@ internal sealed class AndroidPower : IPlatformPower
         set
         {
             _keepScreenOn = value;
-            _device.Platform.RunOnMainThread(() => _device.Platform.View.KeepScreenOn = value);
+
+            // The window's flag, as .NET MAUI's, and not the view's: when a link or a notification resumes the activity, Android writes
+            // the view's wish into the window's own flags, where it stays after the view gave it up.
+            _device.Platform.RunOnMainThread(() =>
+            {
+                if (value)
+                {
+                    _device.Platform.CurrentActivity?.Window?.AddFlags(global::Android.Views.WindowManagerFlags.KeepScreenOn);
+                }
+                else
+                {
+                    _device.Platform.CurrentActivity?.Window?.ClearFlags(global::Android.Views.WindowManagerFlags.KeepScreenOn);
+                }
+            });
         }
     }
 

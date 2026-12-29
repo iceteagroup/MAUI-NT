@@ -34,6 +34,12 @@
     FileSystem.OpenAppPackageFileAsync and HybridWebView read them under the same names: Android's assets, the iOS bundle.
     A target, because a page may be built first (a Content item of another target before AssignTargetPaths).
   -->
+  <!-- .NET for Android warns of each Content item (XA0101) that nobody says to package: the target below does. -->
+  <ItemDefinitionGroup Condition="'$(_MauiNtTargetPlatform)' == 'android'">
+    <Content>
+      <ExcludeFromContentCheck>true</ExcludeFromContentCheck>
+    </Content>
+  </ItemDefinitionGroup>
   <Target Name="MauiNtPackageContent" BeforeTargets="AssignTargetPaths;_ComputeAndroidAssetsPaths;_CollectBundleResources"
           Condition="'$(_MauiNtTargetPlatform)' == 'android' or '$(_MauiNtTargetPlatform)' == 'ios'">
     <ItemGroup>
@@ -50,7 +56,7 @@
     not use (MauiNtKeepWebView2Controls=true keeps them for an application that does). An application published for
     another system (a non-Windows RuntimeIdentifier) gets none of it: no Core assembly, no WebView2Loader.dll.
   -->
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('win'))">
+  <PropertyGroup Condition="('$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('win'))) or '$(_MauiNtTargetPlatform)' == 'android' or '$(_MauiNtTargetPlatform)' == 'ios'">
     <WebView2NeverCopyLoaderDllToOutputDirectory Condition="'$(WebView2NeverCopyLoaderDllToOutputDirectory)' == ''">true</WebView2NeverCopyLoaderDllToOutputDirectory>
   </PropertyGroup>
   <Target Name="MauiNtTrimWebView2References" BeforeTargets="ResolveAssemblyReferences">
