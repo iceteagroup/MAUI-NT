@@ -49,7 +49,7 @@ namespace Microsoft.Maui.Controls
 		/// <summary>Bindable property for <see cref="IsEnabled"/>.</summary>
 		public static readonly BindableProperty IsEnabledProperty = BindableProperty.Create(
 			nameof(IsEnabled), typeof(bool), typeof(MenuItem), BooleanBoxes.TrueBox,
-			propertyChanged: OnIsEnabledPropertyChanged, coerceValue: CoerceIsEnabledProperty);
+			propertyChanged: OnIsEnabledPropertyChanged, coerceValue: CoerceIsEnabledProperty).KeepSourceValue();
 
 		/// <summary>Bindable property for <see cref="Text"/>.</summary>
 		public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), typeof(MenuItem), null,

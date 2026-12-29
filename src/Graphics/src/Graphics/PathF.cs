@@ -22,6 +22,7 @@ namespace Microsoft.Maui.Graphics
 	public class PathF : IDisposable
 	{
 		private const float K_RATIO = 0.551784777779014f; // ideal ratio of cubic Bezier points for a quarter circle
+		private const float DefaultFlatness = 0.001f; // of Bounds, which are cached
 
 		private readonly List<float> _arcAngles;
 		private readonly List<bool> _arcClockwise;
@@ -1273,48 +1274,106 @@ namespace Microsoft.Maui.Graphics
 		/// Creates a new path with the segment and point order reversed.
 		/// </summary>
 		/// <returns>A new reversed path.</returns>
+		/// <remarks>The last figure comes first, and closed figures stay closed.</remarks>
 		public PathF Reverse()
 		{
-			var points = new List<PointF>(_points);
-			points.Reverse();
+			var result = new PathF();
+			var figure = new List<(PathOperation Operation, int Point, int Arc, PointF Start)>();
+			var end = default(PointF); // where the segment before stopped
+			var figureStart = default(PointF);
+			var figures = new List<(int First, int Count, PointF End, bool Closed)>();
+			var first = 0;
+			int point = 0, arc = 0;
 
-			var arcSizes = new List<float>(_arcAngles);
-			arcSizes.Reverse();
-
-			var arcClockwise = new List<bool>(_arcClockwise);
-			arcClockwise.Reverse();
-
-			var operations = new List<PathOperation>(_operations);
-			operations.Reverse();
-
-			var segmentClosed = false;
-			var segmentStart = -1;
-
-			for (var i = 0; i < operations.Count; i++)
+			void EndFigure(bool closed)
 			{
-				if (operations[i] == PathOperation.Move)
-				{
-					if (segmentStart == -1)
-					{
-						operations.RemoveAt(i);
-						operations.Insert(0, PathOperation.Move);
-					}
-					else if (segmentClosed)
-					{
-						operations[segmentStart] = PathOperation.Move;
-						operations[i] = PathOperation.Close;
-					}
-
-					segmentStart = i + 1;
-				}
-				else if (operations[i] == PathOperation.Close)
-				{
-					segmentStart = i;
-					segmentClosed = true;
-				}
+				if (figure.Count > first)
+					figures.Add((first, figure.Count - first, end, closed));
+				first = figure.Count;
 			}
 
-			return new PathF(points, arcSizes, arcClockwise, operations, _subPathCount);
+			foreach (var operation in _operations)
+			{
+				if (operation == PathOperation.Close)
+				{
+					EndFigure(true);
+					end = figureStart;
+					continue;
+				}
+
+				if (operation == PathOperation.Move)
+					EndFigure(false);
+
+				var isFirst = figure.Count == first;
+				if (operation == PathOperation.Arc)
+				{
+					var arcStart = GetArcPoint(_points[point], _points[point + 1], _arcAngles[arc * 2]);
+					if (isFirst)
+						end = arcStart;
+					figure.Add((operation, point, arc, end));
+					end = GetArcPoint(_points[point], _points[point + 1], _arcAngles[arc * 2 + 1]);
+					point += 2;
+					arc++;
+					if (isFirst)
+						figureStart = arcStart;
+					continue;
+				}
+
+				var count = operation == PathOperation.Cubic ? 3 : operation == PathOperation.Quad ? 2 : 1;
+				if (operation == PathOperation.Move)
+					end = _points[point];
+				if (isFirst)
+					figureStart = end;
+				figure.Add((operation, point, arc, end));
+				end = _points[point + count - 1];
+				point += count;
+			}
+			EndFigure(false);
+
+			for (var f = figures.Count - 1; f >= 0; f--)
+			{
+				var (firstSegment, count, figureEnd, closed) = figures[f];
+				var last = figure[firstSegment + count - 1];
+				// An arc starts a figure of its own only at the beginning of the path or after a closed figure
+				if (last.Operation != PathOperation.Arc || (result.OperationCount > 0 && !result.Closed))
+					result.MoveTo(figureEnd);
+
+				for (var s = firstSegment + count - 1; s >= firstSegment; s--)
+				{
+					var (operation, p, a, start) = figure[s];
+					switch (operation)
+					{
+						case PathOperation.Line:
+							result.LineTo(start);
+							break;
+						case PathOperation.Quad:
+							result.QuadTo(_points[p], start);
+							break;
+						case PathOperation.Cubic:
+							result.CurveTo(_points[p + 1], _points[p], start);
+							break;
+						case PathOperation.Arc:
+							result.AddArc(_points[p], _points[p + 1], _arcAngles[a * 2 + 1], _arcAngles[a * 2], !_arcClockwise[a]);
+							// The line that joined the arc to the segment before it
+							if (s > firstSegment && !start.Equals(GetArcPoint(_points[p], _points[p + 1], _arcAngles[a * 2])))
+								result.LineTo(start);
+							break;
+					}
+				}
+
+				if (closed)
+					result.Close();
+			}
+
+			return result;
+		}
+
+		private static PointF GetArcPoint(PointF topLeft, PointF bottomRight, float angle)
+		{
+			var radians = GeometryUtil.DegreesToRadians(angle);
+			return new PointF(
+				(topLeft.X + bottomRight.X) / 2 + (bottomRight.X - topLeft.X) / 2 * MathF.Cos(radians),
+				(topLeft.Y + bottomRight.Y) / 2 - (bottomRight.Y - topLeft.Y) / 2 * MathF.Sin(radians));
 		}
 
 		/// <summary>
@@ -1808,7 +1867,7 @@ namespace Microsoft.Maui.Graphics
 				if (_cachedBounds != null)
 					return (RectF)_cachedBounds;
 
-				_cachedBounds = GetBoundsByFlattening();
+				_cachedBounds = CalculateBounds(DefaultFlatness);
 
 				return (RectF)_cachedBounds;
 			}
@@ -1820,10 +1879,10 @@ namespace Microsoft.Maui.Graphics
 		/// <param name="flatness">Maximum allowed deviation when flattening (smaller = more points).</param>
 		/// <returns>The bounding rectangle.</returns>
 		public RectF GetBoundsByFlattening(float flatness = 0.001f)
-		{
-			if (_cachedBounds != null)
-				return (RectF)_cachedBounds;
+			=> flatness == DefaultFlatness ? Bounds : CalculateBounds(flatness);
 
+		private RectF CalculateBounds(float flatness)
+		{
 			var path = GetFlattenedPath(flatness, true);
 
 			float l = 0f;
@@ -1853,8 +1912,7 @@ namespace Microsoft.Maui.Graphics
 				}
 			}
 
-			_cachedBounds = new RectF(l, t, r - l, b - t);
-			return (RectF)_cachedBounds;
+			return new RectF(l, t, r - l, b - t);
 		}
 
 		/// <summary>

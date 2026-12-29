@@ -96,6 +96,10 @@ namespace Microsoft.Maui.Graphics
 					}
 				}
 
+				// The dashes are as long as the stroke is wide
+				if (_currentState.StrokeSize != size && _currentState.StrokeDashPattern != null)
+					_strokeDashPatternDirty = true;
+
 				_currentState.StrokeSize = size;
 				PlatformStrokeSize = size;
 			}
@@ -122,6 +126,9 @@ namespace Microsoft.Maui.Graphics
 			set
 			{
 				var dashOffset = value;
+
+				if (_currentState.StrokeDashOffset != dashOffset && _currentState.StrokeDashPattern != null)
+					_strokeDashPatternDirty = true;
 
 				_currentState.StrokeDashOffset = dashOffset;
 			}

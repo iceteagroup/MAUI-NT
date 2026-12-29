@@ -175,11 +175,12 @@ public sealed class MgGraphicsCanvas : AbstractCanvas<MgGraphicsCanvasState>
 
 	protected override void PlatformSetStrokeDashPattern(float[] strokePattern, float strokeDashOffset, float strokeSize)
 	{
-		if (strokePattern is null || strokePattern.Length < 2)
+		if (strokePattern is null || strokePattern.Length == 0)
 		{
 			CurrentState.Dash = null;
 			return;
 		}
+		// An odd number of values is repeated: one value is a dash and a gap of that length.
 		var pattern = strokePattern.Length % 2 == 0 ? strokePattern : [.. strokePattern, .. strokePattern];
 		var scaled = pattern.Select(p => Math.Max(0.01f, p * Math.Max(1, strokeSize))).ToArray();
 		CurrentState.Dash = RenderPathEffect.CreateDash(scaled, strokeDashOffset * Math.Max(1, strokeSize));
