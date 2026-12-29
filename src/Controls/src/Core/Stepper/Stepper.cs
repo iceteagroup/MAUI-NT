@@ -22,10 +22,11 @@ namespace Microsoft.Maui.Controls
 		// Tracks if the user explicitly set Value (vs it being set by recoercion)
 		bool _userSetValue = false;
 		bool _isRecoercing = false;
+		bool _recoerceLater;
 
 		/// <summary>Bindable property for <see cref="Maximum"/>. This is a bindable property.</summary>
 		public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(double), typeof(Stepper), 100.0,
-			validateValue: (bindable, value) => (double)value >= ((Stepper)bindable).Minimum,
+			validateValue: (bindable, value) => ((Stepper)bindable).IsApplyingBindingContext || (double)value >= ((Stepper)bindable).Minimum,
 			propertyChanged: (bindable, oldValue, newValue) =>
 			{
 				var stepper = (Stepper)bindable;
@@ -34,7 +35,7 @@ namespace Microsoft.Maui.Controls
 
 		/// <summary>Bindable property for <see cref="Minimum"/>. This is a bindable property.</summary>
 		public static readonly BindableProperty MinimumProperty = BindableProperty.Create(nameof(Minimum), typeof(double), typeof(Stepper), 0.0,
-			validateValue: (bindable, value) => (double)value <= ((Stepper)bindable).Maximum,
+			validateValue: (bindable, value) => ((Stepper)bindable).IsApplyingBindingContext || (double)value <= ((Stepper)bindable).Maximum,
 			propertyChanged: (bindable, oldValue, newValue) =>
 			{
 				var stepper = (Stepper)bindable;
@@ -54,6 +55,13 @@ namespace Microsoft.Maui.Controls
 					stepper._requestedValue = original;
 					stepper._userSetValue = true;
 				}
+				// The limits may still be the ones of the BindingContext before (dotnet/maui#42473)
+				if (stepper.IsApplyingBindingContext)
+				{
+					stepper._recoerceLater = true;
+					return value;
+				}
+
 				var coerced = Math.Round(original, stepper.digits).Clamp(stepper.Minimum, stepper.Maximum);
 				return coerced == original ? value : (object)coerced;
 			},
@@ -63,8 +71,31 @@ namespace Microsoft.Maui.Controls
 				stepper.ValueChanged?.Invoke(stepper, new ValueChangedEventArgs((double)oldValue, (double)newValue));
 			});
 
+		/// <inheritdoc/>
+		protected override void OnBindingContextChanged()
+		{
+			// All bindings have moved: apply the limits that were left out meanwhile
+			if (_recoerceLater)
+			{
+				_recoerceLater = false;
+				var limited = Value.Clamp(Minimum, Maximum);
+				if (!GetIsBound(ValueProperty))
+					RecoerceValue();
+				else if (limited != Value)
+					ApplyLimitToBoundValue(ValueProperty, limited);
+			}
+
+			base.OnBindingContextChanged();
+		}
+
 		void RecoerceValue()
 		{
+			if (IsApplyingBindingContext)
+			{
+				_recoerceLater = true;
+				return;
+			}
+
 			_isRecoercing = true;
 			try
 			{
