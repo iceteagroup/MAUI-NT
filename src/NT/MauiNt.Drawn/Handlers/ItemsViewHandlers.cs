@@ -772,11 +772,23 @@ internal partial class ItemsEngine
 	void UpdateOffsets(int from, Hold? hold = null)
 	{
 		var offset = from == 0 ? Insets.Leading : Rows[from - 1].Offset + SizeOf(from - 1);
+		// (over every row after a change: what is the same for all of them is read once)
+		var spacing = ItemSpacing;
+		var guess = double.NaN;
+		var before = from > 0 ? Rows[from - 1].Kind : RowKind.Header;
 		for (var i = from; i < Rows.Count; i++)
 		{
-			offset += Gap(i);
-			Rows[i].Offset = offset;
-			offset += SizeOf(i);
+			var row = Rows[i];
+			if (row.Kind == RowKind.Items && before == RowKind.Items)
+				offset += spacing;
+			before = row.Kind;
+			row.Offset = offset;
+			if (!double.IsNaN(row.Size))
+				offset += row.Size;
+			else if (row.Kind == RowKind.Items && double.IsNaN(row.LastSize))
+				offset += double.IsNaN(guess) ? guess = EstimateOf(row) : guess;
+			else
+				offset += SizeOf(i);
 		}
 		var extent = offset + Insets.Trailing;
 		if (hold is { } held)
@@ -924,8 +936,11 @@ internal partial class ItemsEngine
 		var end = start + MainLength;
 		var center = (start + end) / 2;
 		int first = -1, last = -1, middle = -1;
-		foreach (var row in Rows.Where(r => r.Kind == RowKind.Items && r.Offset + SizeOfRow(r) > start && r.Offset < end))
+		for (var i = Rows.Count == 0 ? 0 : FirstRowAt(start); i < Rows.Count && Rows[i].Offset < end; i++)
 		{
+			var row = Rows[i];
+			if (row.Kind != RowKind.Items || row.Offset + SizeOfRow(row) <= start)
+				continue;
 			if (first < 0)
 				first = row.FirstItemIndex;
 			last = row.FirstItemIndex + row.Items.Count - 1;
@@ -1481,7 +1496,17 @@ internal partial class ItemsEngine
 		// The rows that it shows are measured first, so their offsets fit together. The others keep their guesses until they come into
 		// view: a view for each row on the way takes seconds in a long list.
 		var hold = HoldRow(scrolled: false);
-		MeasureAround(rowIndex);
+		// (the views change size as they get their items, which is no reason to measure them once more)
+		var arranging = _arranging;
+		_arranging = true;
+		try
+		{
+			MeasureAround(rowIndex, position, keepRealized: !animated);
+		}
+		finally
+		{
+			_arranging = arranging;
+		}
 		UpdateOffsets(0, hold);
 		var row = Rows[rowIndex];
 		var size = SizeOf(rowIndex);
@@ -1493,13 +1518,18 @@ internal partial class ItemsEngine
 			{
 				_goal = null;
 				Node.ScrollTo(Node.ScrollOffset.X, Node.ScrollOffset.Y, animated);
+				RealizeVisible();
 				return;
 			}
 		}
 		// (a carousel's pages have their size from the start)
 		_goal = animated && Owner is not CarouselView ? (rowIndex, position) : null;
 		var target = OffsetFor(rowIndex, position);
+		var offset = Node.ScrollOffset;
 		Node.ScrollTo(target.X, target.Y, animated);
+		// (it was there already: the rows that were measured are around it)
+		if (Node.ScrollOffset == offset)
+			RealizeVisible();
 	}
 
 	/// <summary>
@@ -1523,21 +1553,46 @@ internal partial class ItemsEngine
 		return Horizontal ? new Point(target, 0) : new Point(0, target);
 	}
 
-	/// <summary>Measures a row, and those before and after it that can be in view or realized together with it.</summary>
-	void MeasureAround(int index)
+	/// <summary>
+	/// Measures a row, and those before and after it that will be in view or realized together with it. With <paramref name="keepRealized"/>
+	/// they stay realized, for <see cref="RealizeVisible"/> to follow.
+	/// </summary>
+	void MeasureAround(int index, ScrollToPosition position, bool keepRealized)
 	{
-		var needed = MainLength + Buffer;
-		for (var i = index; i >= 0 && needed > 0; i--)
-			needed -= Measured(i);
-		needed = MainLength + Buffer;
-		for (var i = index + 1; i < Rows.Count && needed > 0; i++)
-			needed -= Measured(i);
+		int before = index - 1, after = index;
+		// What one side doesn't have, at an end of the list, the other side shows.
+		var missing = Before((position == ScrollToPosition.Start ? 0 : MainLength) + Buffer);
+		missing = After((position == ScrollToPosition.End ? 0 : MainLength) + Buffer + SizeOf(index) + Math.Max(0, missing));
+		if (missing > 0)
+			Before(missing);
 
-		double Measured(int i)
+		// From the top down, the order that the views have in a list that was scrolled there.
+		double Before(double needed)
 		{
-			if (double.IsNaN(Rows[i].Size))
-				MeasureRow(i, keepRealized: IsRealized(i));
-			return i == index ? 0 : SizeOf(i) + Gap(i);
+			while (before >= 0 && needed > 0)
+			{
+				var first = before;
+				for (var guess = needed - SizeOf(first); first > 0 && guess > 0; guess -= SizeOf(first) + Gap(first))
+					first--;
+				for (var row = first; row <= before; row++)
+					needed -= Measured(row);
+				before = first - 1;
+			}
+			return needed;
+		}
+
+		double After(double needed)
+		{
+			for (; after < Rows.Count && needed > 0; after++)
+				needed -= Measured(after);
+			return needed;
+		}
+
+		double Measured(int row)
+		{
+			if (double.IsNaN(Rows[row].Size))
+				MeasureRow(row, keepRealized || IsRealized(row));
+			return SizeOf(row) + Gap(row);
 		}
 	}
 
