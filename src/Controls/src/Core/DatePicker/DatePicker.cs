@@ -238,6 +238,12 @@ namespace Microsoft.Maui.Controls
 			var picker = (DatePicker)bindable;
 			DateTime? dateValue = ((DateTime?)value)?.Date;
 
+			// The limits may still be the ones of the BindingContext before (dotnet/maui#42473)
+			if (picker.IsApplyingBindingContext)
+			{
+				return dateValue;
+			}
+
 			if (dateValue > picker.MaximumDate)
 			{
 				dateValue = picker.MaximumDate;
@@ -256,7 +262,7 @@ namespace Microsoft.Maui.Controls
 			DateTime? dateValue = ((DateTime?)value)?.Date;
 			var picker = (DatePicker)bindable;
 
-			if (picker.Date > dateValue)
+			if (!picker.IsApplyingBindingContext && picker.Date > dateValue)
 			{
 				picker.Date = dateValue;
 			}
@@ -269,12 +275,25 @@ namespace Microsoft.Maui.Controls
 			DateTime? dateValue = ((DateTime?)value)?.Date;
 			var picker = (DatePicker)bindable;
 
-			if (picker.Date < dateValue)
+			if (!picker.IsApplyingBindingContext && picker.Date < dateValue)
 			{
 				picker.Date = dateValue;
 			}
 
 			return dateValue;
+		}
+
+		/// <inheritdoc/>
+		protected override void OnBindingContextChanged()
+		{
+			// All bindings have moved: apply the limits that were left out meanwhile
+			var date = (DateTime?)CoerceDate(this, Date);
+			if (date != Date && !ApplyLimitToBoundValue(DateProperty, date))
+			{
+				Date = date;
+			}
+
+			base.OnBindingContextChanged();
 		}
 
 		static void DatePropertyChanged(BindableObject bindable, object oldValue, object newValue)
@@ -293,7 +312,7 @@ namespace Microsoft.Maui.Controls
 			var newDate = (DateTime?)value;
 			var minimumDate = ((DatePicker)bindable).MinimumDate?.Date;
 
-			if (newDate is null || minimumDate is null)
+			if (newDate is null || minimumDate is null || ((DatePicker)bindable).IsApplyingBindingContext)
 			{
 				return true;
 			}
@@ -306,7 +325,7 @@ namespace Microsoft.Maui.Controls
 			var newDate = (DateTime?)value;
 			var maximumDate = ((DatePicker)bindable).MaximumDate?.Date;
 
-			if (newDate is null || maximumDate is null)
+			if (newDate is null || maximumDate is null || ((DatePicker)bindable).IsApplyingBindingContext)
 			{
 				return true;
 			}

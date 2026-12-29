@@ -1,5 +1,8 @@
 #nullable enable
+override Microsoft.Maui.Controls.DatePicker.OnBindingContextChanged() -> void
 override Microsoft.Maui.Controls.Picker.OnBindingContextChanged() -> void
+override Microsoft.Maui.Controls.Slider.OnBindingContextChanged() -> void
+override Microsoft.Maui.Controls.Stepper.OnBindingContextChanged() -> void
 MauiNt.Devices.DeviceAccelerometer
 MauiNt.Devices.DeviceAccelerometer.ShakeDetected -> System.EventHandler?
 MauiNt.Devices.DeviceAppLinks

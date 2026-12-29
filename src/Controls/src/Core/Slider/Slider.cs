@@ -23,6 +23,7 @@ namespace Microsoft.Maui.Controls
 		// Tracks if the user explicitly set Value (vs it being set by recoercion)
 		bool _userSetValue = false;
 		bool _isRecoercing = false;
+		bool _recoerceLater;
 
 		/// <summary>Bindable property for <see cref="Minimum"/>. This is a bindable property.</summary>
 		public static readonly BindableProperty MinimumProperty = BindableProperty.Create(
@@ -54,6 +55,13 @@ namespace Microsoft.Maui.Controls
 				slider._requestedValue = original;
 				slider._userSetValue = true;
 			}
+			// The limits may still be the ones of the BindingContext before (dotnet/maui#42473)
+			if (slider.IsApplyingBindingContext)
+			{
+				slider._recoerceLater = true;
+				return value;
+			}
+
 			var coerced = original.Clamp(slider.Minimum, slider.Maximum);
 			return coerced == original ? value : (object)coerced;
 		}, propertyChanged: (bindable, oldValue, newValue) =>
@@ -62,8 +70,31 @@ namespace Microsoft.Maui.Controls
 			slider.ValueChanged?.Invoke(slider, new ValueChangedEventArgs((double)oldValue, (double)newValue));
 		});
 
+		/// <inheritdoc/>
+		protected override void OnBindingContextChanged()
+		{
+			// All bindings have moved: apply the limits that were left out meanwhile
+			if (_recoerceLater)
+			{
+				_recoerceLater = false;
+				var limited = Value.Clamp(Minimum, Maximum);
+				if (!GetIsBound(ValueProperty))
+					RecoerceValue();
+				else if (limited != Value)
+					ApplyLimitToBoundValue(ValueProperty, limited);
+			}
+
+			base.OnBindingContextChanged();
+		}
+
 		void RecoerceValue()
 		{
+			if (IsApplyingBindingContext)
+			{
+				_recoerceLater = true;
+				return;
+			}
+
 			_isRecoercing = true;
 			try
 			{
