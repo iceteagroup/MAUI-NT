@@ -99,7 +99,11 @@ namespace Microsoft.Maui.Controls
 		void AddRadioButton(RadioButton radioButton)
 		{
 			UpdateGroupName(radioButton, _groupName);
+			SyncSelection(radioButton);
+		}
 
+		void SyncSelection(RadioButton radioButton)
+		{
 			if (radioButton.IsChecked)
 			{
 				_layout.SetValue(RadioButtonGroup.SelectedValueProperty, radioButton.Value);
@@ -179,6 +183,20 @@ namespace Microsoft.Maui.Controls
 			var oldName = _groupName;
 			_groupName = groupName;
 			UpdateGroupNames(_layout, _groupName, oldName);
+
+			if (string.IsNullOrEmpty(_groupName))
+			{
+				return;
+			}
+
+			// The buttons that came before the name (dotnet/maui#42441)
+			foreach (var descendant in _layout.Descendants())
+			{
+				if (descendant is RadioButton radioButton && radioButton.GroupName == _groupName)
+				{
+					SyncSelection(radioButton);
+				}
+			}
 		}
 	}
 }
