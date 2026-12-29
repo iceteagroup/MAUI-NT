@@ -103,7 +103,18 @@ sealed class NtDeviceDisplay : IDeviceDisplay
 	EventHandler<DisplayInfoChangedEventArgs>? _changed;
 	bool _subscribed;
 
-	public bool KeepScreenOn { get; set; }
+	bool _keepScreenOn;
+
+	public bool KeepScreenOn
+	{
+		get => _keepScreenOn;
+		set
+		{
+			_keepScreenOn = value;
+			if (NtEssentials.Device?.Power is { } power)
+				power.KeepScreenOn = value;
+		}
+	}
 
 	public DisplayInfo MainDisplayInfo
 	{
@@ -308,7 +319,14 @@ sealed class NtBattery : IBattery
 		{
 			_changed += value;
 			_last = Read();
-			_timer ??= new Timer(_ => Poll(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+			_timer ??= new Timer(_ =>
+			{
+				// A phone's modules are for the UI thread.
+				if (NtEssentials.Device?.Power is not null)
+					NtEssentials.OnUiThread(Poll);
+				else
+					Poll();
+			}, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
 		}
 		remove => _changed -= value;
 	}
@@ -330,6 +348,8 @@ sealed class NtBattery : IBattery
 
 	static (double Level, BatteryState State, BatteryPowerSource Source) Read()
 	{
+		if (NtEssentials.Device?.Power?.ReadBattery() is { } b)
+			return (b.Level, b.IsFull ? BatteryState.Full : b.IsCharging ? BatteryState.Charging : b.IsPluggedIn ? BatteryState.NotCharging : BatteryState.Discharging, b.IsPluggedIn ? BatteryPowerSource.AC : BatteryPowerSource.Battery);
 		try
 		{
 			if (OperatingSystem.IsLinux() && Directory.Exists("/sys/class/power_supply"))

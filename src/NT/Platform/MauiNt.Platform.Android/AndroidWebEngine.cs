@@ -20,10 +20,10 @@ namespace MauiNt.Platform.Android;
 /// Android's WebView as MAUI NT's web engine (docs/WEBVIEW.md): each view is an <c>android.webkit.WebView</c> added
 /// to the activity's content above the toolkit's surface, over the WebView2 element
 /// (<see cref="PlatformWebPresentation.NativeView"/>). Every request (custom schemes and others) goes through
-/// <c>shouldInterceptRequest</c>, which asks the UI thread; messages from the page arrive through
-/// <c>prompt()</c> (no Java interface is needed). Android has no document-start script API: the bridge and the
-/// document-created scripts run when a page starts and are added to HTML answered by the application. Built with the
-/// Android workload; not run on a device yet.
+/// <c>shouldInterceptRequest</c>, which asks the UI thread; pages of secure custom schemes have an https address
+/// (<see cref="WebSchemeAlias"/>), and what they send arrives through <c>prompt()</c> (<see cref="PromptChannel"/>; no
+/// Java interface is needed). Android has no document-start script API: the bridge and the document-created scripts are
+/// added to HTML answered by the application, and run when any other page starts.
 /// </summary>
 public sealed class AndroidWebEngine : IPlatformWebEngine
 {
@@ -55,7 +55,10 @@ internal sealed class AndroidWebContext : IPlatformWebContext
     {
         Platform = platform;
         Options = options;
+        Alias = new WebSchemeAlias(options.Schemes);
     }
+
+    internal WebSchemeAlias Alias { get; }
 
     internal AndroidPlatform Platform { get; }
 
@@ -66,7 +69,7 @@ internal sealed class AndroidWebContext : IPlatformWebContext
     public Task<IReadOnlyList<PlatformWebCookie>> GetCookiesAsync(string? uri)
     {
         // CookieManager reports names and values only.
-        string? header = string.IsNullOrEmpty(uri) ? null : CookieManager.Instance?.GetCookie(uri);
+        string? header = string.IsNullOrEmpty(uri) ? null : CookieManager.Instance?.GetCookie(Alias.ToPage(uri));
         string domain = Uri.TryCreate(uri, UriKind.Absolute, out Uri? parsed) ? parsed.Host : "";
         IReadOnlyList<PlatformWebCookie> cookies = (header ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(pair => pair.Split('=', 2))
@@ -101,12 +104,11 @@ internal sealed class AndroidWebContext : IPlatformWebContext
 /// <summary>An Android WebView over a WebView2 element. Android calls run on the main thread.</summary>
 internal sealed class AndroidWebViewHost : IPlatformWebView
 {
-    private const string BridgePrefix = "mauint-bridge:";
-
     private readonly AndroidWebContext _context;
     private readonly IPlatformWebViewClient _client;
     private readonly Dictionary<string, string> _userScripts = new();
     private readonly HashSet<string> _allowedOnce = new();
+    private readonly PromptChannel _prompts = new();
     private AWebView? _view;
     private AndroidWindow? _host;
     private double _x, _y, _width, _height;
@@ -146,11 +148,13 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
 
     private void Main(Action action) => _context.Platform.RunOnMainThread(action);
 
-    private string StartScripts() => PlatformWeb.BridgeScript("function(m){prompt('" + BridgePrefix + "'+m);}") + string.Concat(_userScripts.Values);
+    private string StartScripts() => PlatformWeb.BridgeScript(PromptChannel.PostFunction) + string.Concat(_userScripts.Values);
+
+    private WebSchemeAlias Alias => _context.Alias;
 
     // Navigation.
 
-    public void Navigate(string uri) => Start(uri, () => _view?.LoadUrl(uri));
+    public void Navigate(string uri) => Start(uri, () => _view?.LoadUrl(Alias.ToPage(uri)));
 
     public void LoadHtml(string html) => Start("about:blank", () => _view?.LoadDataWithBaseURL(null, html, "text/html", "utf-8", null));
 
@@ -333,6 +337,56 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
         return colon > 0 && _context.Options.Schemes.Any(s => string.Equals(s.Name, uri.Substring(0, colon), StringComparison.OrdinalIgnoreCase));
     }
 
+    private WebResourceResponse ToResponse(PlatformWebResponse? response, string uri, bool isMainFrame)
+    {
+        // WebResourceResponse takes no redirects.
+        if (response is null || response.StatusCode is < 100 or > 599 or (>= 300 and < 400))
+        {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new MemoryStream());
+        }
+
+        if (isMainFrame)
+        {
+            _statusCode = response.StatusCode;
+        }
+
+        string mime = (response.ContentType ?? NativeWebScripts.ContentTypeOf(uri)).Split(';')[0].Trim();
+        byte[] body = mime == "text/html" ? NativeWebScripts.InsertScript(response.Body, PromptChannel.RequestScript + StartScripts()) : response.Body;
+        var headers = new Dictionary<string, string>();
+        foreach (KeyValuePair<string, string> header in response.Headers)
+        {
+            headers[header.Key] = header.Key.Equals("Access-Control-Allow-Origin", StringComparison.OrdinalIgnoreCase) ? Alias.ToPage(header.Value) : header.Value;
+        }
+
+        return new WebResourceResponse(mime, "utf-8", response.StatusCode, string.IsNullOrEmpty(response.ReasonPhrase) ? "OK" : response.ReasonPhrase, headers, new MemoryStream(body));
+    }
+
+    // The headers as the application knows the addresses.
+    private List<KeyValuePair<string, string>> HeadersOf(IWebResourceRequest request)
+        => (request.RequestHeaders ?? new Dictionary<string, string>()).Select(h => new KeyValuePair<string, string>(h.Key,
+            h.Key.Equals("Origin", StringComparison.OrdinalIgnoreCase) || h.Key.Equals("Referer", StringComparison.OrdinalIgnoreCase) ? Alias.FromPage(h.Value) : h.Value)).ToList();
+
+    // A request that came as prompts: the page fetches the answer when it hears that there is one.
+    private void Answer(string id, PlatformWebRequest request)
+        => _client.OnResourceRequested(request, response => Main(() =>
+        {
+            _prompts.Answer(id, response);
+            if (_view is null)
+            {
+                _prompts.TakeAnswer(id, out _);
+                return;
+            }
+
+            // The page may be gone, or have given up.
+            _view.EvaluateJavascript(PromptChannel.AnsweredScript(id), new ValueCallback(taken =>
+            {
+                if (taken != "true")
+                {
+                    _prompts.TakeAnswer(id, out _);
+                }
+            }));
+        }));
+
     private sealed class ValueCallback(Action<string?> callback) : Java.Lang.Object, IValueCallback
     {
         public void OnReceiveValue(Java.Lang.Object? value) => callback(value?.ToString());
@@ -342,7 +396,7 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
     {
         public override bool ShouldOverrideUrlLoading(AWebView? view, IWebResourceRequest? request)
         {
-            string uri = request?.Url?.ToString() ?? "";
+            string uri = host.Alias.FromPage(request?.Url?.ToString() ?? "");
             if (request is null || !request.IsForMainFrame || host._allowedOnce.Remove(uri))
             {
                 return false;
@@ -359,7 +413,7 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
                     {
                         host._allowedOnce.Add(uri);
                         host._currentNavigation = id;
-                        host._view?.LoadUrl(uri);
+                        host._view?.LoadUrl(host.Alias.ToPage(uri));
                     });
                 }
                 else
@@ -373,19 +427,25 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
         public override WebResourceResponse? ShouldInterceptRequest(AWebView? view, IWebResourceRequest? request)
         {
             // A thread of WebView's: it waits for the UI thread's answer.
-            string uri = request?.Url?.ToString() ?? "";
+            string uri = host.Alias.FromPage(request?.Url?.ToString() ?? "");
             if (request is null || !host.IsCustomScheme(uri))
             {
                 return null;
             }
 
             PlatformWebResponse? response = null;
+            List<KeyValuePair<string, string>> requestHeaders = host.HeadersOf(request);
+            if (requestHeaders.Find(h => h.Key.Equals(PromptChannel.AnswerHeader, StringComparison.OrdinalIgnoreCase)).Value is { } id)
+            {
+                host._prompts.TakeAnswer(id, out response);
+                return host.ToResponse(response, uri, isMainFrame: false);
+            }
             using var done = new ManualResetEventSlim();
             var platformRequest = new PlatformWebRequest
             {
                 Uri = uri,
                 Method = request.Method ?? "GET",
-                Headers = request.RequestHeaders?.Select(h => new KeyValuePair<string, string>(h.Key, h.Value)).ToList() ?? new(),
+                Headers = requestHeaders,
                 IsMainFrameDocument = request.IsForMainFrame,
             };
             host._client.OnResourceRequested(platformRequest, r =>
@@ -393,40 +453,28 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
                 response = r;
                 done.Set();
             });
-            if (!done.Wait(TimeSpan.FromSeconds(30)) || response is null)
+            if (!done.Wait(TimeSpan.FromSeconds(30)))
             {
-                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new MemoryStream());
+                response = null;
             }
 
-            if (request.IsForMainFrame)
-            {
-                host._statusCode = response.StatusCode;
-            }
-
-            string contentType = response.ContentType ?? NativeWebScripts.ContentTypeOf(uri);
-            string mime = contentType.Split(';')[0].Trim();
-            byte[] body = response.Body;
-            if (mime == "text/html")
-            {
-                // Android has no document-start scripts: the bridge goes first in the document.
-                body = System.Text.Encoding.UTF8.GetBytes("<script>" + host.StartScripts() + "</script>").Concat(body).ToArray();
-            }
-
-            var headers = new Dictionary<string, string>();
-            foreach (KeyValuePair<string, string> header in response.Headers)
-            {
-                headers[header.Key] = header.Value;
-            }
-
-            return new WebResourceResponse(mime, "utf-8", response.StatusCode, string.IsNullOrEmpty(response.ReasonPhrase) ? "OK" : response.ReasonPhrase, headers, new MemoryStream(body));
+            return host.ToResponse(response, uri, request.IsForMainFrame);
         }
 
         public override void OnPageStarted(AWebView? view, string? url, Bitmap? favicon)
         {
             host._failed = false;
             host._error = PlatformWebError.Unknown;
-            view?.EvaluateJavascript(host.StartScripts(), null);
-            host._client.OnSourceChanged(url ?? "", true);
+            host._allowedOnce.Clear();
+
+            // The documents the application answers have them already.
+            string uri = host.Alias.FromPage(url ?? "");
+            if (!host.IsCustomScheme(uri))
+            {
+                view?.EvaluateJavascript(host.StartScripts(), null);
+            }
+
+            host._client.OnSourceChanged(uri, true);
             host._client.OnContentLoading(host._currentNavigation);
         }
 
@@ -490,10 +538,19 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
 
         public override bool OnJsPrompt(AWebView? view, string? url, string? message, string? defaultValue, JsPromptResult? result)
         {
-            if (message is not null && message.StartsWith(BridgePrefix, StringComparison.Ordinal))
+            // url: the page that asked, as the WebView knows it (the page's own claim can be anything).
+            string source = host.Alias.FromPage(url ?? "");
+            if (message is not null && host._prompts.Receive(message, source, host.Alias, out PromptContent content))
             {
-                // url: the page that asked, as the WebView knows it (the page's own claim can be anything).
-                NativeWebScripts.HandleBridgeMessage(message.Substring(BridgePrefix.Length), host._client, host._currentNavigation, host._settings.WebMessageEnabled, url ?? "");
+                if (content is { Request: { } request, RequestId: { } id })
+                {
+                    host.Answer(id, request);
+                }
+                else if (content.Message is { } received)
+                {
+                    NativeWebScripts.HandleBridgeMessage(received, host._client, host._currentNavigation, host._settings.WebMessageEnabled, source);
+                }
+
                 result?.Confirm(string.Empty);
                 return true;
             }
@@ -503,7 +560,7 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
 
         public override bool OnCreateWindow(AWebView? view, bool isDialog, bool isUserGesture, global::Android.OS.Message? resultMsg)
         {
-            string uri = view?.GetHitTestResult()?.Extra ?? "";
+            string uri = host.Alias.FromPage(view?.GetHitTestResult()?.Extra ?? "");
             host._client.OnNewWindowRequested(uri, isUserGesture, _ => { });
             return false;
         }
@@ -521,7 +578,7 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
             PlatformWebPermission kind = resources.Contains(PermissionRequest.ResourceVideoCapture) ? PlatformWebPermission.Camera
                 : resources.Contains(PermissionRequest.ResourceAudioCapture) ? PlatformWebPermission.Microphone
                 : PlatformWebPermission.Unknown;
-            host._client.OnPermissionRequested(kind, request.Origin?.ToString() ?? "", false, allow => host.Main(() =>
+            host._client.OnPermissionRequested(kind, host.Alias.FromPage(request.Origin?.ToString() ?? ""), false, allow => host.Main(() =>
             {
                 if (allow == true)
                 {

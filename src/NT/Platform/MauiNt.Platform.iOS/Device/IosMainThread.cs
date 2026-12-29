@@ -44,6 +44,7 @@ internal sealed class IosMainThread
         Flashlight = new MainFlashlight(this, device.Flashlight);
         Geocoding = new MainGeocoding(this, device.Geocoding);
         AppShortcuts = new MainAppShortcuts(this, device.AppShortcuts);
+        Power = new MainPower(this, device.Power);
     }
 
     internal IPlatformPermissions Permissions { get; }
@@ -87,6 +88,8 @@ internal sealed class IosMainThread
     internal IPlatformGeocoding Geocoding { get; }
 
     internal IPlatformAppShortcuts AppShortcuts { get; }
+
+    internal IPlatformPower Power { get; }
 
     /// <summary>Runs <paramref name="function"/> on the main thread and waits for its result.</summary>
     private T Sync<T>(Func<T> function) => _platform.InvokeOnMainThread(function);
@@ -304,6 +307,17 @@ internal sealed class IosMainThread
         public bool Start(SensorType sensor, SensorSpeed speed, Action<SensorSample> changed) => main.Sync(() => inner.Start(sensor, speed, changed));
 
         public void Stop(SensorType sensor) => main.Do(() => inner.Stop(sensor));
+    }
+
+    private sealed class MainPower(IosMainThread main, IPlatformPower inner) : IPlatformPower
+    {
+        public bool KeepScreenOn
+        {
+            get => main.Sync(() => inner.KeepScreenOn);
+            set => main.Do(() => inner.KeepScreenOn = value);
+        }
+
+        public PlatformBattery? ReadBattery() => main.Sync(inner.ReadBattery);
     }
 
     private sealed class MainFlashlight(IosMainThread main, IPlatformFlashlight inner) : IPlatformFlashlight
