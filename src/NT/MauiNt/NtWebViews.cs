@@ -27,7 +27,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	static IPlatformWebContext? s_hybridContext;
 
 	readonly NtUiLoop _loop;
-	readonly IPlatformWindow _window;
+	readonly NtWindowHost _window;
 	RenderImage? _frame;
 	MauiRect _placed;
 	bool? _shown;
@@ -39,18 +39,18 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	bool _makesWay;
 	int _covering;
 
-	protected NtWebView(IPlatformWindow window, bool hybrid)
+	protected NtWebView(NtWindowHost window, bool hybrid)
 	{
 		_loop = NtUiLoop.Current ?? throw new InvalidOperationException("MAUI NT: web views are created on the UI thread.");
 		_window = window;
 		View = Context(hybrid).CreateView(this);
 		if (View.Presentation == PlatformWebPresentation.NativeView)
-			View.SetHost(window);
+			View.SetHost(window.HomeWindow);
 		else
 		{
 			// The page gets the window's input (docs/NATIVE-UI.md): the input method, fingers and drags too.
 			View.SetInputClient(this);
-			window.EnableTouch();
+			window.HomeWindow.EnableTouch();
 		}
 	}
 
@@ -118,7 +118,8 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 				DropStill();
 		}
 		// A platform view can't be clipped by the canvas: it shows only while all of it is visible.
-		var shown = visible && !_makesWay && (DrawsFrames || clip.Contains(bounds));
+		// (and one of this computer's windows can't show it in the page the window is shown in: NtRemoteWindow)
+		var shown = visible && !_makesWay && (DrawsFrames || !_window.IsRemote) && (DrawsFrames || clip.Contains(bounds));
 		if (!shown && !_covered)
 			DropStill();
 		if (shown != _shown)
@@ -411,7 +412,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		if (!_composing)
 			return;
 		_composing = false;
-		_window.EndComposition();
+		_window.PlatformWindow.EndComposition();
 	});
 
 	// The caret's place in the window, which moves with the page too.
@@ -726,7 +727,7 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 	string? _userAgent;
 	string? _source;
 
-	internal NtPlainWebView(IPlatformWindow window) : base(window, false)
+	internal NtPlainWebView(NtWindowHost window) : base(window, false)
 	{
 	}
 
@@ -883,7 +884,7 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 	int _replaced;
 	int _nextId;
 
-	internal NtHybridWebView(IPlatformWindow window) : base(window, true)
+	internal NtHybridWebView(NtWindowHost window) : base(window, true)
 	{
 	}
 

@@ -22,13 +22,14 @@ namespace MauiNt;
 /// retained bitmap (only the damage is repainted) and presented to the platform window's surface; the platform's
 /// pointer, wheel, key, text and composition events go to the scene in device-independent units.
 /// </summary>
-internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgActivatableWindowHost, IMgTitleBarWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IMgContextMenu, IPlatformWindowClient
+internal sealed partial class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMgActivatableWindowHost, IMgTitleBarWindowHost, IMgNativeViews, IMgNativePickers, IMgTextEditMenu, IMgContextMenu, IPlatformWindowClient
 {
 	readonly NtMauiApplication _application;
-	readonly IPlatformWindow _window;
+	// (the page's while the window is shown there: NtWindowHost.Remote.cs)
+	IPlatformWindow _window;
 	readonly IPlatform _platform;
 	readonly SdmRenderer _renderer = new();
-	readonly IMgClipboard _clipboard;
+	IMgClipboard _clipboard;
 	MgRoot? _root;
 	bool _framePending;
 	bool _closed;
@@ -57,7 +58,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			options.Position = (window.X, window.Y);
 		var (minimum, maximum) = _limits = WindowHandler.SizeLimits(window);
 		(options.MinSize, options.MaxSize) = PlatformLimits(minimum, maximum);
-		_window = windowing.CreateWindow(options, this);
+		_window = _home = windowing.CreateWindow(options, platform.Browser is null ? new HomeClient(this) : this);
 		_clipboard = platform.Clipboard is { } clipboard ? new NtClipboard(clipboard) : InProcessClipboard.Shared;
 	}
 
@@ -83,12 +84,12 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	// ── IMgNativeViews ──────────────────────────────────────────────────────
 
-	public IMgWebView? CreateWebView() => NtWebView.TryCreate(() => new NtPlainWebView(_window));
+	public IMgWebView? CreateWebView() => NtWebView.TryCreate(() => new NtPlainWebView(this));
 
 	// The page's iframes can't serve the app's files from a custom scheme.
 	public IMgHybridWebView? CreateHybridWebView() => PlatformWeb.Current is PageFrameWebEngine
 		? null
-		: NtWebView.TryCreate(() => new NtHybridWebView(_window));
+		: NtWebView.TryCreate(() => new NtHybridWebView(this));
 
 	// ── IMgNativePickers ────────────────────────────────────────────────────
 
@@ -317,9 +318,9 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	{
 		if (_closed)
 			return;
-		_window.Hide();
+		_home.Hide();
 		((IPlatformWindowClient)this).OnClosed();
-		_window.Dispose();
+		_home.Dispose();
 	}
 
 	// ── IMgPositionedWindowHost ─────────────────────────────────────────────
@@ -329,7 +330,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		get
 		{
 			var scale = Scale;
-			var position = _window.ScreenPosition;
+			var position = _home.ScreenPosition;
 			var size = Size;
 			return new MauiRect(position.X / scale, position.Y / scale, size.Width, size.Height);
 		}
@@ -337,6 +338,8 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	public void SetWindowFrame(MauiRect frame)
 	{
+		if (_remote is not null)
+			return;
 		// The platform reports the move at once (X11), before the resize: not to MAUI, which would set the old size back.
 		_settingFrame = true;
 		try
@@ -398,7 +401,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 	{
 		// MAUI's Window.X and Y follow the platform window when the user moves it (applications remember where their
 		// windows were): only a new position, and only the position (the size is OnResized's).
-		if (_settingFrame || _closed || _root?.VirtualWindow is not { } window || position == _reportedPosition)
+		if (_settingFrame || _closed || _remote is not null || _root?.VirtualWindow is not { } window || position == _reportedPosition)
 			return;
 		_reportedPosition = position;
 		var frame = WindowFrame;
@@ -434,7 +437,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			return false;
 		if (!_closed)
 		{
-			_window.Hide();
+			_home.Hide();
 			((IPlatformWindowClient)this).OnClosed();
 		}
 		return true;
@@ -485,7 +488,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 		if (_closed || !_shown || state == _state)
 			return;
 		_state = state;
-		var changed = _window.SetState(state);
+		var changed = _home.SetState(state);
 		if (_root is { } root)
 			root.WindowButtons.IsMaximized = state == PlatformWindowState.Maximized;
 		if (changed)
@@ -494,7 +497,7 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	bool _stopped, _inBackground;
 
-	internal bool IsMinimized => _state == PlatformWindowState.Minimized;
+	internal bool IsMinimized => _state == PlatformWindowState.Minimized && _remote is null;
 
 	/// <summary>A phone's application went behind others (Home) or came back. A desktop's window that is only covered or hidden goes on.</summary>
 	void IPlatformWindowClient.OnVisibilityChanged(bool visible)
@@ -520,6 +523,9 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	void IPlatformWindowClient.OnStateChanged(PlatformWindowState state)
 	{
+		// (a page is always as large as it is: the window's state is the one it has at home)
+		if (_remote is not null)
+			return;
 		_state = state;
 		if (_root is { } root)
 			root.WindowButtons.IsMaximized = state == PlatformWindowState.Maximized;
@@ -534,10 +540,10 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 			return;
 		if (_state == PlatformWindowState.Minimized)
 		{
-			_window.SetState(PlatformWindowState.Normal);
+			_home.SetState(PlatformWindowState.Normal);
 			((IPlatformWindowClient)this).OnStateChanged(PlatformWindowState.Normal);
 		}
-		_window.Show(activate: true);
+		_home.Show(activate: true);
 	}
 
 	void IMgTitleBarWindowHost.UpdateTitleBar() => ApplyTitleBar();
@@ -722,9 +728,11 @@ internal sealed class NtWindowHost : IMgWindowHost, IMgPositionedWindowHost, IMg
 
 	void IPlatformWindowClient.OnClosed()
 	{
-		if (_closed)
+		// (the page's window is gone, not the window)
+		if (_closed || _changesPlace)
 			return;
 		_closed = true;
+		EndRemote();
 		_renderer.Dispose();
 		_application.OnHostClosed(this);
 		if (_root is { } root)

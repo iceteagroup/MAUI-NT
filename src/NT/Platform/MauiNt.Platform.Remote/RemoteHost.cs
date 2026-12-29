@@ -178,7 +178,7 @@ internal sealed class RemoteHost : IDisposable
             _frames.OnConnected(generation);
         }
 
-        _wake.Set();
+        Wake();
         if (_connectedOnce.IsSet)
         {
             Reconnected?.Invoke();
@@ -536,7 +536,7 @@ internal sealed class RemoteHost : IDisposable
             }
         }
 
-        _wake.Set();
+        Wake();
     }
 
     // The events of the page that the host looks at (client/maui-nt.js, RemotePlatform): their texts, the screen.
@@ -806,7 +806,19 @@ internal sealed class RemoteHost : IDisposable
     // The calls of RemoteInterop that have a result
     // -----------------------------------------------------------------------------------------------------------------
 
-    internal void Wakeup() => _wake.Set();
+    internal void Wakeup() => Wake();
+
+    /// <summary>
+    ///  Called when events of the page wait, or work of the platform's: for a session whose events another platform's loop
+    ///  reads (<see cref="RemoteSession"/>). Any thread.
+    /// </summary>
+    internal Action? Woken { get; set; }
+
+    private void Wake()
+    {
+        _wake.Set();
+        Woken?.Invoke();
+    }
 
     /// <summary>Waits for an event or a wakeup (-1: no timeout; -2: a turn for others, here none is needed).</summary>
     internal int Wait(int milliseconds)

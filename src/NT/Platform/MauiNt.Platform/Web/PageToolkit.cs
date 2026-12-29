@@ -161,8 +161,19 @@ public static class PageTextMirror
     /// <summary>Follows the toolkit's focused text field (UI thread); <paramref name="touch"/>: whether the page is a phone or tablet now.</summary>
     public static void Register(IPageToolkit? toolkit, Locate locate, Send send, Func<bool> touch)
     {
-        if (toolkit is not IPageTextMirror mirror || ReferenceEquals(mirror, s_mirror))
+        if (toolkit is not IPageTextMirror mirror)
         {
+            return;
+        }
+
+        if (ReferenceEquals(mirror, s_mirror))
+        {
+            // Another page shows the application now (a window that is shown remotely a second time): it knows no field yet.
+            s_locate = locate;
+            s_send = send;
+            s_touch = touch;
+            s_shown = false;
+            s_values = null;
             return;
         }
 
