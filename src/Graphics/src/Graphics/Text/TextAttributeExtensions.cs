@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Maui.Graphics.Text;
 
@@ -71,7 +72,8 @@ namespace Microsoft.Maui.Graphics.Text
 
 		public static bool GetUnorderedList(this ITextAttributes attributes)
 		{
-			return attributes.GetBoolAttribute(TextAttribute.UnorderedList);
+			// Texts saved before dotnet/maui#42401 was fixed have the name of their marker here
+			return attributes.GetBoolAttribute(TextAttribute.UnorderedList, attributes.TryGetMarkerOfList(out _));
 		}
 
 		public static void SetUnorderedList(
@@ -83,14 +85,24 @@ namespace Microsoft.Maui.Graphics.Text
 
 		public static MarkerType GetMarker(this ITextAttributes attributes)
 		{
-			return attributes.GetEnumAttribute(TextAttribute.UnorderedList, MarkerType.ClosedCircle);
+			attributes.TryGetMarkerOfList(out var marker);
+			return attributes.GetEnumAttribute(TextAttribute.Marker, marker);
 		}
 
 		public static void SetMarker(
 			this Dictionary<TextAttribute, string> attributes,
 			MarkerType value)
 		{
-			attributes.SetEnumAttribute(TextAttribute.UnorderedList, value, MarkerType.ClosedCircle);
+			if (new TextAttributes(attributes).TryGetMarkerOfList(out _))
+				attributes.SetUnorderedList(true);
+
+			attributes.SetEnumAttribute(TextAttribute.Marker, value, MarkerType.ClosedCircle);
+		}
+
+		static bool TryGetMarkerOfList(this ITextAttributes attributes, out MarkerType marker)
+		{
+			var value = attributes.GetAttribute(TextAttribute.UnorderedList);
+			return Enum.TryParse(value, out marker) && Enum.IsDefined(typeof(MarkerType), marker) && marker.ToString() == value;
 		}
 
 		public static bool GetStrikethrough(this ITextAttributes attributes)
