@@ -27,7 +27,8 @@ slower or faster in between affects both. `--out` writes the numbers of each sce
 | `binding` | 400 bound labels get a new binding context |
 | `typing` | One key in an `Entry` of a form with 20 fields |
 
-Every run is a process of its own. It repeats the step until the code is compiled, then takes the median of its steps (up to 40).
+Every run is a process of its own. All but `start` run without the compiler's profiles (`DOTNET_TieredPGO=0`), so that a method has its final
+code after the warm-up, whatever the build did before. It repeats the step until the code is compiled, then takes the median of its steps (up to 40).
 The table shows the median and the lowest of the runs, the spread between the lowest and the highest, and the memory that
 one step allocates. A step that should change the window and draws nothing fails instead of giving a good number. Close other programs, and trust
 a difference only when it is clearly larger than the spread.

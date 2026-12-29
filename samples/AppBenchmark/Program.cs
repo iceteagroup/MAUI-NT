@@ -69,6 +69,10 @@ static class Program
 			info.FileName = Path.ChangeExtension(path, OperatingSystem.IsWindows() ? ".exe" : null);
 		info.ArgumentList.Add("--measure");
 		info.ArgumentList.Add(scenario);
+		// With profiles, a method is compiled for good only after many more calls than a run makes: a build that did more work before would
+		// look faster. Without them it is as soon as the warm-up is over.
+		if (Scenarios.All[scenario].Prepare is not null)
+			info.Environment["DOTNET_TieredPGO"] = "0";
 		using var process = Process.Start(info)!;
 		var text = process.StandardOutput.ReadToEnd();
 		process.WaitForExit();
