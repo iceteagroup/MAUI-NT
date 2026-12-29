@@ -18,7 +18,7 @@ static class NtAlerts
 	internal static Task<bool?>? Show(Page page, AlertArguments alert)
 	{
 		IPlatform platform = NtEssentials.Platform;
-		if (NtFileDialogs.UseDrawnDialogs || string.Equals(platform.Name, "Windows", StringComparison.Ordinal)
+		if (NtFileDialogs.UseDrawnDialogs || NtRemoteWindow.Current is not null || string.Equals(platform.Name, "Windows", StringComparison.Ordinal)
 			|| PlatformDialogs.For(platform) is not { } dialogs)
 			return null;
 

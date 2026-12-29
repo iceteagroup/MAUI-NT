@@ -127,6 +127,12 @@ public sealed class BrowserPlatform : IPlatform, IWindowingPlatform
                 case "webviewVisible":
                     BrowserInterop.WebViewVisible((int)a[0]!, (bool)a[1]!);
                     break;
+                case "webviewBackground":
+                    BrowserInterop.WebViewBackground((int)a[0]!, (string)a[1]!);
+                    break;
+                case "webviewBlur":
+                    BrowserInterop.WebViewBlur((int)a[0]!);
+                    break;
                 case "webviewFocus":
                     BrowserInterop.WebViewFocus((int)a[0]!);
                     break;

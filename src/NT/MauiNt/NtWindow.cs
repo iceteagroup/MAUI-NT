@@ -62,11 +62,11 @@ public static class NtWindow
 	public static bool RequestClose(MauiWindow window) => HostOf(window)?.RequestClose() == true;
 
 	/// <summary>Takes the window off the screen and the taskbar; the application goes on (a tray icon brings it back with <see cref="Show"/>).</summary>
-	public static void Hide(MauiWindow window) => HostOf(window)?.PlatformWindow.Hide();
+	public static void Hide(MauiWindow window) => HostOf(window)?.HomeWindow.Hide();
 
 	/// <summary>Shows the window again, restores it when it is minimized, and brings it to the front.</summary>
 	public static void Show(MauiWindow window) => HostOf(window)?.Activate();
 
-	static NtWindowHost? HostOf(BindableObject? window)
+	internal static NtWindowHost? HostOf(BindableObject? window)
 		=> NtEssentials.Application?.WindowHosts.FirstOrDefault(host => !host.IsClosed && ReferenceEquals(host.Root?.VirtualWindow, window));
 }

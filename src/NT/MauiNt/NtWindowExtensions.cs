@@ -16,6 +16,6 @@ public static class NtWindowExtensions
 	public static IntPtr GetNativeHandle(this MauiWindow window)
 	{
 		ArgumentNullException.ThrowIfNull(window);
-		return NtEssentials.Application?.WindowHosts.FirstOrDefault(h => !h.IsClosed && h.Root?.VirtualWindow == window)?.PlatformWindow.Handle ?? IntPtr.Zero;
+		return NtEssentials.Application?.WindowHosts.FirstOrDefault(h => !h.IsClosed && h.Root?.VirtualWindow == window)?.HomeWindow.Handle ?? IntPtr.Zero;
 	}
 }

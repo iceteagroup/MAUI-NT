@@ -434,6 +434,7 @@ export function init() {
       return;
     }
 
+    leaveFrame();
     if (e.pointerType === 'touch') {
       if (e.isPrimary) {
         // The window under the finger: where its text areas are (setTextAreas) decides on the lift.
@@ -599,10 +600,24 @@ export function init() {
   watchVisualViewport();
   watchTouchUi();
   window.addEventListener('focus', () => {
-    focusInput();
+    if (!frameWithFocus()) {
+      focusInput();
+    }
+
     push(EV.PAGEFOCUS, 1);
   });
-  window.addEventListener('blur', () => push(EV.PAGEFOCUS, 0));
+  window.addEventListener('blur', () => {
+    // A press into a web view's iframe takes the focus from this page's window, not from the page: the application is told which view has the keyboard now. (The browsers name the iframe a moment later.)
+    setTimeout(() => {
+      const view = document.hasFocus() ? frameWithFocus() : null;
+      if (view) {
+        state.frameTold = view.id;
+        pushView(view.id, 4, '');
+      } else {
+        push(EV.PAGEFOCUS, 0);
+      }
+    }, 0);
+  });
   document.addEventListener('visibilitychange', () => push(EV.VISIBILITY, document.visibilityState === 'visible' ? 1 : 0));
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => pushScreen(EV.COLORSCHEME));
   window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => pushScreen(EV.COLORSCHEME));
@@ -633,8 +648,37 @@ function watchScale() {
 
 function focusInput() {
   const input = state.input;
+  if (state.frameTold && frameWithFocus()) {
+    // The user pressed into a web view and the application does not know it yet: what it says now is about the field that had the keyboard before.
+    return;
+  }
+
   if (input && document.activeElement !== input) {
     input.focus({ preventScroll: true });
+  }
+}
+
+/** The web view whose iframe has the keyboard, or null. */
+function frameWithFocus() {
+  const active = document.activeElement;
+  if (active && active.tagName === 'IFRAME') {
+    for (const view of webViews.values()) {
+      if (view.frame === active) {
+        return view;
+      }
+    }
+  }
+
+  return null;
+}
+
+/** A press beside a web view that has the keyboard: the page has it again, without a soft keyboard until a field asks for one. */
+function leaveFrame() {
+  if (frameWithFocus()) {
+    state.frameTold = 0;
+    state.keyboard = false;
+    state.input?.setAttribute('inputmode', 'none');
+    focusInput();
   }
 }
 
@@ -1313,7 +1357,18 @@ export function setKeyboard(editing, mode, hint, capitalize, touchUps = Infinity
   }
 
   if (!editing) {
+    if (frameWithFocus()) {
+      // The keyboard is the iframe's own.
+      state.keyboard = false;
+      input.setAttribute('inputmode', 'none');
+      return;
+    }
+
     hideKeyboard();
+    return;
+  }
+
+  if (state.frameTold && frameWithFocus()) {
     return;
   }
 
@@ -1929,15 +1984,23 @@ function pushView(id, kind, text, extra = '', ok = 1, request = 0) {
   push(EV.WEBVIEW, id, kind, state.texts.length - 2, state.texts.length - 1, ok, request);
 }
 
-// A document of the application's origin gets the chrome.webview bridge and the user scripts when it loads.
-function bridgeView(view) {
-  const frame = view.frame;
-  if (!sameOrigin(frame)) {
+// Gives a document of the application's origin the chrome.webview bridge and the user scripts.
+function startDocument(view) {
+  const win = view.frame.contentWindow;
+  if (win.__mauintPost) {
     return;
   }
 
-  const win = frame.contentWindow;
   win.__mauintPost = (message) => pushView(view.id, 2, message);
+  // This page may itself be in an application's web view, which gives every frame its own bridge: the messages of this frame are for the application the page shows.
+  if (win.chrome?.webview) {
+    try {
+      delete win.chrome.webview;
+    } catch {
+      // the browser's own, which cannot be taken away
+    }
+  }
+
   for (const script of view.scripts) {
     try {
       win.eval(script);
@@ -1945,7 +2008,27 @@ function bridgeView(view) {
       console.warn('MAUI NT web view script', e);
     }
   }
+}
 
+// A page of the application's files asks for its scripts itself, before its own run (NtRemoteWindow.PageFileAsync puts
+// the call first in it).
+window.mauiNtFrameStarts = (win) => {
+  for (const view of webViews.values()) {
+    if (view.frame.contentWindow === win) {
+      startDocument(view);
+    }
+  }
+};
+
+// Any other document of the application's origin gets them when it loads.
+function bridgeView(view) {
+  const frame = view.frame;
+  if (!sameOrigin(frame)) {
+    return;
+  }
+
+  startDocument(view);
+  const win = frame.contentWindow;
   // The bridge's DOMContentLoaded has passed: report it.
   pushView(view.id, 2, JSON.stringify({ k: 'dom' }));
   const title = win.document.querySelector('title') ?? win.document.head;
@@ -2000,8 +2083,27 @@ export function webviewVisible(id, visible) {
   }
 }
 
+/** The colour behind the document, which shows until it has drawn (a CSS colour). */
+export function webviewBackground(id, color) {
+  const v = webViews.get(id);
+  if (v) {
+    v.frame.style.background = color;
+  }
+}
+
 export function webviewFocus(id) {
-  webViews.get(id)?.frame.focus();
+  state.frameTold = 0;
+  const frame = webViews.get(id)?.frame;
+  if (frame && document.activeElement !== frame) {
+    frame.focus();
+  }
+}
+
+/** The keyboard goes to another view of the application. */
+export function webviewBlur(id) {
+  if (frameWithFocus()?.id === id && !state.frameTold) {
+    focusInput();
+  }
 }
 
 export function webviewNavigate(id, url) {

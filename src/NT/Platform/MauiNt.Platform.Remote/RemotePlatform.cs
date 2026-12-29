@@ -30,8 +30,8 @@ public sealed class RemotePlatform : IPlatform, IWindowingPlatform
     private const int EventPointer = 1, EventWheel = 2, EventLeave = 3, EventKey = 4, EventText = 5, EventComposition = 6,
         EventResize = 7, EventClipboard = 8, EventPageFocus = 9, EventVisibility = 10, EventWindowMove = 11, EventWindowClose = 12,
         EventColorScheme = 13, EventTouch = 14, EventTouchUi = 15, EventFilesPicked = RemoteHost.EventFilesPicked,
-        EventDrag = RemoteHost.EventDrag, EventDrop = RemoteHost.EventDrop, EventFling = 20, EventWebView = 21,
-        EventTextEdit = 22, EventTextSelect = 23, EventTextScroll = 24,
+        EventDrag = RemoteHost.EventDrag, EventDrop = RemoteHost.EventDrop, EventFling = 20, EventWebView = RemoteHost.EventWebView,
+        EventTextEdit = RemoteHost.EventTextEdit, EventTextSelect = 23, EventTextScroll = 24,
         EventSequence = 25; // only numbers the input before it (AppliedInput)
 
     private readonly List<RemoteWindow> _windows = new(); // bottom to top
@@ -175,7 +175,9 @@ public sealed class RemotePlatform : IPlatform, IWindowingPlatform
     }
 
     /// <summary>Gets the file dialogs: uploads and downloads (docs/REMOTE.md, "Platform services").</summary>
-    public global::MauiNt.Platform.Dialogs.IPlatformDialogs? Dialogs { get; } = NativeUI.RemoteFiles == NativeUIRemoteFiles.Server ? null : new RemoteDialogs();
+    public global::MauiNt.Platform.Dialogs.IPlatformDialogs? Dialogs => _dialogs ??= NativeUI.RemoteFiles == NativeUIRemoteFiles.Server ? null : new RemoteDialogs(this);
+
+    private RemoteDialogs? _dialogs;
 
     /// <summary>
     /// Plays a system sound in the page, as the browser backend does: a short tone of its own per sound (WebAudio;
@@ -286,13 +288,12 @@ public sealed class RemotePlatform : IPlatform, IWindowingPlatform
             Guard(action);
         }
 
-        double[] events = Host.TakeEvents();
+        (double[] events, string[] texts) = Host.Take();
         if (events.Length == 0)
         {
             return;
         }
 
-        string[] texts = Host.TakeTexts();
         for (int i = 0; i + Slot <= events.Length; i += Slot)
         {
             int index = i;
@@ -738,6 +739,17 @@ public sealed class RemotePlatform : IPlatform, IWindowingPlatform
         RemoteInterop.PickFiles(request, accept, multiple);
     }
 
+    /// <summary>The page is gone: whoever still waits for its files gets none.</summary>
+    internal void EndPicks()
+    {
+        Action<string[]?>[] waiting = [.. _pickRequests.Values];
+        _pickRequests.Clear();
+        foreach (Action<string[]?> picked in waiting)
+        {
+            picked(null);
+        }
+    }
+
     /// <summary>Why the files the page sent are refused (too large, or <see cref="Remote.Uploading"/>), or null.</summary>
     internal static string? RefuseUpload(int first, int count)
     {
@@ -764,6 +776,13 @@ public sealed class RemotePlatform : IPlatform, IWindowingPlatform
 
     private static int s_uploads;
 
+    // (a session of a running application has no host that ends with the process: whoever makes the first folder sees to its end)
+    private static readonly Lazy<bool> s_removedAtTheEnd = new(() =>
+    {
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => RemoveUploads();
+        return true;
+    });
+
     internal static void RemoveUploads()
     {
         try
@@ -781,6 +800,7 @@ public sealed class RemotePlatform : IPlatform, IWindowingPlatform
     /// <summary>A new folder of the session on the server, which only its user can open.</summary>
     internal static string NewFolder()
     {
+        _ = s_removedAtTheEnd.Value;
         string folder = Path.Combine(UploadRoot, (++s_uploads).ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (OperatingSystem.IsWindows())
         {

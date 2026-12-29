@@ -115,6 +115,8 @@ const calls = {
   webviewDestroy: wf.webviewDestroy,
   webviewBounds: wf.webviewBounds,
   webviewVisible: wf.webviewVisible,
+  webviewBackground: wf.webviewBackground,
+  webviewBlur: wf.webviewBlur,
   webviewFocus: wf.webviewFocus,
   webviewNavigate: wf.webviewNavigate,
   webviewHtml: wf.webviewHtml,
