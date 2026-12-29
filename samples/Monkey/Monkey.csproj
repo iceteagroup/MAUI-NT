@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Random, repeatable input on every control, headless (docs/MONKEY.md). MonkeyDriver.cs is the same file in WinForms-NT,
+    WPF-NT and MAUI-NT.
+  -->
+  <PropertyGroup>
+    <MauiNtGenerateEntryPoint>false</MauiNtGenerateEntryPoint>
+    <RootNamespace>Monkey</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+</Project>
