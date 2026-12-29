@@ -51,7 +51,8 @@ namespace Microsoft.Maui.Controls
 		internal static readonly BindableProperty IgnoresContainerAreaProperty = BindableProperty.Create(nameof(IgnoresContainerArea), typeof(bool), typeof(Page), BooleanBoxes.FalseBox);
 
 		/// <summary>Bindable property for <see cref="BackgroundImageSource"/>.</summary>
-		public static readonly BindableProperty BackgroundImageSourceProperty = BindableProperty.Create(nameof(BackgroundImageSource), typeof(ImageSource), typeof(Page), default(ImageSource));
+		public static readonly BindableProperty BackgroundImageSourceProperty = BindableProperty.Create(nameof(BackgroundImageSource), typeof(ImageSource), typeof(Page), default(ImageSource),
+			propertyChanged: static (bindable, oldValue, newValue) => ImageSource.OnOwnedSourceChanged((Page)bindable, oldValue, newValue, ((Page)bindable).OnBackgroundImageSourceSourceChanged));
 
 		/// <summary>Bindable property for <see cref="IsBusy"/>.</summary>
 		[Obsolete("Page.IsBusy is obsolete and has no replacement. Remove usage. This property will be removed in a future release.")]
@@ -910,11 +911,12 @@ namespace Microsoft.Maui.Controls
 
 		static void OnImageSourceChanged(BindableObject bindable, object oldvalue, object newValue)
 		{
-			if (oldvalue is ImageSource oldImageSource)
-				oldImageSource.SourceChanged -= ((Page)bindable).OnImageSourceSourceChanged;
+			ImageSource.OnOwnedSourceChanged((Page)bindable, oldvalue, newValue, ((Page)bindable).OnImageSourceSourceChanged);
+		}
 
-			if (newValue is ImageSource newImageSource)
-				newImageSource.SourceChanged += ((Page)bindable).OnImageSourceSourceChanged;
+		void OnBackgroundImageSourceSourceChanged(object sender, EventArgs e)
+		{
+			OnPropertyChanged(BackgroundImageSourceProperty.PropertyName);
 		}
 
 		void OnImageSourceSourceChanged(object sender, EventArgs e)

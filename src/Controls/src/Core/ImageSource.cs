@@ -175,6 +175,24 @@ namespace Microsoft.Maui.Controls
 			}
 		}
 
+		// The owner passes its resources on to the source, so that AppThemeBinding and DynamicResource follow them. Several
+		// owners can share a source, so none of them becomes its Parent (dotnet/maui#42429).
+		internal static void OnOwnedSourceChanged(Element owner, object oldValue, object newValue, EventHandler onSourceChanged)
+		{
+			if (oldValue is ImageSource oldSource)
+			{
+				((IElementDefinition)owner).RemoveResourcesChangedListener(oldSource.OnParentResourcesChanged);
+				oldSource.SourceChanged -= onSourceChanged;
+			}
+
+			if (newValue is ImageSource newSource)
+			{
+				newSource.OnParentResourcesChanged(owner.GetMergedResources());
+				((IElementDefinition)owner).AddResourcesChangedListener(newSource.OnParentResourcesChanged);
+				newSource.SourceChanged += onSourceChanged;
+			}
+		}
+
 		protected void OnSourceChanged()
 		{
 			_weakEventManager.HandleEvent(this, EventArgs.Empty, nameof(SourceChanged));
