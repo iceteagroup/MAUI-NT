@@ -143,6 +143,9 @@ static class HeadlessChecks
 			ClosedViewMemoryChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			ClosedFocusMemoryChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			RowHeightChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))

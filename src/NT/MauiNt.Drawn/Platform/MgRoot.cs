@@ -142,6 +142,8 @@ public sealed partial class MgRoot : MgView
 
 	public void Dispose()
 	{
+		// A focused text field blinks its caret with a timer, which would keep the closed window in memory.
+		Focus(null);
 		MgTheme.Changed -= OnThemeChanged;
 	}
 
