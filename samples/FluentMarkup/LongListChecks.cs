@@ -28,6 +28,7 @@ static class LongListChecks
 		ScrollsBack(app, check);
 		Animates(app, check);
 		AnimatesDuringChanges(app, check);
+		OwnScrolls(app, check);
 		OtherLists(app, check);
 	}
 
@@ -220,6 +221,33 @@ static class LongListChecks
 			Draw(app);
 			check("an animated ScrollTo ends at its item when others come and go meanwhile", running && Shown(list)[0] is { Item: 15_000 } first && Near(first.Top, 0) && IsWhole(list));
 		});
+	}
+
+	/// <summary>A scroll of the list's own view, as code of a handler does it, goes to its own place, whatever the list was scrolled to before.</summary>
+	static void OwnScrolls(HeadlessApp app, Action<string, bool> check)
+	{
+		foreach (var interrupted in new[] { false, true })
+		{
+			var list = List();
+			With(app, list, () =>
+			{
+				var node = Node(list);
+				var (finished, scrolls) = (0, 0);
+				node.ScrollFinished += (_, _) => finished++;
+				list.Scrolled += (_, _) => scrolls++;
+				list.ScrollTo(300, position: ScrollToPosition.Start, animate: true);
+				app.WaitUntil(() => interrupted ? scrolls > 1 : finished == 1);
+				var running = finished == 0;
+				finished = 0;
+				var before = node.ScrollOffset.Y;
+				node.ScrollTo(0, before + 6_000, animated: true);
+				app.WaitUntil(() => finished == 1);
+				Draw(app);
+				// (the rows on the way are higher than guessed, which moves the offset as well)
+				check($"an animated scroll of the view after {(interrupted ? "an interrupted" : "a finished")} ScrollTo goes on from there",
+					running == interrupted && node.ScrollOffset.Y > before + 5_000 && IsWhole(list));
+			});
+		}
 	}
 
 	static void OtherLists(HeadlessApp app, Action<string, bool> check)
