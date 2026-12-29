@@ -884,11 +884,16 @@ internal sealed partial class NtWindowHost : IMgWindowHost, IMgPositionedWindowH
 		var name = NtKeys.Name(e.VirtualKey, (e.Modifiers & KeyModifiers.Shift) != 0);
 		if (name is null)
 			return;
-		if (e.IsDown)
-			root.OnKeyDown(name, Modifiers(e.Modifiers), e.IsRepeat);
-		else
+		_altKeyUsed = false;
+		if (!e.IsDown)
 			root.OnKeyUp(name, Modifiers(e.Modifiers));
+		else if (root.OnKeyDown(name, Modifiers(e.Modifiers), e.IsRepeat))
+			_altKeyUsed = (e.Modifiers & KeyModifiers.Alt) != 0;
 	}
+
+	// The key that went down last was held with Alt and did something. On macOS Option makes a letter of nearly every key, which
+	// the system enters after the key was told of: a shortcut would leave its letter in the field that has the keyboard.
+	bool _altKeyUsed;
 
 	void IPlatformWindowClient.OnTextInput(string text)
 	{
@@ -896,6 +901,8 @@ internal sealed partial class NtWindowHost : IMgWindowHost, IMgPositionedWindowH
 			return;
 		// Control characters come as keys (Enter, Tab, Backspace, Escape).
 		if (text.Length == 1 && (char.IsControl(text[0]) || text[0] == '\u007f'))
+			return;
+		if (_altKeyUsed)
 			return;
 		root.OnTextInput(text);
 	}
