@@ -297,7 +297,10 @@ internal partial class ItemsEngine
 		public object? Group;
 		public int FirstItemIndex;
 		public double Offset;
+		/// <summary>NaN until it is measured, and when it has to be measured again.</summary>
 		public double Size = double.NaN;
+		/// <summary>The size when it was measured last, the best guess until it is measured again; NaN before.</summary>
+		public double LastSize = double.NaN;
 	}
 
 	protected sealed class Realized
@@ -490,8 +493,10 @@ internal partial class ItemsEngine
 			return null;
 		var offset = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
 		var row = Rows[FirstRowAt(offset)];
-		return new Anchor(row.Kind, row.Items[0], row.Group, row.FirstItemIndex, _flatItems.Count, offset - row.Offset);
+		return AnchorOf(row, offset - row.Offset);
 	}
+
+	Anchor AnchorOf(Row row, double into) => new(row.Kind, row.Items[0], row.Group, row.FirstItemIndex, _flatItems.Count, into);
 
 	/// <summary>ItemsUpdatingScrollMode.KeepItemsInView, the default: the row at the top stays there when items come or go above it.</summary>
 	void KeepItemsInView()
@@ -629,7 +634,7 @@ internal partial class ItemsEngine
 				return false;
 			// (the empty view's size depends on the other rows)
 			if (to.Kind != RowKind.Empty)
-				to.Size = from.Size;
+				(to.Size, to.LastSize) = (from.Size, from.LastSize);
 			return true;
 		}
 	}
@@ -638,6 +643,7 @@ internal partial class ItemsEngine
 	void Rebuild(double cross)
 	{
 		var old = _keepSizes && cross == _cross ? Rows.ToList() : null;
+		var goal = _goal is { } g ? AnchorOf(Rows[g.Row], 0) : null;
 		_keepSizes = false;
 		_resetPending = false;
 		_rebuilt = true;
@@ -719,6 +725,7 @@ internal partial class ItemsEngine
 
 		if (old is not null)
 			KeepSizes(old);
+		_goal = goal is not null && RowOf(goal) is >= 0 and var moved ? (moved, _goal!.Value.Position, _goal.Value.Scroll) : null;
 		_lastRemainingTrigger = -1;
 		UpdateOffsets(0);
 	}
@@ -735,23 +742,72 @@ internal partial class ItemsEngine
 	/// <summary>Space before the first row and after the last (a carousel's peek insets).</summary>
 	protected virtual (double Leading, double Trailing) Insets => (0, 0);
 
-	void UpdateOffsets(int from)
+	double MainOffset => Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+
+	/// <summary>What stays at its place in the viewport while rows get other sizes: a row, <paramref name="Place"/> from the viewport's start, or the list's end.</summary>
+	readonly record struct Hold(int Row, double Place);
+
+	/// <summary>
+	/// The first row in view whose size is known. Rows above it that are measured only now, as they come near the viewport, don't
+	/// move what the user looks at.
+	/// </summary>
+	/// <param name="scrolled">The list was scrolled there, so one at its end stays at the end.</param>
+	Hold HoldRow(bool scrolled)
+	{
+		var offset = MainOffset;
+		if (scrolled && offset > 0.5 && offset >= TotalExtent - MainLength - 0.5)
+			return new Hold(Rows.Count, 0);
+		var top = FirstRowAt(Math.Max(0, offset));
+		var row = top;
+		if (offset > 0)
+		{
+			while (row < Rows.Count && Rows[row].Offset < offset + MainLength && double.IsNaN(Rows[row].Size) && double.IsNaN(Rows[row].LastSize))
+				row++;
+			if (row == Rows.Count || Rows[row].Offset >= offset + MainLength)
+				row = top;
+		}
+		return new Hold(row, Rows[row].Offset - offset);
+	}
+
+	void UpdateOffsets(int from, Hold? hold = null)
 	{
 		var offset = from == 0 ? Insets.Leading : Rows[from - 1].Offset + SizeOf(from - 1);
+		// (over every row after a change: what is the same for all of them is read once)
+		var spacing = ItemSpacing;
+		var guess = double.NaN;
+		var before = from > 0 ? Rows[from - 1].Kind : RowKind.Header;
 		for (var i = from; i < Rows.Count; i++)
 		{
-			offset += Gap(i);
-			Rows[i].Offset = offset;
-			offset += SizeOf(i);
+			var row = Rows[i];
+			if (row.Kind == RowKind.Items && before == RowKind.Items)
+				offset += spacing;
+			before = row.Kind;
+			row.Offset = offset;
+			if (!double.IsNaN(row.Size))
+				offset += row.Size;
+			else if (row.Kind == RowKind.Items && double.IsNaN(row.LastSize))
+				offset += double.IsNaN(guess) ? guess = EstimateOf(row) : guess;
+			else
+				offset += SizeOf(i);
 		}
 		var extent = offset + Insets.Trailing;
+		if (hold is { } held)
+		{
+			// (before the extent, which clamps the offset)
+			var by = (held.Row < Rows.Count ? Rows[held.Row].Offset - held.Place : Math.Max(0, extent - MainLength)) - MainOffset;
+			if (Math.Abs(by) > 0.001)
+			{
+				Node.MoveOffset(Horizontal ? by : 0, Horizontal ? 0 : by);
+				_lastOffset = Horizontal ? new Point(_lastOffset.X + by, _lastOffset.Y) : new Point(_lastOffset.X, _lastOffset.Y + by);
+			}
+		}
 		Node.Extent = Horizontal ? new Size(extent, _viewport.Height) : new Size(_viewport.Width, extent);
 	}
 
 	double SizeOf(int row) => double.IsNaN(Rows[row].Size) ? (Rows[row].Kind == RowKind.Empty ? MainSize(_viewport) : EstimateOf(Rows[row])) : Rows[row].Size;
 
 	/// <summary>The size of a row that isn't measured yet: exact where the layout gives it (a carousel's page).</summary>
-	double EstimateOf(Row row) => ItemMainSize(row) is var size && double.IsNaN(size) ? _estimate : size;
+	double EstimateOf(Row row) => ItemMainSize(row) is var size && !double.IsNaN(size) ? size : double.IsNaN(row.LastSize) ? _estimate : row.LastSize;
 
 	double MainSize(Size size) => Horizontal ? size.Height : size.Width;
 
@@ -834,7 +890,10 @@ internal partial class ItemsEngine
 	public void OnScrolled(Point offset)
 	{
 		offset = OnOffsetChanged(offset);
-		RealizeVisible();
+		var before = Node.ScrollOffset;
+		RealizeVisible(scrolled: true);
+		// (rows that were measured only now moved it)
+		offset = new Point(offset.X + Node.ScrollOffset.X - before.X, offset.Y + Node.ScrollOffset.Y - before.Y);
 		var view = Owner;
 		var (first, center, last) = VisibleItems();
 		if (offset != _lastOffset)
@@ -877,8 +936,11 @@ internal partial class ItemsEngine
 		var end = start + MainLength;
 		var center = (start + end) / 2;
 		int first = -1, last = -1, middle = -1;
-		foreach (var row in Rows.Where(r => r.Kind == RowKind.Items && r.Offset + SizeOfRow(r) > start && r.Offset < end))
+		for (var i = Rows.Count == 0 ? 0 : FirstRowAt(start); i < Rows.Count && Rows[i].Offset < end; i++)
 		{
+			var row = Rows[i];
+			if (row.Kind != RowKind.Items || row.Offset + SizeOfRow(row) <= start)
+				continue;
 			if (first < 0)
 				first = row.FirstItemIndex;
 			last = row.FirstItemIndex + row.Items.Count - 1;
@@ -894,7 +956,8 @@ internal partial class ItemsEngine
 
 	protected virtual double Buffer => MainLength * 0.5;
 
-	protected void RealizeVisible()
+	/// <param name="scrolled">The scroll offset changed; otherwise the rows or the viewport did.</param>
+	protected void RealizeVisible(bool scrolled = false)
 	{
 		if (_arranging || Rows.Count == 0)
 		{
@@ -908,24 +971,11 @@ internal partial class ItemsEngine
 		_arranging = true;
 		try
 		{
-			var start = (Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y) - Buffer;
-			var end = (Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y) + MainLength + Buffer;
-
-			// Measure rows from the first visible one; offsets after a measured row move with it.
-			var visible = new HashSet<int>();
-			var first = FirstRowAt(Math.Max(0, start));
-			for (var i = first; i < Rows.Count && Rows[i].Offset <= end; i++)
-			{
-				// A row that comes back is measured as well: its item may have changed size while it was out of view.
-				if (double.IsNaN(Rows[i].Size) || !IsRealized(i))
-				{
-					var size = Rows[i].Size;
-					MeasureRow(i, keepRealized: true);
-					if (Rows[i].Size != size)
-						UpdateOffsets(i);
-				}
-				visible.Add(i);
-			}
+			// The sizes that turn out to differ from the guesses bring other rows into view, or take some out.
+			var (first, last, changed) = MeasureVisible(scrolled);
+			for (var pass = 0; changed && pass < 8; pass++)
+				(first, last, changed) = MeasureVisible(scrolled);
+			var visible = new HashSet<int>(Enumerable.Range(first, last - first + 1));
 			if (ReorderRow is >= 0 and var reordered && visible.Add(reordered) && double.IsNaN(Rows[reordered].Size))
 				MeasureRow(reordered, keepRealized: true);
 
@@ -941,6 +991,47 @@ internal partial class ItemsEngine
 		}
 		PlaceReorderedItem();
 		OnRealized();
+	}
+
+	/// <summary>
+	/// Measures the rows in view and around it, and gives the rows their offsets when a size changed. What is in view stays where it is.
+	/// </summary>
+	(int First, int Last, bool Changed) MeasureVisible(bool scrolled)
+	{
+		var hold = HoldRow(scrolled);
+		var first = FirstRowAt(Math.Max(0, MainOffset - Buffer));
+		var end = MainOffset + MainLength + Buffer;
+		var at = Rows[first].Offset;
+		var last = first;
+		var changed = -1;
+		for (var i = first; i < Rows.Count; i++)
+		{
+			if (i > first)
+				at += Gap(i);
+			if (at > end)
+				break;
+			last = i;
+			// A row that comes back is measured as well: its item may have changed size while it was out of view.
+			if (double.IsNaN(Rows[i].Size) || !IsRealized(i))
+			{
+				var size = SizeOf(i);
+				MeasureRow(i, keepRealized: true);
+				if (Rows[i].Size != size)
+				{
+					if (changed < 0)
+						changed = i;
+					if (i < hold.Row)
+						end += Rows[i].Size - size;
+				}
+			}
+			at += SizeOf(i);
+		}
+		if (changed < 0)
+			return (first, last, false);
+		UpdateOffsets(changed, hold);
+		if (_goal is { } goal)
+			_goal = Node.RetargetScroll(goal.Scroll, OffsetFor(goal.Row, goal.Position)) ? goal : null;
+		return (first, last, true);
 	}
 
 	/// <summary>The views for the current offset are realized and arranged.</summary>
@@ -984,7 +1075,7 @@ internal partial class ItemsEngine
 				return;
 			_measuredFirst = 0;
 			foreach (var items in Rows.Where(r => r.Kind == RowKind.Items))
-				items.Size = double.NaN;
+				items.Size = items.LastSize = double.NaN;
 		}
 		else
 		{
@@ -1042,6 +1133,12 @@ internal partial class ItemsEngine
 	protected virtual double ItemMainSize(Row row) => double.NaN;
 
 	void MeasureRow(int index, bool keepRealized)
+	{
+		MeasureRowCore(index, keepRealized);
+		Rows[index].LastSize = Rows[index].Size;
+	}
+
+	void MeasureRowCore(int index, bool keepRealized)
 	{
 		var row = Rows[index];
 		if (row.Kind == RowKind.Empty)
@@ -1396,28 +1493,106 @@ internal partial class ItemsEngine
 		var rowIndex = RowOfItem(index, animated);
 		if (rowIndex < 0)
 			return;
-		// Measure up to the target so its offset is exact.
-		for (var i = 0; i <= rowIndex; i++)
+		// The rows that it shows are measured first, so their offsets fit together. The others keep their guesses until they come into
+		// view: a view for each row on the way takes seconds in a long list.
+		var hold = HoldRow(scrolled: false);
+		// (the views change size as they get their items, which is no reason to measure them once more)
+		var arranging = _arranging;
+		_arranging = true;
+		try
 		{
-			if (double.IsNaN(Rows[i].Size))
-				MeasureRow(i, keepRealized: false);
+			MeasureAround(rowIndex, position, keepRealized: !animated);
 		}
-		UpdateOffsets(0);
+		finally
+		{
+			_arranging = arranging;
+		}
+		UpdateOffsets(0, hold);
 		var row = Rows[rowIndex];
 		var size = SizeOf(rowIndex);
-		var current = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+		var current = MainOffset;
+		if (position == ScrollToPosition.MakeVisible)
+		{
+			position = row.Offset < current ? ScrollToPosition.Start : ScrollToPosition.End;
+			if (row.Offset >= current && row.Offset + size <= current + MainLength && Owner is not CarouselView)
+			{
+				Node.ScrollTo(Node.ScrollOffset.X, Node.ScrollOffset.Y, animated);
+				RealizeVisible();
+				return;
+			}
+		}
+		var target = OffsetFor(rowIndex, position);
+		var offset = Node.ScrollOffset;
+		// (a carousel's pages have their size from the start. Before the scroll: what answers it may start the next one)
+		_goal = animated && Owner is not CarouselView ? (rowIndex, position, Node.ScrollCount + 1) : null;
+		Node.ScrollTo(target.X, target.Y, animated);
+		// (it was there already: the rows that were measured are around it)
+		if (Node.ScrollOffset == offset)
+			RealizeVisible();
+	}
+
+	/// <summary>
+	/// The row that an animated scroll goes to, and where it will be. The rows on its way are measured as they come by, so its offset
+	/// changes until the scroll gets there.
+	/// </summary>
+	(int Row, ScrollToPosition Position, int Scroll)? _goal;
+
+	/// <summary>The scroll offset that shows a row at the start, the center or the end of the viewport.</summary>
+	Point OffsetFor(int rowIndex, ScrollToPosition position)
+	{
+		var row = Rows[rowIndex];
+		var size = SizeOf(rowIndex);
 		// A carousel's pages have one place only, between the peek insets.
 		var target = Owner is CarouselView ? row.Offset - Insets.Leading : position switch
 		{
-			ScrollToPosition.Start => row.Offset,
 			ScrollToPosition.Center => row.Offset - (MainLength - size) / 2,
 			ScrollToPosition.End => row.Offset - MainLength + size,
-			_ => row.Offset < current ? row.Offset : row.Offset + size > current + MainLength ? row.Offset - MainLength + size : current,
+			_ => row.Offset,
 		};
-		if (Horizontal)
-			Node.ScrollTo(target, 0, animated);
-		else
-			Node.ScrollTo(0, target, animated);
+		return Horizontal ? new Point(target, 0) : new Point(0, target);
+	}
+
+	/// <summary>
+	/// Measures a row, and those before and after it that will be in view or realized together with it. With <paramref name="keepRealized"/>
+	/// they stay realized, for <see cref="RealizeVisible"/> to follow.
+	/// </summary>
+	void MeasureAround(int index, ScrollToPosition position, bool keepRealized)
+	{
+		int before = index - 1, after = index;
+		// What one side doesn't have, at an end of the list, the other side shows.
+		var missing = Before((position == ScrollToPosition.Start ? 0 : MainLength) + Buffer);
+		missing = After((position == ScrollToPosition.End ? 0 : MainLength) + Buffer + SizeOf(index) + Math.Max(0, missing));
+		if (missing > 0)
+			Before(missing);
+
+		// From the top down, the order that the views have in a list that was scrolled there.
+		double Before(double needed)
+		{
+			while (before >= 0 && needed > 0)
+			{
+				var first = before;
+				for (var guess = needed - SizeOf(first); first > 0 && guess > 0; guess -= SizeOf(first) + Gap(first))
+					first--;
+				for (var row = first; row <= before; row++)
+					needed -= Measured(row);
+				before = first - 1;
+			}
+			return needed;
+		}
+
+		double After(double needed)
+		{
+			for (; after < Rows.Count && needed > 0; after++)
+				needed -= Measured(after);
+			return needed;
+		}
+
+		double Measured(int row)
+		{
+			if (double.IsNaN(Rows[row].Size))
+				MeasureRow(row, keepRealized || IsRealized(row));
+			return SizeOf(row) + Gap(row);
+		}
 	}
 
 	protected IReadOnlyList<object?> FlatItems => _flatItems;

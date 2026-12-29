@@ -197,9 +197,22 @@ public class MgScrollView : MgView, IMgPageScroll
 		Invalidate();
 	}
 
+	/// <summary>Counts the calls of <see cref="ScrollTo"/>: which one is running, for <see cref="RetargetScroll"/>.</summary>
+	internal int ScrollCount { get; private set; }
+
+	/// <summary>Gives an animated <see cref="ScrollTo"/> another end; false when it isn't running any more, or another one is.</summary>
+	internal bool RetargetScroll(int scroll, Point target)
+	{
+		if (_animation is not { } a || scroll != ScrollCount)
+			return false;
+		_animation = a with { To = new Point(Math.Clamp(target.X, 0, MaxX), Math.Clamp(target.Y, 0, MaxY)) };
+		return true;
+	}
+
 	/// <summary>Scrolls to an offset, animated or at once; <see cref="ScrollFinished"/> follows.</summary>
 	public void ScrollTo(double x, double y, bool animated)
 	{
+		ScrollCount++;
 		_flinging = false;
 		var target = new Point(Math.Clamp(x, 0, MaxX), Math.Clamp(y, 0, MaxY));
 		if (!animated || Root is null || MgAccessibilitySettings.ReduceMotion)
