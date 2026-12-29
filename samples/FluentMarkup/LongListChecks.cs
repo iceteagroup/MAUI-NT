@@ -212,6 +212,28 @@ static class LongListChecks
 			check("a grid shows the far item's line at the top", Shown(grid) is [var line, ..] && line.Item / 3 == 2_000 && Near(line.Top, 0) && s_bound < 400);
 		});
 
+		var sideways = new CollectionView
+		{
+			ItemsSource = Enumerable.Range(0, Count).ToList(), ItemsLayout = LinearItemsLayout.Horizontal, HeightRequest = 60, WidthRequest = ListHeight,
+			HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start,
+			ItemTemplate = new DataTemplate(() =>
+			{
+				var label = new Label();
+				label.SetBinding(Label.TextProperty, ".");
+				label.BindingContextChanged += (_, _) => label.WidthRequest = label.BindingContext is int item ? HeightOf(item) : -1;
+				return label;
+			}),
+		};
+		ItemsViewScrolledEventArgs? scrolled = null;
+		sideways.Scrolled += (_, e) => scrolled = e;
+		With(app, sideways, () =>
+		{
+			sideways.ScrollTo(33_333, position: ScrollToPosition.Start, animate: false);
+			Draw(app);
+			check("a horizontal list goes to a far item, and Scrolled tells which items are in view",
+				scrolled is { FirstVisibleItemIndex: 33_333 } e && Near(e.HorizontalOffset, Node(sideways).ScrollOffset.X) && e.LastVisibleItemIndex is > 33_336 and < 33_350);
+		});
+
 		var added = new ObservableCollection<int>(Enumerable.Range(0, 5_000));
 		var chat = List(0);
 		chat.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepLastItemInView;
