@@ -22,6 +22,8 @@ sealed class NtFileDialogPage : ContentPage
 	readonly Button _accept;
 	string _folder;
 
+	const double NarrowWidth = 560;
+
 	sealed record Item(string Path, string Name, bool IsFolder, string Detail)
 	{
 		public string Glyph => IsFolder ? "📁" : "📄";
@@ -52,7 +54,7 @@ sealed class NtFileDialogPage : ContentPage
 				name.SetBinding(Label.TextProperty, nameof(Item.Name));
 				var detail = new Label { VerticalOptions = LayoutOptions.Center, Opacity = 0.6, FontSize = 12, HorizontalTextAlignment = TextAlignment.End };
 				detail.SetBinding(Label.TextProperty, nameof(Item.Detail));
-				var row = new Grid { Padding = new Thickness(10, 6), ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(new GridLength(140))] };
+				var row = new Grid { Padding = new Thickness(10, 6), ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 4 };
 				row.Add(glyph, 0);
 				row.Add(name, 1);
 				row.Add(detail, 2);
@@ -103,7 +105,7 @@ sealed class NtFileDialogPage : ContentPage
 		};
 		_accept.Clicked += (_, _) => Accept();
 
-		var places = new VerticalStackLayout { Spacing = 2, WidthRequest = 170 };
+		var places = new StackLayout { Spacing = 2 };
 		foreach (var (label, path) in Places())
 		{
 			var place = new Button { Text = label, HorizontalOptions = LayoutOptions.Fill, BackgroundColor = Colors.Transparent };
@@ -116,14 +118,40 @@ sealed class NtFileDialogPage : ContentPage
 		var bar = new Grid { ColumnSpacing = 8, ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)] };
 		bar.Add(up, 0);
 		bar.Add(_folderEntry, 1);
-		var body = new Grid { ColumnSpacing = 12, ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)] };
-		body.Add(new ScrollView { Content = places }, 0);
-		body.Add(_list, 1);
-		var bottom = new Grid { ColumnSpacing = 8, ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)] };
-		bottom.Add(_name, 0);
-		bottom.Add(_types, 1);
-		bottom.Add(cancel, 2);
-		bottom.Add(_accept, 3);
+		var body = new Grid { ColumnSpacing = 12, RowSpacing = 8, RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)], ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)] };
+		var placesView = new ScrollView { Content = places };
+		body.Add(placesView);
+		body.Add(_list);
+		var bottom = new Grid { ColumnSpacing = 8, RowSpacing = 8, RowDefinitions = [new(GridLength.Auto), new(GridLength.Auto)], ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)] };
+		bottom.Add(_name);
+		bottom.Add(_types, 1, 1);
+		bottom.Add(cancel, 2, 1);
+		bottom.Add(_accept, 3, 1);
+
+		// In a window as narrow as a phone the places are a row over the list, and the name has a line of its own: beside them neither had room for a name.
+		bool? narrow = null;
+		void Arrange()
+		{
+			if (Width <= 0 || narrow == Width < NarrowWidth)
+				return;
+			narrow = Width < NarrowWidth;
+			places.Orientation = narrow.Value ? StackOrientation.Horizontal : StackOrientation.Vertical;
+			places.WidthRequest = narrow.Value ? -1 : 170;
+			placesView.Orientation = narrow.Value ? ScrollOrientation.Horizontal : ScrollOrientation.Vertical;
+			Place(placesView, 0, 0, columns: narrow.Value ? 2 : 1, rows: narrow.Value ? 1 : 2);
+			Place(_list, narrow.Value ? 1 : 0, narrow.Value ? 0 : 1, columns: narrow.Value ? 2 : 1, rows: narrow.Value ? 1 : 2);
+			Place(_name, narrow.Value ? 0 : 1, 0, columns: narrow.Value ? 4 : 1);
+		}
+
+		static void Place(View view, int row, int column, int columns = 1, int rows = 1)
+		{
+			Grid.SetRow(view, row);
+			Grid.SetColumn(view, column);
+			Grid.SetColumnSpan(view, columns);
+			Grid.SetRowSpan(view, rows);
+		}
+
+		SizeChanged += (_, _) => Arrange();
 
 		var layout = new Grid
 		{

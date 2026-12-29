@@ -231,6 +231,12 @@ internal static partial class BrowserInterop
     [JSImport("webviewVisible", Module)]
     internal static partial void WebViewVisible(int id, bool visible);
 
+    [JSImport("webviewBackground", Module)]
+    internal static partial void WebViewBackground(int id, string color);
+
+    [JSImport("webviewBlur", Module)]
+    internal static partial void WebViewBlur(int id);
+
     [JSImport("webviewFocus", Module)]
     internal static partial void WebViewFocus(int id);
 

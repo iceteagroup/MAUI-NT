@@ -112,6 +112,7 @@ public sealed class RemoteSession : IDisposable
         }
 
         _disposed = true;
+        _platform?.EndPicks();
         if (ReferenceEquals(RemoteInterop.Remote, _host))
         {
             RemoteInterop.Remote = null;

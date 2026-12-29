@@ -8,13 +8,19 @@ using MauiWindow = Microsoft.Maui.Controls.Window;
 
 namespace MauiNt;
 
+/// <summary>A file of the page that shows a window (<see cref="NtRemoteWindow.PageFileAsync"/>).</summary>
+/// <param name="ContentType">The value of its Content-Type header.</param>
+/// <param name="Headers">The other headers it is to be served with: lines that end in CRLF.</param>
+/// <param name="Body">What is in it.</param>
+public sealed record NtRemotePageFile(string ContentType, string Headers, byte[] Body);
+
 /// <summary>
 /// Shows a window of the running application in a web page, and takes it back: the window that is open on the computer goes on
 /// in the page as it is, with what is open and typed in it, at the size of the page (docs/REMOTE.md, "A window of a running
 /// application"). Meanwhile the computer shows that it is away, and a press there brings it back; so does the end of the page.
 /// </summary>
 /// <remarks>
-/// The page is the remote backend's (<see cref="PageFile"/>), and the application says who may connect: it serves the page's
+/// The page is the remote backend's (<see cref="PageFileAsync"/>), and the application says who may connect: it serves the page's
 /// files and hands over the socket of a page it let in (<see cref="ServeAsync"/>). Nothing listens by itself. One window is
 /// shown in one page at a time: a new page takes the window from the last one.
 /// </remarks>
@@ -22,7 +28,7 @@ namespace MauiNt;
 /// <code>
 /// var remote = new NtRemoteWindow(window) { AwayTitle = "This window is on your phone" };
 /// remote.Changed += (_, _) => ShowWhereItIs(remote.IsShown);
-/// // for GET requests:                  NtRemoteWindow.PageFile(path)
+/// // for GET requests:                  await NtRemoteWindow.PageFileAsync(path)
 /// // for the WebSocket at /ws:          await remote.ServeAsync(socket, cancel);
 /// </code>
 /// </example>
@@ -121,12 +127,22 @@ public sealed class NtRemoteWindow
 
 	/// <summary>
 	/// A file of the page: <c>/</c> or <c>/index.html</c>, and its scripts. The page opens a WebSocket at <c>/ws</c> of the address it
-	/// came from. Null for anything else.
+	/// came from. While the window is shown there, <c>/app/</c> has the application's packaged files, which a HybridWebView of the window
+	/// loads in the page. Null for anything else. Any thread.
 	/// </summary>
-	public static (string ContentType, byte[] Body)? PageFile(string path) => RemoteSession.PageFile(path);
+	public static async Task<NtRemotePageFile?> PageFileAsync(string path)
+	{
+		ArgumentNullException.ThrowIfNull(path);
+		if (RemoteSession.PageFile(path) is var (type, body))
+			return new NtRemotePageFile(type, RemoteSession.PageHeaders, body);
+		const string app = "/" + NtHybridWebView.AwayFolder;
+		if (Current is null || !path.StartsWith(app, StringComparison.Ordinal) || await NtHybridWebView.AwayFileAsync(path[app.Length..]).ConfigureAwait(false) is not var (fileType, file))
+			return null;
+		return new NtRemotePageFile(fileType, AppHeaders, file);
+	}
 
-	/// <summary>Gets the HTTP headers the page's files are to be served with (lines that end in CRLF).</summary>
-	public static string PageHeaders => RemoteSession.PageHeaders;
+	// (the application's own pages have no policy at home either; only the page that shows the window may frame them)
+	const string AppHeaders = "Content-Security-Policy: frame-ancestors 'self'\r\nX-Frame-Options: SAMEORIGIN\r\n";
 
 	void Take(Session session)
 	{

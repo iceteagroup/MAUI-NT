@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using MauiNt.Platform;
 using MauiNt.Platform.Input;
 using MauiNt.Platform.Remote;
+using MauiNt.Platform.Web;
 using MauiNt.Platform.Windowing;
 using Microsoft.Maui.Platform.MauiGraphics;
 using MauiWindow = Microsoft.Maui.Controls.Window;
@@ -26,6 +27,12 @@ internal sealed partial class NtWindowHost
 
 	/// <summary>Gets whether a page shows the window now.</summary>
 	internal bool IsRemote => _remote is not null;
+
+	/// <summary>Gets the web engine of the page that shows the window: iframes in it. Null when the window is at home.</summary>
+	internal IPlatformWebEngine? RemoteWeb => _remote?.Platform.Web;
+
+	/// <summary>Gets the window's web views, which follow it to the page and back.</summary>
+	internal List<NtWebView> WebViews { get; } = new();
 
 	/// <summary>The scene goes on in the session's page, at the page's size. UI thread.</summary>
 	internal void GoRemote(RemoteSession session, NtRemoteWindow owner)
@@ -80,6 +87,8 @@ internal sealed partial class NtWindowHost
 		_captionHeight = -1;
 		ApplyTitleBar();
 		UpdateStopped();
+		foreach (var view in WebViews.ToArray())
+			view.FollowWindow();
 		((IPlatformWindowClient)this).OnResized(_window.ClientSize, Scale);
 	}
 
