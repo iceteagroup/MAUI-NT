@@ -20,6 +20,7 @@ Values are not case sensitive; an unknown value is the default.
 | `TextSelection` | `MauiNt.TextSelection` | `MAUINT_TEXTSELECTION` | `Native`, `Nt` | A long press in a text box selects the word and shows handles, drawn by MAUI NT everywhere. The edit menu (Cut, Copy, Paste, Select all) is the system's on Android (floating text toolbar, Android 6+) and iOS (edit menu, iOS 16+); elsewhere, or with `Nt`, MAUI NT draws it (Undo, Cut, Copy, Paste, Delete, Select All, as the right-click menu and the text boxes of WinForms NT and WPF NT; in the browser its Paste reads the system clipboard first, and the browser may ask once). Phone and tablet browsers (WASM, remote): an invisible text field lies over the focused text field (not a password), so the browser's own long press, selection handles and edit menu work; its edits and selection go to the field |
 | `ContextMenu` | `MauiNt.ContextMenu` | `MAUINT_CONTEXTMENU` | `Native`, `Nt` | MAUI NT only. The menu of `FlyoutBase.ContextFlyout`: Android's own context menu (where the view was pressed on Android 7+, no pictures) and UIKit's menu on iOS 17.4+ (file and font pictures), as .NET MAUI shows them; MAUI NT's drawn menu elsewhere, on earlier iOS versions, or with `Nt`. The items of a flyout that applies to a text box join the system's edit menu (`TextSelection`). When and which menus open is the same either way: see [Context flyouts](#context-flyouts) |
 | `WebView` | `MauiNt.WebView` | `MAUINT_WEBVIEW` | `Native`, an engine name | The web engine of `WebView` and `HybridWebView`. `Native`: WKWebView on macOS and iOS and Android's WebView, placed over the window; WebKitGTK on Linux, whose frames MAUI NT draws and which gets the view's input ([input of a page on Linux](#web-pages-on-linux)). In the browser and remote backends, an iframe over the window (a page of another origin is only shown, as the browser allows; `HybridWebView` shows a placeholder there). On Windows, Microsoft Edge WebView2 placed over the window (it needs the WebView2 runtime, preinstalled on Windows 10 and 11, and an `[STAThread]` `Main`, which the generated entry point has). An engine name picks it: `WebKitGTK`, `Headless` (for tests), `None` |
+| `WebViewSandbox` | `MauiNt.WebViewSandbox` | `MAUINT_WEBVIEWSANDBOX` | `false`, `true` | Whether WebKitGTK (Linux) runs web pages in its sandbox ([the sandbox](#webkits-sandbox)). Set it before the first web view. The system web views of Windows, macOS, iOS and Android always have their own sandbox |
 | `RemoteFiles` | `MauiNt.RemoteFiles` | `MAUINT_REMOTEFILES` | `Client`, `Server` | Remote backend: `Client` uploads from and downloads to the user's device; `Server` shows MAUI NT's dialogs over the server's file system, for trusted users of an internal tool ([REMOTE.md](REMOTE.md)) |
 | `McpNativeDialogs` | `MauiNt.Mcp.NativeDialogs` | `MAUINT_MCP_NATIVEDIALOGS` | `false`, `true` | While an MCP agent drives the application, or a script of its command line runs, the file dialogs and alerts are MAUI NT's own (an agent can't work a system dialog). `true` keeps the platform's ([MCP.md](MCP.md)) |
 
@@ -56,6 +57,18 @@ MAUI NT draws WebKitGTK's page into the window, so it passes the window's input 
 - **Touch** (X11, XInput 2.2): the page gets touch events, and scrolls, zooms with two fingers and opens its context menu on a long press by itself. Elsewhere in the window the fingers are MAUI NT's.
 - **Drops from other applications**: files, links, text and HTML arrive as the page's `dragenter`, `dragover`, `dragleave` and `drop`, and in its text fields. WebKitGTK gives a page's script no dropped files (`dataTransfer.files` is empty, see [WebKit bug 271957](https://webkit.org/b/271957)); an `<input type="file">` takes them.
 - **Drags the page starts** (`draggable` elements, links, pictures, selected text) move within the window, to the page or another web view. They don't leave the window, selected text is always copied, and the page gets its `drag` and `dragend`.
+
+### WebKit's sandbox
+
+WebKitGTK can run web pages in a sandbox made with bubblewrap (`bwrap`), which keeps the user's files and the network from a page that breaks out of the engine. It is off by default, as in WebKitGTK 4.1 itself, so that web views work on every distribution. `NativeUI.WebViewSandbox = true` (or `MauiNt.WebViewSandbox`, `MAUINT_WEBVIEWSANDBOX=1`), set before the first web view, turns it on for the application: consider it when the application shows pages it does not control.
+
+The sandbox needs unprivileged user namespaces. Ubuntu 24.04 does not allow them (AppArmor, `kernel.apparmor_restrict_unprivileged_userns`), and WebKit then ends the whole process. MAUI NT tests the sandbox first and shows the reason and what to do in the view's place. Ubuntu's own profile allows it, once per computer:
+
+```sh
+sudo apt install apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
 
 ## Context flyouts
 

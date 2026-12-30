@@ -86,6 +86,8 @@ internal sealed partial class NtWindowHost : IMgWindowHost, IMgPositionedWindowH
 
 	public IMgWebView? CreateWebView() => NtWebView.TryCreate(() => new NtPlainWebView(this));
 
+	public string? WebViewProblem => NtWebView.Problem;
+
 	// The page's iframes can't serve the app's files from a custom scheme.
 	public IMgHybridWebView? CreateHybridWebView() => PlatformWeb.Current is PageFrameWebEngine
 		? null
