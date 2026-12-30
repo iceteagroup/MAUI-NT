@@ -322,7 +322,8 @@ static class MotionChecks
 				colors.Add(box.BackgroundColor.Green);
 		};
 		box.BackgroundColor = Colors.Red;
-		app.WaitUntil(() => colors.Count > 3 && colors[^1] == 0);
+		// (the last value on the way may equal the new one already: there is no change to it then)
+		app.WaitUntil(() => colors.Count > 3 && colors[^1] < 0.004);
 		check("a changed property goes from its old value to the new one", colors.Skip(1).Any(g => g is > 0.05f and < 0.95f) && colors.Skip(1).Zip(colors.Skip(2)).All(p => p.First >= p.Second));
 		check("and has the new one after it", box.BackgroundColor == Colors.Red);
 
