@@ -21,9 +21,10 @@ public class PathFHashCodeTests
 	[Fact]
 	public void PathsThatAreEqualWithinTheToleranceHaveTheSameHashCode()
 	{
-		var path = CreatePath();
-		var close = CreatePath(10.00001f);
+		var path = CreatePath(0);
+		var close = CreatePath(1e-11f);
 
+		Assert.NotEqual(path[1].X, close[1].X);
 		Assert.True(path.Equals(close));
 		Assert.Equal(path.GetHashCode(), close.GetHashCode());
 	}
