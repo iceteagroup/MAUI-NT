@@ -1797,10 +1797,12 @@ namespace Microsoft.Maui.Graphics
 		{
 			unchecked
 			{
-				var hashCode = (_arcAngles != null ? _arcAngles.GetHashCode() : 0);
-				hashCode = (hashCode * 397) ^ (_arcClockwise != null ? _arcClockwise.GetHashCode() : 0);
-				hashCode = (hashCode * 397) ^ (_points != null ? _points.GetHashCode() : 0);
-				hashCode = (hashCode * 397) ^ (_operations != null ? _operations.GetHashCode() : 0);
+				// Only what Equals compares exactly. It compares points and angles with a tolerance, so they can differ in equal paths.
+				var hashCode = _operations.Count;
+				foreach (var operation in _operations)
+					hashCode = (hashCode * 397) ^ (int)operation;
+				foreach (var clockwise in _arcClockwise)
+					hashCode = (hashCode * 397) ^ (clockwise ? 1 : 0);
 				return hashCode;
 			}
 		}
