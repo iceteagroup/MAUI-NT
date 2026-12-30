@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.MauiGraphics.Text;
 
@@ -32,6 +33,9 @@ public interface IMgWebView : IMgNativeView
 
 	/// <summary>The browser's user agent; null before the engine knows it. Applies from the next page on.</summary>
 	string? UserAgent { get; set; }
+
+	/// <summary>The application's cookies (WebView.Cookies), kept the same as the engine's for the pages shown; null leaves the engine's alone.</summary>
+	CookieContainer? Cookies { get; set; }
 
 	void LoadUrl(string url);
 	void LoadHtml(string html, string? baseUrl);

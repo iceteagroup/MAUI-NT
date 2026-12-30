@@ -147,6 +147,19 @@ internal sealed class WebView2Context : IPlatformWebContext
 
     private CoreWebView2CookieManager? Cookies => _views.Find(v => v.Core is not null)?.Core!.CookieManager;
 
+    // Cookies set or deleted before the first view was there: it has them before its first page.
+    private readonly List<Action> _early = new();
+
+    internal void CookiesReady()
+    {
+        foreach (Action action in _early)
+        {
+            action();
+        }
+
+        _early.Clear();
+    }
+
     public async Task<IReadOnlyList<PlatformWebCookie>> GetCookiesAsync(string? uri)
     {
         if (Cookies is not { } cookies)
@@ -198,19 +211,39 @@ internal sealed class WebView2Context : IPlatformWebContext
 
             cookies.AddOrUpdateCookie(created);
         }
+        else
+        {
+            _early.Add(() => SetCookieAsync(cookie));
+        }
 
         return Task.CompletedTask;
     }
 
     public Task DeleteCookieAsync(PlatformWebCookie cookie)
     {
-        Cookies?.DeleteCookiesWithDomainAndPath(cookie.Name, cookie.Domain, cookie.Path);
+        if (Cookies is { } cookies)
+        {
+            cookies.DeleteCookiesWithDomainAndPath(cookie.Name, cookie.Domain, cookie.Path);
+        }
+        else
+        {
+            _early.Add(() => DeleteCookieAsync(cookie));
+        }
+
         return Task.CompletedTask;
     }
 
     public Task DeleteAllCookiesAsync()
     {
-        Cookies?.DeleteAllCookies();
+        if (Cookies is { } cookies)
+        {
+            cookies.DeleteAllCookies();
+        }
+        else
+        {
+            _early.Add(() => DeleteAllCookiesAsync());
+        }
+
         return Task.CompletedTask;
     }
 
@@ -347,6 +380,7 @@ internal sealed class WebView2View : IPlatformWebView
             _userScriptIds[script.Key] = core.AddScriptToExecuteOnDocumentCreatedAsync(script.Value);
         }
 
+        _context.CookiesReady();
         foreach (Action<CoreWebView2> action in _pending)
         {
             action(core);

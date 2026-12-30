@@ -66,6 +66,8 @@ internal sealed class AndroidWebContext : IPlatformWebContext
 
     public IPlatformWebView CreateView(IPlatformWebViewClient client) => new AndroidWebViewHost(this, client);
 
+    public bool KnowsCookieOrigins => false;
+
     public Task<IReadOnlyList<PlatformWebCookie>> GetCookiesAsync(string? uri)
     {
         // CookieManager reports names and values only.
