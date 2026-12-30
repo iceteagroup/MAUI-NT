@@ -337,7 +337,11 @@ public partial class CalendarView : IMgDrawableViewSource, IAutomationData
 			_focus = to;
 			return;
 		}
-		to = Reach(from, to);
+		// A day that can't be an end is passed in the direction of the key. Where nothing follows that can, the range stays before it.
+		var (step, next) = (to < focus ? -1 : 1, to);
+		for (var i = 0; i < 366 && !IsSelectable(next) && next > FirstAllowed && next < LastAllowed; i++)
+			next = next.AddDays(step);
+		to = IsSelectable(next) && Reach(from, next) == next ? next : Reach(from, to);
 		_anchor = null;
 		_preview = null;
 		_focus = to;

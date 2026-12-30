@@ -37,6 +37,9 @@ static class CalendarChecks
 			Fingers(app, check);
 			Months(app, check);
 			Cultures(app, check);
+			OtherMonths(app, check);
+			WeekendsOff(app, check);
+			CloseOrder(app, check);
 			Order(app, check);
 			Semantics(app, check);
 			Automation(app, check);
@@ -49,6 +52,104 @@ static class CalendarChecks
 		{
 			CultureInfo.CurrentCulture = culture;
 		}
+	}
+
+	// Two months or years of another calendar can begin in one month or year of the Gregorian one: a click opens the one it is on.
+	static void OtherMonths(HeadlessApp app, Action<string, bool> check)
+	{
+		foreach (var name in new[] { "ar-SA", "he-IL", "fa-IR", "en-US" })
+		{
+			var culture = (CultureInfo)CultureInfo.GetCultureInfo(name).Clone();
+			if (name == "he-IL")
+				culture.DateTimeFormat.Calendar = new HebrewCalendar();
+			var dates = culture.DateTimeFormat.Calendar;
+			var calendar = Show(app, CalendarSelectionMode.SingleDate, c => c.Culture = culture);
+			var wrong = new List<string>();
+			var clicks = 0;
+			for (var y = 2022; y <= 2027; y++)
+			{
+				var year = dates.GetYear(new DateTime(y, 6, 15));
+				for (var m = 1; m <= dates.GetMonthsInYear(year); m++)
+				{
+					var first = dates.ToDateTime(year, m, 1, 0, 0, 0, 0);
+					(calendar.DisplayDate, calendar.DisplayMode) = (new DateTime(y, 6, 15), CalendarMode.Year);
+					app.Screenshot();
+					Click(app, calendar, first.ToString(culture.DateTimeFormat.YearMonthPattern, culture));
+					clicks++;
+					if (calendar.DisplayMode != CalendarMode.Month || calendar.DisplayDate != first)
+						wrong.Add($"{year}-{m}");
+				}
+			}
+			for (var y = 1965; y <= 2045; y++)
+			{
+				var year = dates.GetYear(new DateTime(y, 6, 15));
+				(calendar.DisplayDate, calendar.DisplayMode) = (new DateTime(y, 6, 15), CalendarMode.Decade);
+				app.Screenshot();
+				Click(app, calendar, year.ToString(culture));
+				clicks++;
+				if (calendar.DisplayMode != CalendarMode.Year || dates.GetYear(calendar.DisplayDate) != year)
+					wrong.Add($"{year}");
+			}
+			if (wrong.Count > 0)
+				Console.WriteLine($"{name}: {wrong.Count} of {clicks} wrong: {string.Join(' ', wrong)}");
+			check($"{name}: a click on a month or a year opens that one", wrong.Count == 0);
+		}
+	}
+
+	// Shift and an arrow go over days that are only refused as an end, and not over ones that are taken. March 14 and 15 are a weekend.
+	static void WeekendsOff(HeadlessApp app, Action<string, bool> check)
+	{
+		var calendar = Show(app, CalendarSelectionMode.SingleRange, c =>
+		{
+			c.IsDateEnabled = d => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+			c.SelectedRange = Range(12, 12);
+		});
+		calendar.Focus();
+		void Press(string key, int times)
+		{
+			for (var i = 0; i < times; i++)
+				app.Press(key);
+		}
+		Press("Shift+Right", 1);
+		check("Shift+Right goes to the last day before a weekend that is off", calendar.SelectedRange == Range(12, 13));
+		Press("Shift+Right", 1);
+		check("and then over the weekend", calendar.SelectedRange == Range(12, 16));
+		Press("Shift+Left", 1);
+		check("Shift+Left comes back over it", calendar.SelectedRange == Range(12, 13));
+		Press("Shift+Left", 5);
+		check("and goes on before the first day", calendar.SelectedRange == Range(6, 12));
+		calendar.SelectedRange = Range(12, 12);
+		calendar.BlackoutDates.Add(Range(16, 16));
+		Press("Shift+Right", 3);
+		check("a day that is taken still ends the range", calendar.SelectedRange == Range(12, 13));
+		calendar.BlackoutDates.Clear();
+		calendar.MaxSelectionCount = 4;
+		calendar.SelectedRange = Range(12, 12);
+		Press("Shift+Right", 3);
+		check("and so does the most days allowed", calendar.SelectedRange == Range(12, 13));
+		calendar.MaxSelectionCount = 0;
+		calendar.MaximumDate = March(15);
+		calendar.SelectedRange = Range(12, 12);
+		Press("Shift+Right", 3);
+		check("and the last day allowed, when it is off", calendar.SelectedRange == Range(12, 13));
+	}
+
+	static void CloseOrder(HeadlessApp app, Action<string, bool> check)
+	{
+		var picker = new DateRangePicker { SelectedRange = Range(3, 5), HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start };
+		var log = new List<string>();
+		picker.SelectedRangeChanged += (_, _) => log.Add($"changed {picker.SelectedRange} {picker.IsDropDownOpen}");
+		picker.DropDownClosed += (_, _) => log.Add($"closed {picker.SelectedRange} {picker.IsDropDownOpen}");
+		app.Show(new ContentPage { Content = new Grid { Children = { picker } } });
+		picker.Open();
+		app.Screenshot();
+		Click(app, picker.Calendar, March(10));
+		Click(app, picker.Calendar, March(12));
+		check("DropDownClosed comes once, with the new dates there", log.SequenceEqual([$"changed {Range(10, 12)} False", $"closed {Range(10, 12)} False"]));
+		log.Clear();
+		picker.Open();
+		app.Press("Escape");
+		check("and once with the old ones after Escape", log.SequenceEqual([$"closed {Range(10, 12)} False"]));
 	}
 
 	// A field as wide as its text needs: also when the dates come later.
