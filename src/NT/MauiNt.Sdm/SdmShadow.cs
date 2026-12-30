@@ -68,7 +68,10 @@ static class SdmShadow
 			return null;
 		var (size, scale, pad) = Layout(source.Width, source.Height, sigma);
 		var shadow = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
-		Tint(source, shadow, scale, pad, color);
+		if (scale == 1 && WindowPresenter.CanPresent(source))
+			DrawTinted(source, shadow, pad, color);
+		else
+			Tint(source, shadow, scale, pad, color);
 		ImageEffects.GaussianBlur(shadow, new Rectangle(0, 0, size.Width, size.Height), sigma / scale);
 		return shadow;
 	}
@@ -98,6 +101,25 @@ static class SdmShadow
 		var scale = Scale(width, height, sigma);
 		var pad = (int)Ceiling(Pad(sigma), scale);
 		return (new Size((int)Ceiling(width, scale) + 2 * pad, (int)Ceiling(height, scale) + 2 * pad), scale, pad);
+	}
+
+	// Tint for a source that SDM's GPU package holds: a color matrix draws the same pixels there, without a copy to memory.
+	static void DrawTinted(Bitmap source, Bitmap shadow, int pad, GdiColor color)
+	{
+		using var graphics = GdiGraphics.FromImage(shadow);
+		graphics.CompositingMode = CompositingMode.SourceCopy;
+		using var attributes = new ImageAttributes();
+		attributes.SetColorMatrix(new ColorMatrix
+		{
+			Matrix00 = 0,
+			Matrix11 = 0,
+			Matrix22 = 0,
+			Matrix33 = color.A / 255f,
+			Matrix40 = color.R / 255f,
+			Matrix41 = color.G / 255f,
+			Matrix42 = color.B / 255f,
+		});
+		graphics.DrawImage(source, new Rectangle(pad, pad, source.Width, source.Height), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel, attributes);
 	}
 
 	// The alpha of the source in the shadow's color, inside the margins.

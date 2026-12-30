@@ -425,6 +425,9 @@ public sealed class SdmRenderer : IDisposable
 			Dispose();
 			_memory = new FrameMemory(width, height);
 			Bitmap = _memory.CreateBitmap();
+			// Tells SDM's GPU package that a window shows this bitmap: its pixels then stay on the GPU from the first frame, until
+			// LockBits asks for them.
+			WindowPresenter.CanPresent(Bitmap);
 			_valid = false;
 		}
 		RenderPicture picture;

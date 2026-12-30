@@ -273,8 +273,36 @@ internal sealed partial class NtWindowHost : IMgWindowHost, IMgPositionedWindowH
 		}
 	}
 
+	// Whether the last frame was shown from the GPU: the surface has no older one in memory to change a part of.
+	bool _onGpu;
+
 	unsafe void Present(System.Drawing.Bitmap bitmap, ReadOnlySpan<PixelRect> dirty)
 	{
+		// The GPU package of SDM may hold the pixels: SDM then shows them itself, and nothing is copied to memory.
+		if (_window.Surface is IPlatformGpuSurface surface && WindowPresenter.CanPresent(bitmap))
+		{
+			var result = surface.Present(bitmap);
+			if (result != PresentResult.InMemory)
+			{
+				_onGpu = true;
+				if (result == PresentResult.PixelsLost)
+				{
+					// The GPU failed with the only copy of the pixels: the window is painted again, in memory.
+					_renderer.Invalidate();
+					RequestFrame();
+				}
+				else
+				{
+					Interlocked.Increment(ref s_presentedFrames);
+				}
+				return;
+			}
+		}
+		if (_onGpu)
+		{
+			_onGpu = false;
+			dirty = ReadOnlySpan<PixelRect>.Empty;
+		}
 		var data = bitmap.LockBits(new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
 		try
 		{
