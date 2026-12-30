@@ -34,6 +34,8 @@
     <InternalsVisibleTo Include="MauiNt" />
     <!-- IPlatformScreenCoordinates: the screens System.Drawing's screen coordinates are mapped with. -->
     <InternalsVisibleTo Include="MauiNt.Platform.MacOS" />
+    <!-- PlatformWebPermissions (Web/): the permission requests of the WebView. -->
+    <InternalsVisibleTo Include="MauiNt.Platform.Android" />
   </ItemGroup>
   <ItemGroup>
     <!--
