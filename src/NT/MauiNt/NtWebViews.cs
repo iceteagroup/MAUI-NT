@@ -81,7 +81,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		}
 	}
 
-	static IPlatformWebContext Context(bool hybrid)
+	protected static IPlatformWebContext Context(bool hybrid)
 	{
 		if (!hybrid)
 			return s_context ??= PlatformWeb.Current.CreateContext(new PlatformWebContextOptions());
@@ -865,6 +865,21 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 		}
 	}
 
+	NtWebCookies? _cookies;
+
+	public System.Net.CookieContainer? Cookies
+	{
+		get => _cookies?.Jar;
+		set
+		{
+			if (value != _cookies?.Jar)
+				_cookies = value is null ? null : new NtWebCookies(Context(false), value);
+		}
+	}
+
+	/// <summary>How long a page waits for an engine that doesn't answer about its cookies.</summary>
+	static readonly TimeSpan CookieWait = TimeSpan.FromSeconds(3);
+
 	public void LoadUrl(string url) => Go(WebNavigationEvent.NewPage, () => View.Navigate(url));
 
 	public void LoadHtml(string html, string? baseUrl) => Go(WebNavigationEvent.NewPage, () => View.LoadHtml(WithBase(html, baseUrl)));
@@ -886,6 +901,8 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 	void Go(WebNavigationEvent kind, Action navigate)
 	{
 		_asked = kind;
+		// (engines that take cookies at once have them for the request; the others are waited for when the navigation starts)
+		_ = _cookies?.SendAsync();
 		navigate();
 	}
 
@@ -930,9 +947,21 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 			{
 				Navigating?.Invoke(this, e);
 			}
-			finally
+			catch
 			{
 				decide(!e.Cancel);
+				throw;
+			}
+			// What the application put into WebView.Cookies, up to its Navigating handler, goes with the request.
+			if (e.Cancel || _cookies?.SendAsync() is not { IsCompleted: false } sending)
+				decide(!e.Cancel);
+			else
+				_ = DecideAfter(sending);
+
+			async Task DecideAfter(Task sending)
+			{
+				await Task.WhenAny(sending, Task.Delay(CookieWait)).ConfigureAwait(true);
+				decide(true);
 			}
 		}
 	}
@@ -950,7 +979,20 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 				PlatformWebError.Timeout => WebNavigationResult.Timeout,
 				_ => WebNavigationResult.Failure,
 			};
-		Navigated?.Invoke(this, new MgWebNavigated(kind, success ? _source ?? url : url, result));
+		var address = success ? _source ?? url : url;
+		// The site's cookies are in WebView.Cookies when the application hears of the page.
+		if (success && _cookies?.ReceiveAsync(address) is { IsCompleted: false } receiving)
+			_ = RaiseAfter(receiving);
+		else
+			Raise();
+
+		void Raise() => Navigated?.Invoke(this, new MgWebNavigated(kind, address, result));
+
+		async Task RaiseAfter(Task receiving)
+		{
+			await Task.WhenAny(receiving, Task.Delay(CookieWait)).ConfigureAwait(false);
+			OnUi(Raise);
+		}
 	});
 
 	protected override void HistoryChange(bool canGoBack, bool canGoForward)

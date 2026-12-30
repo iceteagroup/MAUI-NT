@@ -10,8 +10,9 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 	public static IPropertyMapper<IWebView, WebViewHandler> Mapper =
 		new PropertyMapper<IWebView, WebViewHandler>(MgViewHandler.ViewMapper)
 		{
-			// Before the source: it applies to the first page too.
+			// Before the source: they apply to the first page too.
 			[nameof(IWebView.UserAgent)] = MapUserAgent,
+			[nameof(IWebView.Cookies)] = MapCookies,
 			[nameof(IWebView.Source)] = MapSource,
 		};
 
@@ -92,6 +93,12 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 			web.UserAgent = agent;
 		else if (web.UserAgent is { } engines)
 			view.UserAgent = engines;
+	}
+
+	public static void MapCookies(WebViewHandler handler, IWebView view)
+	{
+		if (handler.Web is { } web)
+			web.Cookies = view.Cookies;
 	}
 
 	public static void MapSource(WebViewHandler handler, IWebView view)

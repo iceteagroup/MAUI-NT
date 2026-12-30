@@ -16,7 +16,7 @@ namespace MauiNt.Platform.Web;
 /// A deterministic fake web engine for tests and machines without a web engine (<c>MAUINT_WEBVIEW=Headless</c>, the
 /// headless platform's default). It runs no scripts and has no network: navigations to custom schemes ask the
 /// client for the resource, <c>about:blank</c> and <see cref="IPlatformWebView.LoadHtml"/> succeed, other URIs fail
-/// with <see cref="PlatformWebError.CannotConnect"/>. Frames are filled with the background color. Tests reach the
+/// with <see cref="PlatformWebError.CannotConnect"/> unless <see cref="Site"/> answers them. Frames are filled with the background color. Tests reach the
 /// views through <see cref="Views"/> to answer scripts (<see cref="HeadlessWebView.ScriptHandler"/>) and to send
 /// messages from the "page" (<see cref="HeadlessWebView.SimulateWebMessage"/>).
 /// </summary>
@@ -29,6 +29,12 @@ public sealed class HeadlessWebEngine : IPlatformWebEngine
 
     /// <inheritdoc/>
     public string? Version => "1.0.0.0 (headless)";
+
+    /// <summary>
+    /// Gets or sets the web sites of a test: the URI and the context, for its cookies, in; the page's HTML out, or null for a page that
+    /// can't be reached.
+    /// </summary>
+    public Func<string, HeadlessWebContext, string?>? Site { get; set; }
 
     /// <summary>Gets the views created so far, oldest first (disposed ones are removed).</summary>
     public IReadOnlyList<HeadlessWebView> Views
@@ -93,6 +99,8 @@ public sealed class HeadlessWebContext : IPlatformWebContext
     }
 
     internal void Removed(HeadlessWebView view) => _engine.Remove(view);
+
+    internal string? Answer(string uri) => _engine.Site?.Invoke(uri, this);
 
     internal bool IsCustomScheme(string uri)
     {
@@ -328,6 +336,10 @@ public sealed class HeadlessWebView : IPlatformWebView
 
                     Commit(id, uri, Encoding.UTF8.GetString(response.Body), response.StatusCode, addToHistory);
                 });
+            }
+            else if (_context.Answer(uri) is { } page)
+            {
+                Commit(id, uri, page, 200, addToHistory);
             }
             else
             {

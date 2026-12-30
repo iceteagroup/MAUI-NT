@@ -78,6 +78,12 @@ public interface IPlatformWebContext : IDisposable
     /// <summary>Gets the cookies sent to <paramref name="uri"/>, or all cookies when it is null or empty.</summary>
     Task<IReadOnlyList<PlatformWebCookie>> GetCookiesAsync(string? uri);
 
+    /// <summary>
+    /// Gets whether <see cref="GetCookiesAsync"/> tells each cookie's domain, path and attributes. Without them (Android) a cookie has the
+    /// host that was asked for as its domain, and "/" as its path.
+    /// </summary>
+    bool KnowsCookieOrigins => true;
+
     /// <summary>Adds a cookie, or replaces the one with the same name, domain and path.</summary>
     Task SetCookieAsync(PlatformWebCookie cookie);
 
