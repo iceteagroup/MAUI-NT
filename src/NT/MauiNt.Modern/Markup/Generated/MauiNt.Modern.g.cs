@@ -331,6 +331,128 @@ public static class AvatarItemMarkup
     { target.Presence = value; return target; }
 }
 
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.CalendarSpecialDate"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class CalendarSpecialDateMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarSpecialDate.Caption"/> and returns <paramref name="target"/>.</summary>
+    public static T Caption<T>(this T target, string value) where T : global::MauiNt.Modern.CalendarSpecialDate
+    { target.Caption = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarSpecialDate.Data"/> and returns <paramref name="target"/>.</summary>
+    public static T Data<T>(this T target, object value) where T : global::MauiNt.Modern.CalendarSpecialDate
+    { target.Data = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarSpecialDate.Date"/> and returns <paramref name="target"/>.</summary>
+    public static T Date<T>(this T target, global::System.DateTime value) where T : global::MauiNt.Modern.CalendarSpecialDate
+    { target.Date = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarSpecialDate.Text"/> and returns <paramref name="target"/>.</summary>
+    public static T Text<T>(this T target, string value) where T : global::MauiNt.Modern.CalendarSpecialDate
+    { target.Text = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarSpecialDate.Tone"/> and returns <paramref name="target"/>.</summary>
+    public static T Tone<T>(this T target, global::MauiNt.Modern.ModernTone value) where T : global::MauiNt.Modern.CalendarSpecialDate
+    { target.Tone = value; return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.CalendarView"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class CalendarViewMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.BlackoutDates"/> and returns <paramref name="target"/>.</summary>
+    public static T BlackoutDates<T>(this T target, global::System.Collections.Generic.IList<global::MauiNt.Modern.DateRange> value) where T : global::MauiNt.Modern.CalendarView
+    { target.BlackoutDates = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.CellSize"/> and returns <paramref name="target"/>.</summary>
+    public static T CellSize<T>(this T target, double value) where T : global::MauiNt.Modern.CalendarView
+    { target.CellSize = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.Culture"/> and returns <paramref name="target"/>.</summary>
+    public static T Culture<T>(this T target, global::System.Globalization.CultureInfo value) where T : global::MauiNt.Modern.CalendarView
+    { target.Culture = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.DisplayDate"/> and returns <paramref name="target"/>.</summary>
+    public static T DisplayDate<T>(this T target, global::System.DateTime value) where T : global::MauiNt.Modern.CalendarView
+    { target.DisplayDate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.DisplayMode"/> and returns <paramref name="target"/>.</summary>
+    public static T DisplayMode<T>(this T target, global::MauiNt.Modern.CalendarMode value) where T : global::MauiNt.Modern.CalendarView
+    { target.DisplayMode = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.FirstDayOfWeek"/> and returns <paramref name="target"/>.</summary>
+    public static T FirstDayOfWeek<T>(this T target, global::System.DayOfWeek? value) where T : global::MauiNt.Modern.CalendarView
+    { target.FirstDayOfWeek = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.IsTodayHighlighted"/> and returns <paramref name="target"/>.</summary>
+    public static T IsTodayHighlighted<T>(this T target, bool value = true) where T : global::MauiNt.Modern.CalendarView
+    { target.IsTodayHighlighted = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.MaxSelectionCount"/> and returns <paramref name="target"/>.</summary>
+    public static T MaxSelectionCount<T>(this T target, int value) where T : global::MauiNt.Modern.CalendarView
+    { target.MaxSelectionCount = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.MaximumDate"/> and returns <paramref name="target"/>.</summary>
+    public static T MaximumDate<T>(this T target, global::System.DateTime? value) where T : global::MauiNt.Modern.CalendarView
+    { target.MaximumDate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.MinimumDate"/> and returns <paramref name="target"/>.</summary>
+    public static T MinimumDate<T>(this T target, global::System.DateTime? value) where T : global::MauiNt.Modern.CalendarView
+    { target.MinimumDate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.MonthCount"/> and returns <paramref name="target"/>.</summary>
+    public static T MonthCount<T>(this T target, int value) where T : global::MauiNt.Modern.CalendarView
+    { target.MonthCount = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.SelectedDate"/> and returns <paramref name="target"/>.</summary>
+    public static T SelectedDate<T>(this T target, global::System.DateTime? value) where T : global::MauiNt.Modern.CalendarView
+    { target.SelectedDate = value; return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.CalendarView.SelectedDates"/> and returns <paramref name="target"/>.</summary>
+    public static T SelectedDates<T>(this T target, params global::System.DateTime[] items) where T : global::MauiNt.Modern.CalendarView
+    { var collection = target.SelectedDates; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.SelectedRange"/> and returns <paramref name="target"/>.</summary>
+    public static T SelectedRange<T>(this T target, global::MauiNt.Modern.DateRange? value) where T : global::MauiNt.Modern.CalendarView
+    { target.SelectedRange = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.SelectionMode"/> and returns <paramref name="target"/>.</summary>
+    public static T SelectionMode<T>(this T target, global::MauiNt.Modern.CalendarSelectionMode value) where T : global::MauiNt.Modern.CalendarView
+    { target.SelectionMode = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.ShowToday"/> and returns <paramref name="target"/>.</summary>
+    public static T ShowToday<T>(this T target, bool value = true) where T : global::MauiNt.Modern.CalendarView
+    { target.ShowToday = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.ShowWeekNumbers"/> and returns <paramref name="target"/>.</summary>
+    public static T ShowWeekNumbers<T>(this T target, bool value = true) where T : global::MauiNt.Modern.CalendarView
+    { target.ShowWeekNumbers = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.CalendarView.SpecialDates"/> and returns <paramref name="target"/>.</summary>
+    public static T SpecialDates<T>(this T target, global::System.Collections.Generic.IList<global::MauiNt.Modern.CalendarSpecialDate> value) where T : global::MauiNt.Modern.CalendarView
+    { target.SpecialDates = value; return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.CalendarView.DayClicked"/> and returns <paramref name="target"/>.</summary>
+    public static T OnDayClicked<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.CalendarView
+    { target.DayClicked += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.CalendarView.DayClicked"/> and returns <paramref name="target"/>.</summary>
+    public static T OnDayClicked<T>(this T target, global::System.Action<T, global::MauiNt.Modern.CalendarDayEventArgs> handler) where T : global::MauiNt.Modern.CalendarView
+    { target.DayClicked += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.CalendarView.DisplayDateChanged"/> and returns <paramref name="target"/>.</summary>
+    public static T OnDisplayDateChanged<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.CalendarView
+    { target.DisplayDateChanged += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.CalendarView.DisplayModeChanged"/> and returns <paramref name="target"/>.</summary>
+    public static T OnDisplayModeChanged<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.CalendarView
+    { target.DisplayModeChanged += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.CalendarView.SelectedDatesChanged"/> and returns <paramref name="target"/>.</summary>
+    public static T OnSelectedDatesChanged<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.CalendarView
+    { target.SelectedDatesChanged += (_, _) => handler(target); return target; }
+}
+
 /// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.CardAction"/> (generated).</summary>
 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 public static class CardActionMarkup
@@ -889,6 +1011,59 @@ public static class CommandPaletteMarkup
     /// <summary>Handles <see cref="global::MauiNt.Modern.CommandPalette.CommandExecuted"/> and returns <paramref name="target"/>.</summary>
     public static T OnCommandExecuted<T>(this T target, global::System.Action<T, global::MauiNt.Modern.PaletteCommand> handler) where T : global::MauiNt.Modern.CommandPalette
     { target.CommandExecuted += (_, e) => handler(target, e); return target; }
+}
+
+/// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.DateRangePicker"/> (generated).</summary>
+[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+public static class DateRangePickerMarkup
+{
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.Format"/> and returns <paramref name="target"/>.</summary>
+    public static T Format<T>(this T target, string value) where T : global::MauiNt.Modern.DateRangePicker
+    { target.Format = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.MaximumDate"/> and returns <paramref name="target"/>.</summary>
+    public static T MaximumDate<T>(this T target, global::System.DateTime? value) where T : global::MauiNt.Modern.DateRangePicker
+    { target.MaximumDate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.MinimumDate"/> and returns <paramref name="target"/>.</summary>
+    public static T MinimumDate<T>(this T target, global::System.DateTime? value) where T : global::MauiNt.Modern.DateRangePicker
+    { target.MinimumDate = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.MonthCount"/> and returns <paramref name="target"/>.</summary>
+    public static T MonthCount<T>(this T target, int value) where T : global::MauiNt.Modern.DateRangePicker
+    { target.MonthCount = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.Placeholder"/> and returns <paramref name="target"/>.</summary>
+    public static T Placeholder<T>(this T target, string value) where T : global::MauiNt.Modern.DateRangePicker
+    { target.Placeholder = value; return target; }
+
+    /// <summary>Adds <paramref name="items"/> to <see cref="global::MauiNt.Modern.DateRangePicker.Presets"/> and returns <paramref name="target"/>.</summary>
+    public static T Presets<T>(this T target, params global::MauiNt.Modern.DateRangePreset[] items) where T : global::MauiNt.Modern.DateRangePicker
+    { var collection = target.Presets; foreach (var item in items) collection.Add(item); return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.SelectedRange"/> and returns <paramref name="target"/>.</summary>
+    public static T SelectedRange<T>(this T target, global::MauiNt.Modern.DateRange? value) where T : global::MauiNt.Modern.DateRangePicker
+    { target.SelectedRange = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.ShowClearButton"/> and returns <paramref name="target"/>.</summary>
+    public static T ShowClearButton<T>(this T target, bool value = true) where T : global::MauiNt.Modern.DateRangePicker
+    { target.ShowClearButton = value; return target; }
+
+    /// <summary>Sets <see cref="global::MauiNt.Modern.DateRangePicker.ShowPresets"/> and returns <paramref name="target"/>.</summary>
+    public static T ShowPresets<T>(this T target, bool value = true) where T : global::MauiNt.Modern.DateRangePicker
+    { target.ShowPresets = value; return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.DateRangePicker.DropDownClosed"/> and returns <paramref name="target"/>.</summary>
+    public static T OnDropDownClosed<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.DateRangePicker
+    { target.DropDownClosed += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.DateRangePicker.DropDownOpened"/> and returns <paramref name="target"/>.</summary>
+    public static T OnDropDownOpened<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.DateRangePicker
+    { target.DropDownOpened += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::MauiNt.Modern.DateRangePicker.SelectedRangeChanged"/> and returns <paramref name="target"/>.</summary>
+    public static T OnSelectedRangeChanged<T>(this T target, global::System.Action<T> handler) where T : global::MauiNt.Modern.DateRangePicker
+    { target.SelectedRangeChanged += (_, _) => handler(target); return target; }
 }
 
 /// <summary>Fluent markup methods of <see cref="global::MauiNt.Modern.DiffField"/> (generated).</summary>

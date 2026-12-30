@@ -105,6 +105,7 @@ public abstract partial class ModernView : GraphicsView, IDrawable
 		if (part != _hoverPart || TracksPointer)
 		{
 			_hoverPart = part;
+			OnHoverChanged(point);
 			if (TracksHover)
 				Invalidate();
 		}
@@ -114,8 +115,14 @@ public abstract partial class ModernView : GraphicsView, IDrawable
 	{
 		_pointer = null;
 		_hoverPart = null;
+		OnHoverChanged(null);
 		if (TracksHover)
 			Invalidate();
+	}
+
+	/// <summary>The pointer is over another part, or left (null).</summary>
+	private protected virtual void OnHoverChanged(PointF? point)
+	{
 	}
 
 	/// <summary>Whether every pointer move redraws (tooltips that follow the pointer).</summary>

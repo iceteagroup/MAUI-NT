@@ -2,7 +2,7 @@ using MauiNt.Modern;
 
 namespace MauiNtGallery.Pages;
 
-/// <summary>Input controls: RatingControl, ColorPicker, NumericUpDown, AutoSuggestBox, toasts and the CommandPalette.</summary>
+/// <summary>Input controls: RatingControl, ColorPicker, NumericUpDown, AutoSuggestBox, DateRangePicker, CalendarView, toasts and the CommandPalette.</summary>
 public sealed class InputsPage : ContentView
 {
 	static readonly string[] s_cities =
@@ -41,6 +41,25 @@ public sealed class InputsPage : ContentView
 
 		var city = new AutoSuggestBox { AutomationId = "City", Placeholder = "Type a city", ItemsSource = s_cities, WidthRequest = 300, HorizontalOptions = LayoutOptions.Start };
 		city.QuerySubmitted += (_, q) => status.Text = q.ChosenSuggestion is null ? $"Searched for \"{q.QueryText}\"." : $"Chose {q.QueryText}.";
+
+		var today = DateTime.Today;
+		var report = new DateRangePicker { AutomationId = "ReportDates", SelectedRange = new DateRange(today.AddDays(-6), today), MaximumDate = today, HorizontalOptions = LayoutOptions.Start };
+		report.SelectedRangeChanged += (_, _) => status.Text = report.SelectedRange is { } dates ? $"Report for {dates.Days} days, {dates}." : "Report for all days.";
+
+		// A room with a price for each night: nights that are booked can't be in a stay.
+		var stay = new CalendarView { AutomationId = "Stay", SelectionMode = CalendarSelectionMode.SingleRange, MonthCount = 2, CellSize = 44, MinimumDate = today, MaximumDate = today.AddMonths(6), MaxSelectionCount = 14, ShowToday = false };
+		for (var day = today; day <= today.AddMonths(6); day = day.AddDays(1))
+		{
+			var weekend = day.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday;
+			stay.SpecialDates.Add(new CalendarSpecialDate { Date = day, Caption = weekend ? "140" : "95", Tone = weekend ? ModernTone.Neutral : ModernTone.Success });
+		}
+		stay.BlackoutDates.Add(new DateRange(today.AddDays(9), today.AddDays(12)));
+		stay.SelectedDatesChanged += (_, _) => status.Text = stay.SelectedRange is { } nights ? $"A stay of {nights.Days} days, {nights}." : "No stay.";
+
+		var shifts = new CalendarView { AutomationId = "Shifts", SelectionMode = CalendarSelectionMode.MultipleRange, ShowWeekNumbers = true, IsDateEnabled = day => day.DayOfWeek != DayOfWeek.Sunday, HorizontalOptions = LayoutOptions.Start };
+		shifts.SpecialDates.Add(new CalendarSpecialDate { Date = today.AddDays(3), Text = "Stocktaking", Tone = ModernTone.Warning });
+		shifts.SpecialDates.Add(new CalendarSpecialDate { Date = today.AddDays(8), Text = "Safety training", Tone = ModernTone.Info });
+		shifts.SelectedDatesChanged += (_, _) => status.Text = $"{shifts.SelectedDates.Count} shifts.";
 
 		Button Toast(string text, InfoBarSeverity severity, string title, string message) =>
 			new Button { Text = text, Command = new Command(() => Notifications.Show(this, title, message, severity)) };
@@ -85,6 +104,8 @@ public sealed class InputsPage : ContentView
 				Section("Color picker", new HorizontalStackLayout { Spacing = 16, Children = { picker, swatch } }),
 				Section("Number boxes", new HorizontalStackLayout { Spacing = 16, Children = { quantity, price } }),
 				Section("Auto-suggest box", city),
+				Section("Date range picker", report),
+				Section("Calendar: a range of nights, and days of one's choice", new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Start, Children = { stay, shifts } }),
 				Section("Toasts", toasts),
 				Section("Command palette", openPalette),
 			},

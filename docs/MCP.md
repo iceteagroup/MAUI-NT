@@ -143,6 +143,8 @@ The modern controls implement the automation interfaces themselves:
 | `SegmentedButton` | `select` | the options |
 | `EmptyState` | `action`, `secondary_action` | |
 | `HeatmapCalendar` | `click_day` | days and values |
+| `CalendarView` | `select_date`, `select_range`, `clear_selection`, `show_date`, `next`, `previous` | the days shown: selectable, selected, marks |
+| `DateRangePicker` | `set_range`, `choose_preset`, `clear`, `open`, `close` | the presets with their dates |
 | `ProgressStepper` | `next`, `previous`, `click_step`, `set_current` | steps, status, current |
 | `ActivityTimeline` | `click_item` | the events |
 | `ChatBox` | `send`, `attach_files` (what a drop does), `remove_attachment`, `stop`, `click_suggestion`, `click_tool`, `click_link`, `click_attachment`, `scroll_to_message` | Sender, Time, Text, Status; the title, the input, its attachments, suggestions, who is typing, tools (`chat`) |
