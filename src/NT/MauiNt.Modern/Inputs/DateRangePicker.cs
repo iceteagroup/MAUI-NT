@@ -59,6 +59,7 @@ public partial class DateRangePicker : ModernView, IMgDrawableViewSource, IAutom
 	const double Glyph = 18;
 
 	Popup? _popup;
+	bool _committing;
 
 	public DateRangePicker()
 	{
@@ -290,13 +291,26 @@ public partial class DateRangePicker : ModernView, IMgDrawableViewSource, IAutom
 		panel.Release();
 		Calendar.ClearSelection();
 		Invalidate();
-		DropDownClosed?.Invoke(this, EventArgs.Empty);
+		if (!_committing)
+			DropDownClosed?.Invoke(this, EventArgs.Empty);
 	}
 
+	/// <summary>Closes the calendar and takes the dates. Handlers of both events find the calendar closed and the new dates.</summary>
 	void Commit(DateRange? range)
 	{
-		Close();
+		var wasOpen = IsDropDownOpen;
+		_committing = true;
+		try
+		{
+			Close();
+		}
+		finally
+		{
+			_committing = false;
+		}
 		SelectedRange = range;
+		if (wasOpen)
+			DropDownClosed?.Invoke(this, EventArgs.Empty);
 	}
 
 	/// <summary>What a preset gives today, within the first and the last day allowed; null when nothing is left or a day of it is taken.</summary>

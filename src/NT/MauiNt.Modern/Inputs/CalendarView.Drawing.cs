@@ -32,12 +32,13 @@ public partial class CalendarView
 	/// <summary>Something that can be clicked, and its place in the grid.</summary>
 	readonly record struct Part(PartKind Kind, DateTime Date, Rect Bounds, int Row = 0, int Column = 0, bool Outside = false)
 	{
+		// The whole date: two months or years of another calendar can begin in the same Gregorian one.
 		internal string Name => Kind switch
 		{
-			PartKind.Title => "title:" + Date.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+			PartKind.Title => "title:" + Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
 			PartKind.Day => "day:" + Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-			PartKind.Month => "month:" + Date.ToString("yyyy-MM", CultureInfo.InvariantCulture),
-			PartKind.Year => "year:" + Date.ToString("yyyy", CultureInfo.InvariantCulture),
+			PartKind.Month => "month:" + Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+			PartKind.Year => "year:" + Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
 			PartKind.Previous => "previous",
 			PartKind.Next => "next",
 			_ => "today",
