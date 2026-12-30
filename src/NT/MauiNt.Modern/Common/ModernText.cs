@@ -3,7 +3,7 @@
 
 namespace MauiNt.Modern;
 
-/// <summary>The built-in (English) texts of the formatted text views and the <see cref="ChatBox"/>.</summary>
+/// <summary>The built-in (English) texts of the formatted text views, the <see cref="ChatBox"/> and the <see cref="CalendarView"/>.</summary>
 internal static class ModernText
 {
 	internal const string Copy = "Copy";
@@ -25,6 +25,13 @@ internal static class ModernText
 	internal const string Attach = "Attach files";
 	internal const string AttachDrop = "Drop files to attach them";
 	internal const string PastedImage = "Pasted image.png";
+
+	internal const string SelectRange = "Select dates";
+	internal const string RangeFrom = "From {0}. Pick the last day.";
+
+	internal static string Previous(CalendarMode mode) => mode switch { CalendarMode.Year => "Previous year", CalendarMode.Decade => "Previous decade", _ => "Previous month" };
+
+	internal static string Next(CalendarMode mode) => mode switch { CalendarMode.Year => "Next year", CalendarMode.Decade => "Next decade", _ => "Next month" };
 
 	internal static string? Status(ChatBoxMessageStatus status) => status switch
 	{
