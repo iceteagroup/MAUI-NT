@@ -128,6 +128,9 @@ static class HeadlessChecks
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			WebCookieChecks.Run(app, Check);
 
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			WebPermissionChecks.Run(app, Check);
+
 		PhoneWebChecks.Run(Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))

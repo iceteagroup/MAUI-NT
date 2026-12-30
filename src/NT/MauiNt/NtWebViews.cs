@@ -755,7 +755,35 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		OnUi(() => View.Navigate(uri));
 	}
 
-	public void OnPermissionRequested(PlatformWebPermission permission, string uri, bool isUserInitiated, Action<bool?> decide) => decide(null);
+	/// <summary>WebView.PermissionRequested and HybridWebView.PermissionRequested; both have the values of the engines' permissions.</summary>
+	public event EventHandler<Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs>? PermissionRequested;
+
+	// (a view that is disposed raises nothing: its engine denies what is still open)
+	public void OnPermissionRequested(PlatformWebPermission permission, string uri, bool isUserInitiated, Action<bool?> decide) => OnUi(() =>
+	{
+		var args = new Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs(uri, (Microsoft.Maui.Controls.WebViewPermissionKind)(int)permission, isUserInitiated);
+		try
+		{
+			PermissionRequested?.Invoke(this, args);
+		}
+		finally
+		{
+			args.WhenComplete(() =>
+			{
+				bool? allow = args.State switch
+				{
+					Microsoft.Maui.Controls.WebViewPermissionState.Allow => true,
+					Microsoft.Maui.Controls.WebViewPermissionState.Deny => false,
+					_ => null,
+				};
+				// The deferral can be completed on another thread; the system's own views are answered on theirs.
+				if (IsUiThread)
+					decide(allow);
+				else
+					_loop.Post(() => decide(allow));
+			});
+		}
+	});
 
 	public void OnAuthenticationRequested(string uri, string realm, Action<(string UserName, string Password)?> respond) => respond(null);
 

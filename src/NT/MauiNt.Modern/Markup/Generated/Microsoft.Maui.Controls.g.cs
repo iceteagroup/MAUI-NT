@@ -1221,6 +1221,14 @@ public static class HybridWebViewMarkup
     public static T HybridRoot<T>(this T target, string value) where T : global::Microsoft.Maui.Controls.HybridWebView
     { target.HybridRoot = value; return target; }
 
+    /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.HybridWebView.PermissionRequested"/> and returns <paramref name="target"/>.</summary>
+    public static T OnPermissionRequested<T>(this T target, global::System.Action<T> handler) where T : global::Microsoft.Maui.Controls.HybridWebView
+    { target.PermissionRequested += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.HybridWebView.PermissionRequested"/> and returns <paramref name="target"/>.</summary>
+    public static T OnPermissionRequested<T>(this T target, global::System.Action<T, global::Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs> handler) where T : global::Microsoft.Maui.Controls.HybridWebView
+    { target.PermissionRequested += (_, e) => handler(target, e); return target; }
+
     /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.HybridWebView.RawMessageReceived"/> and returns <paramref name="target"/>.</summary>
     public static T OnRawMessageReceived<T>(this T target, global::System.Action<T> handler) where T : global::Microsoft.Maui.Controls.HybridWebView
     { target.RawMessageReceived += (_, _) => handler(target); return target; }
@@ -3515,6 +3523,14 @@ public static class WebViewMarkup
     /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.WebView.Navigating"/> and returns <paramref name="target"/>.</summary>
     public static T OnNavigating<T>(this T target, global::System.Action<T, global::Microsoft.Maui.Controls.WebNavigatingEventArgs> handler) where T : global::Microsoft.Maui.Controls.WebView
     { target.Navigating += (_, e) => handler(target, e); return target; }
+
+    /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.WebView.PermissionRequested"/> and returns <paramref name="target"/>.</summary>
+    public static T OnPermissionRequested<T>(this T target, global::System.Action<T> handler) where T : global::Microsoft.Maui.Controls.WebView
+    { target.PermissionRequested += (_, _) => handler(target); return target; }
+
+    /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.WebView.PermissionRequested"/> and returns <paramref name="target"/>.</summary>
+    public static T OnPermissionRequested<T>(this T target, global::System.Action<T, global::Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs> handler) where T : global::Microsoft.Maui.Controls.WebView
+    { target.PermissionRequested += (_, e) => handler(target, e); return target; }
 
     /// <summary>Handles <see cref="global::Microsoft.Maui.Controls.WebView.ProcessTerminated"/> and returns <paramref name="target"/>.</summary>
     public static T OnProcessTerminated<T>(this T target, global::System.Action<T> handler) where T : global::Microsoft.Maui.Controls.WebView
