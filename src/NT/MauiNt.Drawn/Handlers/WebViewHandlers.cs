@@ -42,6 +42,7 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 			web.Navigating += OnNavigating;
 			web.Navigated += OnNavigated;
 			web.HistoryChanged += OnHistoryChanged;
+			web.ProcessEnded += OnProcessEnded;
 		}
 		platformView.Native = web;
 	}
@@ -54,6 +55,7 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 			web.Navigating -= OnNavigating;
 			web.Navigated -= OnNavigated;
 			web.HistoryChanged -= OnHistoryChanged;
+			web.ProcessEnded -= OnProcessEnded;
 			web.Dispose();
 		}
 		platformView.Native = null;
@@ -67,6 +69,9 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 	}
 
 	void OnNavigated(object? sender, MgWebNavigated e) => CurrentView?.Navigated(e.Kind, e.Url, e.Result);
+
+	// (MAUI's own arguments carry the platform's; there are none to give here)
+	void OnProcessEnded(object? sender, EventArgs e) => CurrentView?.ProcessTerminated(new WebProcessTerminatedEventArgs());
 
 	void OnHistoryChanged(object? sender, EventArgs e)
 	{

@@ -2054,6 +2054,15 @@ function bridgeView(view) {
 
   const win = frame.contentWindow;
   win.__mauintPost = (message) => pushView(view.id, 2, message);
+  // This page may itself be in an application's web view, which gives every frame its own bridge: the messages of this frame are for the application the page shows.
+  if (win.chrome?.webview) {
+    try {
+      delete win.chrome.webview;
+    } catch {
+      // the browser's own, which cannot be taken away
+    }
+  }
+
   for (const script of view.scripts) {
     try {
       win.eval(script);
@@ -2113,6 +2122,21 @@ export function webviewVisible(id, visible) {
   const v = webViews.get(id);
   if (v) {
     v.frame.style.display = visible ? 'block' : 'none';
+  }
+}
+
+/** The colour behind the document, which shows until it has drawn (a CSS colour). */
+export function webviewBackground(id, color) {
+  const v = webViews.get(id);
+  if (v) {
+    v.frame.style.background = color;
+  }
+}
+
+/** The keyboard goes to another view of the application. */
+export function webviewBlur(id) {
+  if (webViews.has(id) && document.activeElement === webViews.get(id).frame) {
+    focusInput();
   }
 }
 

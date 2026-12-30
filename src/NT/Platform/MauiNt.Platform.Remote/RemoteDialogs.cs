@@ -21,23 +21,18 @@ namespace MauiNt.Platform.Remote;
 /// <c>MAUINT_REMOTEFILES=Server</c> (<see cref="NativeUI.RemoteFiles"/>) gives MAUI NT's own dialogs over the
 /// server's files instead. Message boxes are MAUI NT's own windows.
 /// </summary>
-internal sealed class RemoteDialogs : IPlatformDialogs
+internal sealed class RemoteDialogs(RemotePlatform platform) : IPlatformDialogs
 {
     public Task<PlatformMessageBoxResult> ShowMessageBoxAsync(PlatformMessageBoxRequest request) => Task.FromResult(PlatformMessageBoxResult.Unavailable);
 
     public Task<PlatformFileDialogResult> ShowFileDialogAsync(PlatformFileDialogRequest request)
     {
-        if (PlatformServices.Current is not RemotePlatform platform)
-        {
-            return Task.FromResult(PlatformFileDialogResult.Unavailable);
-        }
-
         switch (request.Kind)
         {
             case PlatformFileDialogKind.Open:
             {
                 // Answered by the page's FILESPICKED event, which the UI thread's loop handles.
-                var done = new TaskCompletionSource<PlatformFileDialogResult>();
+                var done = new TaskCompletionSource<PlatformFileDialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);
                 platform.PickFiles(Accept(request), request.Multiselect, paths => done.TrySetResult(
                     paths is { Length: > 0 } ? PlatformFileDialogResult.Accepted(paths, request.FilterIndex) : PlatformFileDialogResult.Cancelled));
                 return done.Task;

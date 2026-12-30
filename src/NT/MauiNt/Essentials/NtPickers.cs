@@ -19,6 +19,9 @@ public static class NtFileDialogs
 	public static async Task<IReadOnlyList<string>> ShowAsync(PlatformFileDialogRequest request)
 	{
 		ArgumentNullException.ThrowIfNull(request);
+		// A window that is shown elsewhere shows its dialogs there, and they are about this computer's files.
+		if (NtRemoteWindow.Current is not null)
+			return await NtFileDialogPage.ShowAsync(request).ConfigureAwait(true);
 		if (request.Owner is null && NtEssentials.Application?.WindowHosts.LastOrDefault(h => !h.IsClosed) is { } host)
 			request.Owner = host.PlatformWindow;
 		if (!UseDrawnDialogs && PlatformDialogs.For(NtEssentials.Platform) is { } dialogs)

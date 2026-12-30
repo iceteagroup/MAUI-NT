@@ -122,6 +122,7 @@ internal sealed class PageFrameWebView : IPlatformWebView
     private int _nextRequest;
     private ulong _navigation;
     private int _windowId = -1;
+    private string? _background;
     private bool _visible = true; // as WebView2's controller
     private (double X, double Y, double Width, double Height) _bounds;
     private bool _disposed;
@@ -156,6 +157,11 @@ internal sealed class PageFrameWebView : IPlatformWebView
             _engine.Page.Call("webviewCreate", windowId, _id);
             _engine.Page.Call("webviewBounds", _id, _bounds.X, _bounds.Y, _bounds.Width, _bounds.Height);
             _engine.Page.Call("webviewVisible", _id, _visible);
+            if (_background is not null)
+            {
+                _engine.Page.Call("webviewBackground", _id, _background);
+            }
+
             UpdateScripts();
         }
     }
@@ -174,10 +180,7 @@ internal sealed class PageFrameWebView : IPlatformWebView
 
     public void SetFocus(bool focused)
     {
-        if (focused)
-        {
-            Call("webviewFocus", _id);
-        }
+        Call(focused ? "webviewFocus" : "webviewBlur", _id);
     }
 
     public void Navigate(string uri) => Load(uri, null, true);
@@ -280,7 +283,8 @@ internal sealed class PageFrameWebView : IPlatformWebView
         UpdateScripts();
     }
 
-    // Run in each document of the application's origin when it loads (an iframe has no document-start hook).
+    // Run in each document of the application's origin when it loads (an iframe has no document-start hook; a page of the
+    // application's files that NtRemoteWindow serves asks for them before its own scripts).
     private void UpdateScripts()
     {
         var scripts = new List<string> { PlatformWeb.BridgeScript(Post) };
@@ -298,6 +302,8 @@ internal sealed class PageFrameWebView : IPlatformWebView
 
     public void SetBackgroundColor(uint argb)
     {
+        _background = $"#{argb & 0xFFFFFF:x6}{argb >> 24:x2}";
+        Call("webviewBackground", _id, _background);
     }
 
     public bool ReadFrame(PlatformWebFrameReader reader) => false;
@@ -347,6 +353,9 @@ internal sealed class PageFrameWebView : IPlatformWebView
                 break;
             case 3:
                 _client.OnTitleChanged(text);
+                break;
+            case 4:
+                _client.OnFocusTaken();
                 break;
             case 5:
                 if (_scripts.Remove(request, out TaskCompletionSource<string>? result))

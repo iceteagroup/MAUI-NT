@@ -26,6 +26,7 @@ static class WindowChecks
 		Selection(app, check);
 		ChatSelection(app, check);
 		PageKeys(app, check);
+		AltShortcutInAField(app, check);
 		PageUnderOverlays(app, check);
 		TooltipOfARemovedView(app, check);
 	}
@@ -49,6 +50,41 @@ static class WindowChecks
 		app.Application.CloseWindow(other);
 		app.DoEvents();
 		check("Application.CloseWindow isn't asked about", !app.Windows.Contains(other));
+	}
+
+	// The system enters a letter for Option with a key on macOS, after the key was told of: a shortcut that used the key keeps it out of the field
+	static void AltShortcutInAField(HeadlessApp app, Action<string, bool> check)
+	{
+		var field = new Entry();
+		var window = app.Show(new ContentPage { Content = field });
+		field.Focus();
+		app.DoEvents();
+		IPlatformWindowClient client = Newest().Client;
+		void Shortcut(object? sender, MgKeyEventArgs e) => e.Handled = e.Key.Equals("a", StringComparison.OrdinalIgnoreCase) && e.Modifiers == MgKeyModifiers.Alt;
+		void Press(int key, KeyModifiers modifiers, string text)
+		{
+			client.OnKey(new KeyEvent(true, key, 0, false, modifiers, Environment.TickCount));
+			client.OnTextInput(text);
+			client.OnKey(new KeyEvent(false, key, 0, false, modifiers, Environment.TickCount));
+			app.DoEvents();
+		}
+
+		MgRoot.PreviewKeyDown += Shortcut;
+		try
+		{
+			Press('A', KeyModifiers.Alt, "\u00e5");
+			check("a shortcut with Alt leaves no letter in the field", string.IsNullOrEmpty(field.Text));
+			Press('E', KeyModifiers.Alt, "\u20ac");
+			check("Alt with a key that is no shortcut enters its letter", field.Text == "\u20ac");
+			Press('A', KeyModifiers.None, "a");
+			check("the key alone enters its letter", field.Text == "\u20aca");
+		}
+		finally
+		{
+			MgRoot.PreviewKeyDown -= Shortcut;
+			app.Application.CloseWindow(window);
+			app.DoEvents();
+		}
 	}
 
 	static void TitleBar(HeadlessApp app, Action<string, bool> check)

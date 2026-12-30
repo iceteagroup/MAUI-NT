@@ -120,7 +120,27 @@ public interface IPlatformDevice
 
     /// <summary>The shortcuts of the application on the home screen (<c>Device.AppShortcuts</c>).</summary>
     IPlatformAppShortcuts? AppShortcuts => null;
+
+    /// <summary>The battery and the screen's timeout (Essentials' <c>Battery</c> and <c>DeviceDisplay.KeepScreenOn</c>).</summary>
+    IPlatformPower? Power => null;
 }
+
+/// <summary>The battery, and keeping the screen on.</summary>
+public interface IPlatformPower
+{
+    /// <summary>Gets or sets whether the screen stays on while the application is in front.</summary>
+    bool KeepScreenOn { get; set; }
+
+    /// <summary>The battery now, or null when the device does not say.</summary>
+    PlatformBattery? ReadBattery();
+}
+
+/// <summary>A device's battery.</summary>
+/// <param name="Level">How full it is, from 0 to 1.</param>
+/// <param name="IsCharging">Whether it charges.</param>
+/// <param name="IsFull">Whether it is full.</param>
+/// <param name="IsPluggedIn">Whether the device has power from outside.</param>
+public readonly record struct PlatformBattery(double Level, bool IsCharging, bool IsFull, bool IsPluggedIn);
 
 /// <summary>Runtime permissions. See <c>Device.Permissions</c>.</summary>
 public interface IPlatformPermissions

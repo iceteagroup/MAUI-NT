@@ -657,6 +657,11 @@ public interface IPlatformWebViewClient
     /// <summary>A server asks for credentials (HTTP basic or digest); answer them, or null to cancel.</summary>
     void OnAuthenticationRequested(string uri, string realm, Action<(string UserName, string Password)?> respond);
 
+    /// <summary>The user pressed into a view that has its own keyboard input (a frame of a page): it has the focus already, and the window is told.</summary>
+    void OnFocusTaken()
+    {
+    }
+
     /// <summary>The page called <c>window.close()</c>.</summary>
     void OnCloseRequested();
 

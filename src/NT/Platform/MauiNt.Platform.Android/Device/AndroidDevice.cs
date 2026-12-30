@@ -65,6 +65,7 @@ internal sealed partial class AndroidDevice : IPlatformDevice
         Flashlight = new AndroidFlashlight(this);
         Geocoding = new AndroidGeocoding(this);
         AppShortcuts = new AndroidAppShortcuts(this);
+        Power = new AndroidPower(this);
     }
 
     internal AndroidPlatform Platform => _platform;
@@ -124,6 +125,8 @@ internal sealed partial class AndroidDevice : IPlatformDevice
 
     public AndroidAppShortcuts AppShortcuts { get; }
 
+    public AndroidPower Power { get; }
+
     IPlatformPermissions? IPlatformDevice.Permissions => Permissions;
 
     IPlatformLauncher? IPlatformDevice.Launcher => Launcher;
@@ -175,6 +178,8 @@ internal sealed partial class AndroidDevice : IPlatformDevice
     IPlatformGeocoding? IPlatformDevice.Geocoding => AndroidGeocoding.IsPresent ? Geocoding : null;
 
     IPlatformAppShortcuts? IPlatformDevice.AppShortcuts => AppShortcuts;
+
+    IPlatformPower? IPlatformDevice.Power => Power;
 
     internal static int SdkInt => (int)global::Android.OS.Build.VERSION.SdkInt;
 

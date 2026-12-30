@@ -394,6 +394,9 @@ namespace Microsoft.Maui.Controls
 			}
 		}
 
+		// Whether Shell.TabBarIsVisible of the page is a copy of this content's value
+		internal bool IsTabBarVisibilityCopied { get; set; }
+
 		void OnPageUnloaded(object sender, EventArgs e) => EvaluateDisconnect();
 
 		public static implicit operator ShellContent(TemplatedPage page)

@@ -24,7 +24,7 @@ own bridge from the container to the static facades keeps them (an application's
 | --- | --- | --- |
 | `Preferences` | SharedPreferences, NSUserDefaults, `localStorage` | a JSON file per store in the app data folder, written atomically |
 | `SecureStorage` | Android Keystore, iOS keychain | AES-GCM values in the app data folder, key in `~/.config/maui-nt/securestorage.key` (mode 600) |
-| `FileSystem` | the app's private folders and packaged assets | `$XDG_DATA_HOME`/LocalApplicationData and `$XDG_CACHE_HOME` + the app's name; packaged files next to the app (also `Resources/Raw`) |
+| `FileSystem` | the app's private folders and the package (`Content` that is copied to the output on a desktop) | `$XDG_DATA_HOME`/LocalApplicationData and `$XDG_CACHE_HOME` + the app's name; packaged files next to the app (also `Resources/Raw`) |
 | `Launcher`, `Browser` | intents, `UIApplication.open`, `window.open` | the shell: `xdg-open`, `open`, ShellExecute |
 | `Map` | the maps app | OpenStreetMap in the browser |
 | `Email`, `Sms`, `PhoneDialer` | the composers | `mailto:`, `sms:`, `tel:` links |

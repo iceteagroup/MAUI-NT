@@ -121,6 +121,8 @@ static class HeadlessChecks
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			WebNavigationChecks.Run(app, Check);
 
+		PhoneWebChecks.Run(Check);
+
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			ShellChromeChecks.Run(app, Check);
 

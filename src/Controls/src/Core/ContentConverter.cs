@@ -21,7 +21,8 @@ namespace Microsoft.Maui.Controls
 				return ConvertToLabel(textContent, presenter);
 			}
 
-			return value;
+			// A number, an enum or another object shows its text (dotnet/maui#42445)
+			return value is null ? null : ConvertToLabel(value.ToString(), presenter);
 		}
 
 		public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

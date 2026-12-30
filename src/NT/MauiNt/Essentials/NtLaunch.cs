@@ -29,6 +29,9 @@ sealed class NtLauncher : ILauncher
 	public Task<bool> OpenAsync(Uri uri)
 	{
 		ArgumentNullException.ThrowIfNull(uri);
+		// (a link that is pressed in a page opens where the page is)
+		if (NtRemoteWindow.Current?.OpenUri(uri) == true)
+			return Task.FromResult(true);
 		return Native is { } native ? native.OpenAsync(uri) : Task.FromResult(Shell(uri.IsFile ? uri.LocalPath : uri.AbsoluteUri));
 	}
 

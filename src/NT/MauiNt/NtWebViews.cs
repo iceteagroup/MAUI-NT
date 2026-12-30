@@ -27,7 +27,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	static IPlatformWebContext? s_hybridContext;
 
 	readonly NtUiLoop _loop;
-	readonly IPlatformWindow _window;
+	readonly NtWindowHost _window;
 	RenderImage? _frame;
 	MauiRect _placed;
 	bool? _shown;
@@ -38,19 +38,26 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	bool _covered;
 	bool _makesWay;
 	int _covering;
+	bool _coverAsked;
 
-	protected NtWebView(IPlatformWindow window, bool hybrid)
+	// While a page shows the window (NtRemoteWindow), a view of the application's own files goes on in an iframe of that page: this computer's
+	// view stays what it is, unseen, and loads its page anew when the window is back.
+	readonly IPlatformWebView _home;
+	IPlatformWebView? _away;
+
+	protected NtWebView(NtWindowHost window, bool hybrid)
 	{
 		_loop = NtUiLoop.Current ?? throw new InvalidOperationException("MAUI NT: web views are created on the UI thread.");
 		_window = window;
-		View = Context(hybrid).CreateView(this);
+		_home = Context(hybrid).CreateView(this);
+		window.WebViews.Add(this);
 		if (View.Presentation == PlatformWebPresentation.NativeView)
-			View.SetHost(window);
+			View.SetHost(window.HomeWindow);
 		else
 		{
 			// The page gets the window's input (docs/NATIVE-UI.md): the input method, fingers and drags too.
 			View.SetInputClient(this);
-			window.EnableTouch();
+			window.HomeWindow.EnableTouch();
 		}
 	}
 
@@ -89,7 +96,68 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		return s_hybridContext;
 	}
 
-	protected IPlatformWebView View { get; }
+	/// <summary>The view that shows the page: this computer's, or the one in the web page the window is shown in.</summary>
+	protected IPlatformWebView View => _away ?? _home;
+
+	/// <summary>Gets whether the page is in the web page the window is shown in.</summary>
+	protected bool IsAway => _away is not null;
+
+	/// <summary>The address of what is shown for the web page the window is shown in; null when it can't be shown there.</summary>
+	protected virtual string? AwayAddress => null;
+
+	/// <summary>Gives the view in the web page what this computer's view was given, before it loads.</summary>
+	protected virtual void PrepareAway(IPlatformWebView view)
+	{
+	}
+
+	/// <summary>Loads the page again on this computer, as the window is back.</summary>
+	protected virtual void Return(IPlatformWebView home)
+	{
+	}
+
+	/// <summary>
+	/// The window went to a web page or came back, or another page is to be shown there. True when the view that shows the page now was given
+	/// its address. UI thread.
+	/// </summary>
+	internal bool FollowWindow()
+	{
+		if (_disposed)
+			return false;
+		var address = _window.RemoteWeb is null ? null : AwayAddress;
+		if (address is not null && _away is not null)
+		{
+			_away.Navigate(address);
+			return true;
+		}
+		if (address is null && _away is null)
+			return false;
+		EndDrag();
+		_frame?.Dispose();
+		_frame = null;
+		CaretBounds = null;
+		if (address is null)
+		{
+			var away = _away!;
+			_away = null;
+			away.Dispose();
+			Return(_home);
+		}
+		else
+		{
+			_home.SetVisible(false);
+			_away = _window.RemoteWeb!.CreateContext(new PlatformWebContextOptions()).CreateView(this);
+			PrepareAway(_away);
+			_away.SetHost(_window.PlatformWindow);
+			_away.Navigate(address);
+		}
+		View.SetBounds(_placed.X, _placed.Y, _placed.Width, _placed.Height, WindowScale);
+		// (what is drawn next says whether it is seen)
+		View.SetVisible(false);
+		_shown = false;
+		Cover();
+		Changed?.Invoke(this, EventArgs.Empty);
+		return true;
+	}
 
 	protected bool IsDisposed => _disposed;
 
@@ -118,7 +186,8 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 				DropStill();
 		}
 		// A platform view can't be clipped by the canvas: it shows only while all of it is visible.
-		var shown = visible && !_makesWay && (DrawsFrames || clip.Contains(bounds));
+		// (and one of this computer's can't be seen in the page the window is shown in: NtRemoteWindow)
+		var shown = visible && !_makesWay && (DrawsFrames || IsAway || !_window.IsRemote) && (DrawsFrames || clip.Contains(bounds));
 		if (!shown && !_covered)
 			DropStill();
 		if (shown != _shown)
@@ -139,7 +208,15 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	/// </summary>
 	public void SetCovered(bool covered)
 	{
-		if (_disposed || DrawsFrames || covered == _covered)
+		_coverAsked = covered;
+		if (!_disposed)
+			Cover();
+	}
+
+	void Cover()
+	{
+		var covered = _coverAsked && !DrawsFrames;
+		if (covered == _covered)
 			return;
 		_covered = covered;
 		_covering++;
@@ -195,9 +272,11 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		_disposed = true;
 		EndDrag();
 		Host = null;
-		View.SetInputClient(null);
-		View.SetHost(null);
-		View.Dispose();
+		_window.WebViews.Remove(this);
+		_away?.Dispose();
+		_home.SetInputClient(null);
+		_home.SetHost(null);
+		_home.Dispose();
 		_frame?.Dispose();
 	}
 
@@ -379,6 +458,18 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 
 	public void OnFocusChanged(bool focused) => View.SetFocus(focused);
 
+	public bool HasOwnInput => IsAway;
+
+	public void OnFocusTaken() => OnUi(() =>
+	{
+		if (!IsAway || Host is not { Root: { } root } host)
+			return;
+		if (root.FocusedView != host)
+			root.Focus(host);
+		else
+			View.SetFocus(true);
+	});
+
 	// ── The input method ─────────────────────────────────────────────────────
 
 	bool _composing;
@@ -411,7 +502,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		if (!_composing)
 			return;
 		_composing = false;
-		_window.EndComposition();
+		_window.PlatformWindow.EndComposition();
 	});
 
 	// The caret's place in the window, which moves with the page too.
@@ -631,6 +722,14 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 
 	protected abstract void NavigationCompleted(bool success, PlatformWebError error);
 
+	/// <summary>Tells this computer's view, and the one in the web page the window is shown in when it has one.</summary>
+	protected void Both(Action<IPlatformWebView> tell)
+	{
+		tell(_home);
+		if (_away is not null)
+			tell(_away);
+	}
+
 	public void OnTitleChanged(string title)
 	{
 	}
@@ -659,7 +758,17 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 	}
 
 	public void OnProcessFailed(PlatformWebProcessFailure failure)
-		=> Console.Error.WriteLine($"MAUI NT: the web view's content process failed ({failure}).");
+	{
+		Console.Error.WriteLine($"MAUI NT: the web view's content process failed ({failure}).");
+		// (one that does not answer may still come round: it has not ended)
+		if (failure != PlatformWebProcessFailure.Unresponsive)
+			OnUi(ProcessGone);
+	}
+
+	/// <summary>The process that drew the page ended. UI thread.</summary>
+	protected virtual void ProcessGone()
+	{
+	}
 
 	public void OnFrameReady() => OnUi(ReadFrame);
 
@@ -726,7 +835,7 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 	string? _userAgent;
 	string? _source;
 
-	internal NtPlainWebView(IPlatformWindow window) : base(window, false)
+	internal NtPlainWebView(NtWindowHost window) : base(window, false)
 	{
 	}
 
@@ -735,6 +844,10 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 	public event EventHandler<MgWebNavigated>? Navigated;
 
 	public event EventHandler? HistoryChanged;
+
+	public event EventHandler? ProcessEnded;
+
+	protected override void ProcessGone() => ProcessEnded?.Invoke(this, EventArgs.Empty);
 
 	public bool CanGoBack { get; private set; }
 
@@ -781,7 +894,12 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 	{
 		if (string.IsNullOrEmpty(baseUrl) || Regex.IsMatch(html, @"<base\s", RegexOptions.IgnoreCase))
 			return html;
-		var element = $"<base href=\"{System.Net.WebUtility.HtmlEncode(baseUrl)}\">";
+		return WithFirst(html, $"<base href=\"{System.Net.WebUtility.HtmlEncode(baseUrl)}\">");
+	}
+
+	/// <summary>The page with <paramref name="element"/> before everything else in it.</summary>
+	internal static string WithFirst(string html, string element)
+	{
 		// In the head, else before what isn't the document type (text before that would put the page in quirks mode).
 		foreach (var place in new[] { @"<head(\s[^>]*)?>", @"<html(\s[^>]*)?>", @"^\s*<!doctype[^>]*>" })
 		{
@@ -876,14 +994,20 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 	internal const string Scheme = "app";
 	const string Origin = "app://0.0.0.1/";
 
+	/// <summary>Where the application's files are in the web page the window is shown in (<see cref="AwayFileAsync"/>).</summary>
+	internal const string AwayFolder = "app/";
+
 	readonly ConcurrentDictionary<string, Action<PlatformWebResponse?>> _invocations = new();
 	readonly Dictionary<string, TaskCompletionSource<string?>> _scripts = new();
 	TaskCompletionSource? _loading;
+	readonly List<(string Id, string Source)> _userScripts = new();
+	uint? _background;
 	string _url = "";
+	bool _awayLoaded;
 	int _replaced;
 	int _nextId;
 
-	internal NtHybridWebView(IPlatformWindow window) : base(window, true)
+	internal NtHybridWebView(NtWindowHost window) : base(window, true)
 	{
 	}
 
@@ -899,8 +1023,28 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 			_replaced++;
 		_url = url;
 		var loading = _loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		View.Navigate(url);
+		_awayLoaded = false;
+		if (!FollowWindow())
+			View.Navigate(url);
 		return loading.Task;
+	}
+
+	// Only the application's files are served to that page; a page of a server on this computer is not there.
+	protected override string? AwayAddress => _url.StartsWith(Origin, StringComparison.OrdinalIgnoreCase) ? AwayFolder + _url[Origin.Length..] : null;
+
+	protected override void PrepareAway(IPlatformWebView view)
+	{
+		_awayLoaded = false;
+		foreach (var (id, source) in _userScripts)
+			view.AddUserScript(id, source);
+		if (_background is { } background)
+			view.SetBackgroundColor(background);
+	}
+
+	protected override void Return(IPlatformWebView home)
+	{
+		if (_url.Length > 0)
+			home.Navigate(_url);
 	}
 
 	protected override void NavigationCompleted(bool success, PlatformWebError error)
@@ -916,18 +1060,33 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 			Console.Error.WriteLine(_url.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)
 				? "MAUI NT: the HybridWebView page did not load (is it in Resources/Raw?)."
 				: $"MAUI NT: the HybridWebView page did not load ({error}).");
+		_awayLoaded = IsAway;
 		_replaced = 0;
 		_loading?.TrySetResult();
 		_loading = null;
 	}
 
-	public void AddUserScript(string id, string source) => View.AddUserScript(id, source);
+	public void AddUserScript(string id, string source)
+	{
+		_userScripts.RemoveAll(script => script.Id == id);
+		_userScripts.Add((id, source));
+		Both(view => view.AddUserScript(id, source));
+	}
 
-	public void RemoveUserScript(string id) => View.RemoveUserScript(id);
+	public void RemoveUserScript(string id)
+	{
+		_userScripts.RemoveAll(script => script.Id == id);
+		Both(view => view.RemoveUserScript(id));
+	}
 
-	public void SetZoom(double zoom) => View.SetZoom(zoom);
+	public void SetZoom(double zoom) => Both(view => view.SetZoom(zoom));
 
-	public void SetBackgroundColor(Microsoft.Maui.Graphics.Color color) => View.SetBackgroundColor(color.ToUint());
+	public void SetBackgroundColor(Microsoft.Maui.Graphics.Color color)
+	{
+		var background = color.ToUint();
+		_background = background;
+		Both(view => view.SetBackgroundColor(background));
+	}
 
 	public void InvokeResult(string id, string json)
 	{
@@ -974,7 +1133,10 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 	protected override void WebMessage(string json, string sourceUri)
 	{
 		// Only the application's own pages talk to .NET: a page the view navigated to (a link to another site) does not.
-		if (!IsAllowedSource(sourceUri))
+		// (the web page the window is shown in lets only documents of its own origin talk, which are the application's files. This computer's page still
+		// says its last word, such as what was typed a moment ago, until the one there has loaded.)
+		var home = sourceUri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase);
+		if (IsAway ? home && _awayLoaded : !IsAllowedSource(sourceUri))
 			return;
 		string? message;
 		try
@@ -1093,6 +1255,41 @@ internal sealed class NtHybridWebView : NtWebView, IMgHybridWebView
 		var response = new PlatformWebResponse { Body = memory.ToArray() };
 		response.Headers.Add(new("Content-Type", "text/javascript"));
 		return response;
+	}
+
+	// What the page asks for before anything else in it runs: the bridge and the user scripts (maui-nt.js, mauiNtFrameStarts).
+	const string AwayStart = "<script>window.parent!==window&&window.parent.mauiNtFrameStarts&&window.parent.mauiNtFrameStarts(window)</script>";
+
+	/// <summary>
+	/// A file of the application for the web page the window is shown in: <paramref name="path"/> is under <see cref="AwayFolder"/>, and the file
+	/// is what <c>app://0.0.0.1/</c> has under the same path. Null when there is none.
+	/// </summary>
+	internal static async Task<(string ContentType, byte[] Body)?> AwayFileAsync(string path)
+	{
+		path = Uri.UnescapeDataString(path.Split('?', '#')[0]);
+		// (a file of the application, and nothing beside its folder)
+		if (path.Length == 0 || Path.IsPathRooted(path) || path.Contains('\\') || path.Split('/').Any(part => part is "" or "." or "..") || path.Contains(':'))
+			return null;
+		if (path.EndsWith("_framework/hybridwebview.js", StringComparison.Ordinal))
+			return Script() is { Body: { } script } ? ("text/javascript; charset=utf-8", script) : null;
+		try
+		{
+			using var stream = await Microsoft.Maui.Storage.FileSystem.Current.OpenAppPackageFileAsync(path).ConfigureAwait(false);
+			var type = ContentType(path);
+			if (type == "text/html")
+			{
+				using var reader = new StreamReader(stream);
+				var html = await reader.ReadToEndAsync().ConfigureAwait(false);
+				return ("text/html; charset=utf-8", System.Text.Encoding.UTF8.GetBytes(NtPlainWebView.WithFirst(html, AwayStart)));
+			}
+			using var memory = new MemoryStream();
+			await stream.CopyToAsync(memory).ConfigureAwait(false);
+			return (type is "text/javascript" or "text/css" ? type + "; charset=utf-8" : type, memory.ToArray());
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+		{
+			return null;
+		}
 	}
 
 	static async Task ServeFileAsync(string path, Action<PlatformWebResponse?> respond)

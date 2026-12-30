@@ -37,7 +37,9 @@ namespace Microsoft.Maui.Controls
 
 		/// <summary>Bindable property for <see cref="FlyoutIcon"/>.</summary>
 		public static readonly BindableProperty FlyoutIconProperty =
-			BindableProperty.Create(nameof(FlyoutIcon), typeof(ImageSource), typeof(BaseShellItem), null, BindingMode.OneTime);
+			BindableProperty.Create(nameof(FlyoutIcon), typeof(ImageSource), typeof(BaseShellItem), null, BindingMode.OneTime,
+				propertyChanged: static (bindable, oldValue, newValue) =>
+					ImageSource.OnOwnedSourceChanged((BaseShellItem)bindable, oldValue, newValue, ((BaseShellItem)bindable).OnFlyoutIconSourceChanged));
 
 		/// <summary>Bindable property for <see cref="Icon"/>.</summary>
 		public static readonly BindableProperty IconProperty =
@@ -302,12 +304,18 @@ namespace Microsoft.Maui.Controls
 
 		static void OnIconChanged(BindableObject bindable, object oldValue, object newValue)
 		{
+			var shellItem = (BaseShellItem)bindable;
+			ImageSource.OnOwnedSourceChanged(shellItem, oldValue, newValue, shellItem.OnIconSourceChanged);
+
 			if (newValue == null || bindable.IsSet(FlyoutIconProperty))
 				return;
 
-			var shellItem = (BaseShellItem)bindable;
 			shellItem.FlyoutIcon = (ImageSource)newValue;
 		}
+
+		void OnIconSourceChanged(object sender, EventArgs e) => OnPropertyChanged(nameof(Icon));
+
+		void OnFlyoutIconSourceChanged(object sender, EventArgs e) => OnPropertyChanged(nameof(FlyoutIcon));
 
 		static void OnFlyoutItemIsVisibleChanged(BindableObject bindable, object oldValue, object newValue)
 		{

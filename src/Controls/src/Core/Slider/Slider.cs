@@ -23,6 +23,7 @@ namespace Microsoft.Maui.Controls
 		// Tracks if the user explicitly set Value (vs it being set by recoercion)
 		bool _userSetValue = false;
 		bool _isRecoercing = false;
+		bool _recoerceLater;
 
 		/// <summary>Bindable property for <see cref="Minimum"/>. This is a bindable property.</summary>
 		public static readonly BindableProperty MinimumProperty = BindableProperty.Create(
@@ -54,6 +55,13 @@ namespace Microsoft.Maui.Controls
 				slider._requestedValue = original;
 				slider._userSetValue = true;
 			}
+			// The limits may still be the ones of the BindingContext before (dotnet/maui#42473)
+			if (slider.IsApplyingBindingContext)
+			{
+				slider._recoerceLater = true;
+				return value;
+			}
+
 			var coerced = original.Clamp(slider.Minimum, slider.Maximum);
 			return coerced == original ? value : (object)coerced;
 		}, propertyChanged: (bindable, oldValue, newValue) =>
@@ -62,16 +70,44 @@ namespace Microsoft.Maui.Controls
 			slider.ValueChanged?.Invoke(slider, new ValueChangedEventArgs((double)oldValue, (double)newValue));
 		});
 
+		/// <inheritdoc/>
+		protected override void OnBindingContextChanged()
+		{
+			// All bindings have moved: apply the limits that were left out meanwhile
+			if (_recoerceLater)
+			{
+				_recoerceLater = false;
+				var limited = Value.Clamp(Minimum, Maximum);
+				if (!GetIsBound(ValueProperty))
+					RecoerceValue();
+				else if (limited != Value)
+					ApplyLimitToBoundValue(ValueProperty, limited);
+			}
+
+			base.OnBindingContextChanged();
+		}
+
 		void RecoerceValue()
 		{
+			if (IsApplyingBindingContext)
+			{
+				_recoerceLater = true;
+				return;
+			}
+
 			_isRecoercing = true;
 			try
 			{
+				// With the priority of the current value, so that a OneWay binding stays in charge (dotnet/maui#42442)
+				var specificity = GetContext(ValueProperty)?.Values.GetSpecificity() ?? SetterSpecificity.DefaultValue;
+				if (specificity == SetterSpecificity.DefaultValue)
+					specificity = SetterSpecificity.FromHandler;
+
 				// If the user explicitly set Value, try to restore the requested value within the new range
 				if (_userSetValue)
-					Value = _requestedValue;
+					SetValue(ValueProperty, _requestedValue, specificity);
 				else
-					Value = Value.Clamp(Minimum, Maximum);
+					SetValue(ValueProperty, Value.Clamp(Minimum, Maximum), specificity);
 			}
 			finally
 			{
@@ -89,7 +125,10 @@ namespace Microsoft.Maui.Controls
 		public static readonly BindableProperty ThumbColorProperty = BindableProperty.Create(nameof(ThumbColor), typeof(Color), typeof(Slider), null);
 
 		/// <summary>Bindable property for <see cref="ThumbImageSource"/>. This is a bindable property.</summary>
-		public static readonly BindableProperty ThumbImageSourceProperty = BindableProperty.Create(nameof(ThumbImageSource), typeof(ImageSource), typeof(Slider), default(ImageSource));
+		public static readonly BindableProperty ThumbImageSourceProperty = BindableProperty.Create(nameof(ThumbImageSource), typeof(ImageSource), typeof(Slider), default(ImageSource),
+			propertyChanged: static (bindable, oldValue, newValue) => ImageSource.OnOwnedSourceChanged((Slider)bindable, oldValue, newValue, ((Slider)bindable).OnThumbImageSourceChanged));
+
+		void OnThumbImageSourceChanged(object sender, EventArgs e) => OnPropertyChanged(nameof(ThumbImageSource));
 
 		/// <summary>Bindable property for <see cref="DragStartedCommand"/>. This is a bindable property.</summary>
 		public static readonly BindableProperty DragStartedCommandProperty = BindableProperty.Create(nameof(DragStartedCommand), typeof(ICommand), typeof(Slider), default(ICommand));
@@ -273,6 +312,13 @@ namespace Microsoft.Maui.Controls
 		}
 
 		IImageSource ISlider.ThumbImageSource => ThumbImageSource;
+
+		// The user's input, which a binding may replace
+		double IRange.Value
+		{
+			get => Value;
+			set => SetValue(ValueProperty, value, SetterSpecificity.FromHandler);
+		}
 
 		void ISlider.DragCompleted()
 		{

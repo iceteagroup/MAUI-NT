@@ -850,6 +850,32 @@ namespace Microsoft.Maui.Controls
 		// Whether a property that was just set is going through its binding. What the source sets meanwhile is its answer.
 		private protected bool IsApplyingBinding => _applying;
 
+		// After the bindings have moved to a new BindingContext: replaces a bound value that is outside the new limits. The
+		// value is set without its binding, which then reads its source again and decides whether the limited value goes back
+		// there. Returns false for a property without a binding.
+		private protected bool ApplyLimitToBoundValue(BindableProperty property, object limited)
+		{
+			var context = GetContext(property);
+			if (context is null || context.Bindings.Count == 0)
+			{
+				return false;
+			}
+
+			var wasApplying = _applying;
+			_applying = true;
+			try
+			{
+				SetValueCore(property, limited, SetValueFlags.None, SetValuePrivateFlags.Default, context.Values.GetSpecificity());
+			}
+			finally
+			{
+				_applying = wasApplying;
+			}
+
+			ApplyBinding(context, fromBindingContextChanged: false);
+			return true;
+		}
+
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		void ApplyBinding(BindablePropertyContext context, bool fromBindingContextChanged)
 		{

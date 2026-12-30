@@ -24,6 +24,9 @@ public interface IMgWebView : IMgNativeView
 	/// <summary><see cref="CanGoBack"/> or <see cref="CanGoForward"/> may have changed.</summary>
 	event EventHandler? HistoryChanged;
 
+	/// <summary>The process that drew the page ended, by a fault or as the system needed its memory: the view shows nothing until a page is loaded again, on some systems in a new view.</summary>
+	event EventHandler? ProcessEnded;
+
 	bool CanGoBack { get; }
 	bool CanGoForward { get; }
 
@@ -100,6 +103,9 @@ public interface IMgFramedNativeView : IMgNativeView
 	/// over everything the window draws and has to go for them (<see cref="SetCovered"/>).
 	/// </summary>
 	bool DrawsFrames => true;
+
+	/// <summary>The view has its own keyboard input where it is shown now, soft keyboard and input method included: the window asks for none on its behalf.</summary>
+	bool HasOwnInput => false;
 
 	/// <summary>
 	/// A menu, a tooltip, a dialog or a modal page is shown over the window, or is gone again (called for a view that does
@@ -315,7 +321,7 @@ public class MgNativeViewHost : MgView, IMgTextInputClient, IMgDragTarget
 
 	// Input of frame-drawn views: everything over the node goes to the page.
 
-	public override bool AcceptsTextInput => Framed is not null;
+	public override bool AcceptsTextInput => Framed is { HasOwnInput: false };
 
 	protected internal override bool DrawsDefaultFocusRing => Framed is null;
 

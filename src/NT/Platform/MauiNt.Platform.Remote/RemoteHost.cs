@@ -178,7 +178,7 @@ internal sealed class RemoteHost : IDisposable
             _frames.OnConnected(generation);
         }
 
-        _wake.Set();
+        Wake();
         if (_connectedOnce.IsSet)
         {
             Reconnected?.Invoke();
@@ -516,8 +516,12 @@ internal sealed class RemoteHost : IDisposable
 
                     switch (type)
                     {
-                        case EventText or EventComposition or EventClipboard: // e[2]: the text
+                        case EventText or EventComposition or EventClipboard or EventTextEdit: // e[2]: the text
                             batch[i + 2] += textBase;
+                            break;
+                        case EventWebView: // e[3] and e[4]: the two texts
+                            batch[i + 3] += textBase;
+                            batch[i + 4] += textBase;
                             break;
                         case EventDrop when batch[i + 5] >= 0: // the dropped text, e[5]
                             batch[i + 5] += textBase;
@@ -536,12 +540,12 @@ internal sealed class RemoteHost : IDisposable
             }
         }
 
-        _wake.Set();
+        Wake();
     }
 
     // The events of the page that the host looks at (client/maui-nt.js, RemotePlatform): their texts, the screen.
     internal const int EventText = 5, EventComposition = 6, EventResize = 7, EventClipboard = 8, EventColorScheme = 13, EventTouchUi = 15,
-        EventFilesPicked = 16, EventDrag = 17, EventDrop = 18;
+        EventFilesPicked = 16, EventDrag = 17, EventDrop = 18, EventWebView = 21, EventTextEdit = 22;
 
     /// <summary>The page's answer to clipboardRefresh: [19, request, text index, ok (1/0)] (client/maui-nt.js).</summary>
     internal const int EventClipboardRead = 19;
@@ -630,7 +634,7 @@ internal sealed class RemoteHost : IDisposable
             case "createWindow" or "setBounds" or "setVisible" or "setOpacity" or "setDecorated" or "setTitle" or "setTextAreas":
                 Store($"{function}:{arguments[0]}", function, arguments);
                 break;
-            case "webviewCreate" or "webviewBounds" or "webviewVisible" or "webviewNavigate" or "webviewHtml" or "webviewScripts":
+            case "webviewCreate" or "webviewBounds" or "webviewVisible" or "webviewBackground" or "webviewNavigate" or "webviewHtml" or "webviewScripts":
                 // A web view's document: the page or the HTML shown last (one key for both).
                 Store(function switch
                 {
@@ -806,7 +810,19 @@ internal sealed class RemoteHost : IDisposable
     // The calls of RemoteInterop that have a result
     // -----------------------------------------------------------------------------------------------------------------
 
-    internal void Wakeup() => _wake.Set();
+    internal void Wakeup() => Wake();
+
+    /// <summary>
+    ///  Called when events of the page wait, or work of the platform's: for a session whose events another platform's loop
+    ///  reads (<see cref="RemoteSession"/>). Any thread.
+    /// </summary>
+    internal Action? Woken { get; set; }
+
+    private void Wake()
+    {
+        _wake.Set();
+        Woken?.Invoke();
+    }
 
     /// <summary>Waits for an event or a wakeup (-1: no timeout; -2: a turn for others, here none is needed).</summary>
     internal int Wait(int milliseconds)
@@ -837,6 +853,15 @@ internal sealed class RemoteHost : IDisposable
             {
                 return _events.Count > 0;
             }
+        }
+    }
+
+    /// <summary>The page's events with the texts they name, both at once: a batch that comes in between has its own pair.</summary>
+    internal (double[] Events, string[] Texts) Take()
+    {
+        lock (_lock)
+        {
+            return (TakeEvents(), TakeTexts());
         }
     }
 

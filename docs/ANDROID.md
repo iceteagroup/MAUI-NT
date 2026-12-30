@@ -13,6 +13,7 @@ through NT's own layers, not through MAUI's Android interop.
 | Touch | The first finger is the mouse (tap, double tap, drag after a short hold); a quick move pans what is under the finger as wheel steps, with a fling after the lift. |
 | Keyboard | Hardware keys map to NT keys; the soft keyboard follows MAUI NT's focus (`IPageToolkit`: shown for a focused `Entry`/`Editor`, password keyboard for passwords) and the focused field scrolls into view. The input method composes in place (underlined) through `OnComposition`. |
 | Device | `IPlatformDevice` on Android's APIs: permissions, file and media pickers (Storage Access Framework), sharing, contacts, geolocation, notifications, authentication, barcode scanning, storage. MAUI Essentials reach them through `NtEssentials` ([DEVICE.md](DEVICE.md)). |
+| Web | `WebView` and `HybridWebView` are Android's own web view over the drawn window. Android's web view gives a page of a custom scheme no origin and tells no request's body, so the application's pages have the address `https://0.0.0.1.app.localhost/` in the page (`app://0.0.0.1/` to .NET), and `fetch` hands requests with a body over as messages. `XMLHttpRequest` and forms are not covered: .NET gets their requests without the body. |
 | Fonts | `/system/fonts` (Roboto, Noto). |
 | Back | Closes popups and dialogs, else the system's Back. |
 

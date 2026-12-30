@@ -241,7 +241,26 @@ public sealed partial class AndroidPlatform : IPlatform, IWindowingPlatform
     private void RunUiThread(Action start)
     {
         AndroidDispatcherLoop.Guard(start);
-        RunOnMainThread(() => CurrentActivity?.FinishAndRemoveTask());
+        RunOnMainThread(() =>
+        {
+            _hasQuit = true;
+            CurrentActivity?.FinishAndRemoveTask();
+            EndProcess();
+        });
+    }
+
+    private bool _hasQuit;
+
+    /// <summary>
+    /// Ends the process of an application that quit, once its last activity is gone (main thread). Android keeps the process for the
+    /// next start, but the toolkit runs once in a process: that start would show an empty screen.
+    /// </summary>
+    internal void EndProcess()
+    {
+        if (_hasQuit && CurrentActivity is null)
+        {
+            global::Android.OS.Process.KillProcess(global::Android.OS.Process.MyPid());
+        }
     }
 
     private bool _followsToolkit;
@@ -560,6 +579,9 @@ public sealed partial class AndroidPlatform : IPlatform, IWindowingPlatform
         }
     }
 
+    /// <summary>Another activity shows the application (main thread): what the last one had of Android's own goes to it.</summary>
+    internal event Action? ViewAttached;
+
     /// <summary>A new activity shows the application (main thread): its view becomes the screen.</summary>
     public void AttachView(AndroidHostView view)
     {
@@ -572,6 +594,7 @@ public sealed partial class AndroidPlatform : IPlatform, IWindowingPlatform
         _view = view;
         view.Attach(this);
         OnViewSizeChanged(view.Width, view.Height);
+        ViewAttached?.Invoke();
     }
 
     /// <summary>The view changed size (rotation, multi-window; main thread): full-screen windows follow it.</summary>

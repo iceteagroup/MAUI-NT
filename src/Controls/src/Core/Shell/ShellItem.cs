@@ -134,8 +134,8 @@ namespace Microsoft.Maui.Controls
 				var shellContent = CurrentItem?.CurrentItem;
 				Element currentPage = displayedPage;
 
-				// If TabBarIsVisible is set on ShellContent, then pass the ShellContent
-				if (shellContent is not null && shellContent.IsSet(Shell.TabBarIsVisibleProperty))
+				// The value of the page counts first (dotnet/maui#42448), then the one of the ShellContent
+				if (shellContent is not null && shellContent.IsSet(Shell.TabBarIsVisibleProperty) && displayedPage?.IsSet(Shell.TabBarIsVisibleProperty) != true)
 				{
 					currentPage = shellContent;
 				}

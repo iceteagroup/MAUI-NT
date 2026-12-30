@@ -125,3 +125,28 @@ each remote client gives the script, so each stack flings as it does on the desk
   acknowledges is forgotten after four times the measured acknowledgement time (0.5 to 4 s).
 - Where nothing scrolls by a region (a view that scrolls itself), a pan becomes wheel steps and the server's frames show it.
 - Not predicted: the snap of a carousel after the wheel (the server's), calendars and maps, and touchpad momentum beyond what the wheel events say.
+
+## A window of a running application
+
+`NtRemoteWindow` (`MauiNt`) hands a window that is open on the computer over to a page, and takes it back. It is the same window with the same page: what is typed and open stays, and the application goes on. An application that is normally on the screen can thus be used from a phone for a while.
+
+```csharp
+var elsewhere = new NtRemoteWindow(window)          // once, on the UI thread
+{
+    AwayTitle = "The window is on your phone.",     // what the computer shows meanwhile; a press there brings the window back
+    AwayHint = "Click here to bring it back.",
+};
+elsewhere.Changed += (_, _) => …;                   // it went, or it is back
+
+// in the application's own web server, once it knows who is asking:
+if (await NtRemoteWindow.PageFileAsync(path) is { } file) …          // the page and its scripts, and /app/
+await elsewhere.ServeAsync(webSocket, cancel);                       // the WebSocket the page opens at /ws of its address; ends when the window is back
+```
+
+- **The application decides who may connect.** Nothing listens by itself, and there is no token: whoever is given a WebSocket has the window, with all that can be done in it. Serve it on loopback, or over an encrypted connection to somebody you know.
+- **It comes back** by a press, a key or the window's close button on the computer, by `TakeBack()`, when the page is gone (there is no waiting for it to connect again), and when another page asks for it.
+- **A HybridWebView** goes along: while the window is away it is an `<iframe>` of the page that loads the application's packaged files from `/app/` (`PageFileAsync` has them only while the window is away, and not above the folder of the view). Its page starts anew there, and again when the window is back, so the
+  application sends it what it has to show, as at its first start. Messages, `EvaluateJavaScriptAsync` and `InvokeJavaScriptAsync` work as at home.
+- **A WebView** stays on the computer where the system draws it in a window of its own (Windows, macOS). Where it is drawn into the canvas (Linux) it is seen in the page as well.
+- **File dialogs** are about the computer's files and are MAUI NT's own while the window is away. `PickFilesThereAsync` asks for files of the page's user instead, such as a photo of their phone, and gives the paths of the copies, which are removed when the application ends.
+- `OpenUri` opens a link in the page's browser, and `IsTouchPage` says whether it is a phone's or a tablet's.
