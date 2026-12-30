@@ -14,6 +14,7 @@ public partial class CalendarView : IMgDrawableViewSource, IAutomationData
 {
 	MgPointerDevice _device;
 	MgKeyModifiers _modifiers;
+	bool _byKeyboard;
 	PointF _pressedAt;
 	PointF? _swipe;
 
@@ -43,7 +44,11 @@ public partial class CalendarView : IMgDrawableViewSource, IAutomationData
 				if (IsEffectivelyEnabled && owner.OnKey(e))
 					e.Handled = true;
 			};
-			FocusChanged += (_, _) => Invalidate();
+			FocusChanged += (_, focused) =>
+			{
+				owner._byKeyboard &= focused;
+				Invalidate();
+			};
 		}
 
 		protected internal override bool DrawsDefaultFocusRing => false;
@@ -122,6 +127,7 @@ public partial class CalendarView : IMgDrawableViewSource, IAutomationData
 
 	protected override void OnPressed(PointF point, string? part)
 	{
+		_byKeyboard = false;
 		_pressedAt = point;
 		_swipe = null;
 		_dragFrom = null;
@@ -228,6 +234,7 @@ public partial class CalendarView : IMgDrawableViewSource, IAutomationData
 
 	bool OnKey(MgKeyEventArgs e)
 	{
+		_byKeyboard |= e.Key != "Escape";
 		if (e.Modifiers.HasFlag(MgKeyModifiers.Alt) || (e.Modifiers.HasFlag(MgKeyModifiers.Meta) && !e.Command))
 			return false;
 		if (e.Command && e.Key is ("ArrowUp" or "ArrowDown"))

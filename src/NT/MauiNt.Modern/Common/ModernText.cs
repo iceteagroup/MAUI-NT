@@ -26,9 +26,7 @@ internal static class ModernText
 	internal const string AttachDrop = "Drop files to attach them";
 	internal const string PastedImage = "Pasted image.png";
 
-	internal const string Calendar = "Calendar";
 	internal const string SelectRange = "Select dates";
-	internal const string ClearRange = "Clear the dates";
 	internal const string RangeFrom = "From {0}. Pick the last day.";
 
 	internal static string Previous(CalendarMode mode) => mode switch { CalendarMode.Year => "Previous year", CalendarMode.Decade => "Previous decade", _ => "Previous month" };

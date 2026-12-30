@@ -46,8 +46,8 @@ public sealed record DateRangePreset(string Text, Func<DateTime, DateRange> GetR
 [DefaultEvent(nameof(SelectedRangeChanged))]
 public partial class DateRangePicker : ModernView, IMgDrawableViewSource, IAutomationData
 {
-	public static readonly BindableProperty SelectedRangeProperty = Prop<DateRangePicker, DateRange?>(nameof(SelectedRange), null, mode: BindingMode.TwoWay, changed: (v, _, _) => v.SelectedRangeChanged?.Invoke(v, EventArgs.Empty));
-	public static readonly BindableProperty PlaceholderProperty = Prop<DateRangePicker, string?>(nameof(Placeholder), ModernText.SelectRange);
+	public static readonly BindableProperty SelectedRangeProperty = Prop<DateRangePicker, DateRange?>(nameof(SelectedRange), null, measure: true, mode: BindingMode.TwoWay, changed: (v, _, _) => v.SelectedRangeChanged?.Invoke(v, EventArgs.Empty));
+	public static readonly BindableProperty PlaceholderProperty = Prop<DateRangePicker, string?>(nameof(Placeholder), ModernText.SelectRange, measure: true);
 	public static readonly BindableProperty FormatProperty = Prop<DateRangePicker, string>(nameof(Format), "d", measure: true);
 	public static readonly BindableProperty MinimumDateProperty = Prop<DateRangePicker, DateTime?>(nameof(MinimumDate), null);
 	public static readonly BindableProperty MaximumDateProperty = Prop<DateRangePicker, DateTime?>(nameof(MaximumDate), null);
@@ -179,6 +179,8 @@ public partial class DateRangePicker : ModernView, IMgDrawableViewSource, IAutom
 		var muted = ModernTones.Muted(this, "DateRangePicker");
 		var border = active ? Palette("DateRangePicker.Focus", "#4F46E5", "#7C75FF", "Accent") : PointerPosition is not null ? muted : Palette("DateRangePicker.Border", "#C9D1E0", "#454C5B", "InputBorder");
 		ModernPaint.Fill(canvas, Palette("DateRangePicker.Background", "#FFFFFF", "#1E222A", "InputBackground"), r, theme.CornerRadius);
+		// Where the ends are half circles, a pointed join shows a spike at fractional scales.
+		canvas.StrokeLineJoin = LineJoin.Round;
 		ModernPaint.Stroke(canvas, border, r, theme.CornerRadius, active ? 2 : 1);
 		SetPart("field", bounds);
 
@@ -268,11 +270,8 @@ public partial class DateRangePicker : ModernView, IMgDrawableViewSource, IAutom
 	{
 		if (_popup is not null || !IsEnabled || Handler is not { PlatformView: MgView { Root: { } root } node, MauiContext: { } context })
 			return;
-		Calendar.DisplayMode = CalendarMode.Month;
 		Calendar.SelectedRange = SelectedRange;
-		// The last month of a range at the end, and without one this month: reports look back, so it comes last too.
-		Calendar.ShowDate(SelectedRange?.End ?? DateTime.Today);
-		Calendar.ShowDate(SelectedRange?.Start ?? DateTime.Today);
+		Calendar.ShowRange(SelectedRange ?? new DateRange(DateTime.Today));
 		var panel = new Panel(this);
 		var popup = _popup = new Popup(node.BoundsInRoot(), panel, context, IsRightToLeft);
 		popup.Closed += (_, _) => OnClosed(panel);
@@ -381,8 +380,7 @@ public partial class DateRangePicker : ModernView, IMgDrawableViewSource, IAutom
 		internal double WidthIn(double available)
 		{
 			var side = HasPresets ? PresetWidth + 8 : 0;
-			var calendar = ((IView)_owner.Calendar).Measure(Math.Max(1, available - side - 12), double.PositiveInfinity).Width;
-			return calendar + side + 12;
+			return _owner.Calendar.WidthIn(Math.Max(1, available - side - 12)) + side + 12;
 		}
 
 		internal void Arrange(double available)

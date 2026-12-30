@@ -47,13 +47,18 @@ public partial class CalendarView : ModernView
 	readonly WeakCollectionWatch _blackoutWatch;
 	readonly WeakCollectionWatch _specialWatch;
 	Dictionary<DateTime, List<CalendarSpecialDate>>? _special;
+	List<DateRange>? _blackout;
 	CalendarSystem? _system;
 	DateTime? _focus;
 	bool _displayFollows = true;
 
 	public CalendarView()
 	{
-		_blackoutWatch = new WeakCollectionWatch(this, static v => v.Invalidate());
+		_blackoutWatch = new WeakCollectionWatch(this, static v =>
+		{
+			((CalendarView)v)._blackout = null;
+			v.Invalidate();
+		});
 		_specialWatch = new WeakCollectionWatch(this, static v =>
 		{
 			((CalendarView)v)._special = null;
@@ -81,6 +86,7 @@ public partial class CalendarView : ModernView
 	{
 		watch.Follow(dates);
 		_special = null;
+		_blackout = null;
 		Invalidate();
 	}
 
@@ -229,15 +235,30 @@ public partial class CalendarView : ModernView
 		_ => false,
 	};
 
+	/// <summary>Whether a day is taken. The ranges are sorted and joined once: every day that shows asks, in every frame.</summary>
 	bool IsBlackout(DateTime day)
 	{
-		if (BlackoutDates is { Count: > 0 } blackouts)
+		if (_blackout is null)
 		{
-			foreach (var range in blackouts)
+			_blackout = [];
+			foreach (var range in (BlackoutDates ?? []).OrderBy(b => b.Start))
 			{
-				if (range.Contains(day))
-					return true;
+				if (_blackout.Count > 0 && _blackout[^1] is var before && range.Start <= before.End)
+					_blackout[^1] = new DateRange(before.Start, range.End > before.End ? range.End : before.End);
+				else
+					_blackout.Add(range);
 			}
+		}
+		var (low, high) = (0, _blackout.Count - 1);
+		while (low <= high)
+		{
+			var middle = (low + high) / 2;
+			if (_blackout[middle].Contains(day))
+				return true;
+			if (_blackout[middle].Start > day)
+				high = middle - 1;
+			else
+				low = middle + 1;
 		}
 		return false;
 	}
@@ -286,6 +307,17 @@ public partial class CalendarView : ModernView
 			DisplayDate = month;
 		else if (month > Days.MonthStart(Days.AddMonths(first, MonthsShown - 1)))
 			DisplayDate = Days.AddMonths(month, 1 - MonthsShown);
+	}
+
+	/// <summary>Shows the first day of a range, with the last one where there is room, and no month after <see cref="MaximumDate"/> when one before it fits.</summary>
+	internal void ShowRange(DateRange range)
+	{
+		DisplayMode = CalendarMode.Month;
+		ShowDate(range.End);
+		ShowDate(range.Start);
+		var latest = Days.MonthStart(Days.AddMonths(LastAllowed, 1 - MonthsShown));
+		if (DisplayDate > latest && latest >= Days.MonthStart(FirstAllowed))
+			DisplayDate = latest;
 	}
 
 	void OnSelectionModeChanged()

@@ -61,10 +61,13 @@ public partial class CalendarView
 
 	int MonthsIn(double width) => double.IsInfinity(width) ? MaxMonths : Math.Clamp((int)((width - (2 * Side) + MonthGap + 0.5) / (MonthWidth + MonthGap)), 1, MaxMonths);
 
-	protected override Size MeasureContent(double widthConstraint, double heightConstraint)
+	protected override Size MeasureContent(double widthConstraint, double heightConstraint) => new(WidthIn(widthConstraint), Chrome + (Weeks * Cell));
+
+	/// <summary>The width of the months that there is room for, and of one month at least.</summary>
+	internal double WidthIn(double available)
 	{
-		var months = MonthsIn(widthConstraint);
-		return new Size((2 * Side) + (months * MonthWidth) + ((months - 1) * MonthGap), Chrome + (Weeks * Cell));
+		var months = MonthsIn(available);
+		return (2 * Side) + (months * MonthWidth) + ((months - 1) * MonthGap);
 	}
 
 	// Everything is laid out from left to right, and mirrored in the end.
@@ -218,7 +221,7 @@ public partial class CalendarView
 		var look = new Look(this);
 		var node = Handler?.PlatformView as MgView;
 		var showFocus = node is { IsFocused: true };
-		var ring = node is { Root.ShowFocusRings: true };
+		var ring = _byKeyboard || node is { Root.ShowFocusRings: true };
 		var focused = FocusDay;
 		if (DisplayMode == CalendarMode.Month)
 		{
@@ -229,7 +232,10 @@ public partial class CalendarView
 		var range = RangeToDraw;
 		var hover = HoverPart;
 		string? toolTip = null;
-		foreach (var part in Parts())
+		var parts = Parts().ToList();
+		if (range is { Days: > 1 } band)
+			DrawBand(canvas, parts, band, look.Range, rtl);
+		foreach (var part in parts)
 		{
 			var name = part.Name;
 			SetPart(name, ModernPaint.F(part.Bounds));
@@ -257,7 +263,7 @@ public partial class CalendarView
 					var special = SpecialOf(part.Date);
 					if (hover == name && special.Count > 0)
 						toolTip = string.Join("\n", special.Select(s => s.Text).Where(t => !string.IsNullOrEmpty(t)));
-					DrawDay(canvas, part, look, range, special, isHover, showFocus && part.Date == focused && !part.Outside, ring, rtl);
+					DrawDay(canvas, part, look, range, special, isHover, showFocus && part.Date == focused && !part.Outside, ring);
 					break;
 				default:
 					DrawCell(canvas, part, look, isHover, showFocus && focused >= part.Date && focused <= EndOf(part) && !part.Outside, ring);
@@ -316,7 +322,42 @@ public partial class CalendarView
 		ModernPaint.Line(canvas, ModernTheme.WithOpacity(look.Muted, 0.25), new Point(x, top + 4), new Point(x, top + (Weeks * frame.CellHeight) - 4));
 	}
 
-	void DrawDay(ICanvas canvas, Part part, Look look, DateRange? range, IReadOnlyList<CalendarSpecialDate> special, bool hover, bool focused, bool ring, bool rtl)
+	/// <summary>The band behind a range, from the middle of its first day to the middle of its last: a piece for each week, so that no seam shows between days.</summary>
+	static void DrawBand(ICanvas canvas, List<Part> parts, DateRange range, Color color, bool rtl)
+	{
+		Rect? piece = null;
+		var (row, last) = (-1, default(DateTime));
+		void End()
+		{
+			if (piece is { } r)
+				ModernPaint.Fill(canvas, color, r);
+			piece = null;
+		}
+		foreach (var part in parts)
+		{
+			if (part.Kind != PartKind.Day || part.Outside || !range.Contains(part.Date))
+				continue;
+			var r = part.Bounds;
+			var size = Math.Min(r.Width, r.Height) - 4;
+			var (left, right) = (r.X, r.Right);
+			if (part.Date == range.Start)
+				(left, right) = rtl ? (left, r.Center.X) : (r.Center.X, right);
+			else if (part.Date == range.End)
+				(left, right) = rtl ? (r.Center.X, right) : (left, r.Center.X);
+			var next = new Rect(left, r.Center.Y - (size / 2), right - left, size);
+			if (piece is { } before && part.Row == row && part.Date == last.AddDays(1) && r.X >= before.X - r.Width - 1 && r.X <= before.Right + 1)
+				piece = before.Union(next);
+			else
+			{
+				End();
+				piece = next;
+			}
+			(row, last) = (part.Row, part.Date);
+		}
+		End();
+	}
+
+	void DrawDay(ICanvas canvas, Part part, Look look, DateRange? range, IReadOnlyList<CalendarSpecialDate> special, bool hover, bool focused, bool ring)
 	{
 		var (r, day) = (part.Bounds, part.Date);
 		var size = Math.Min(r.Width, r.Height) - 4;
@@ -325,16 +366,6 @@ public partial class CalendarView
 		var inRange = !part.Outside && range?.Contains(day) == true;
 		var isEnd = inRange && (day == range!.Value.Start || day == range.Value.End);
 		var selected = isEnd || (!part.Outside && SelectionMode != CalendarSelectionMode.SingleRange && IsSelected(day));
-		if (inRange && range!.Value.Days > 1)
-		{
-			// A band behind the days, from the middle of the first to the middle of the last.
-			double left = r.X, right = r.Right;
-			if (day == range.Value.Start)
-				(left, right) = rtl ? (left, r.Center.X) : (r.Center.X, right);
-			else if (day == range.Value.End)
-				(left, right) = rtl ? (r.Center.X, right) : (left, r.Center.X);
-			ModernPaint.Fill(canvas, look.Range, new Rect(left, disc.Y, right - left, disc.Height));
-		}
 		if (selected)
 			ModernPaint.Fill(canvas, look.Selected, disc, size / 2);
 		else if (hover)
@@ -363,7 +394,9 @@ public partial class CalendarView
 		if (caption is not null)
 		{
 			var tone = special.First(s => !string.IsNullOrEmpty(s.Caption)).Tone;
-			ModernPaint.Text(canvas, caption, null, 9.5, new Rect(r.X, r.Center.Y + 1, r.Width, 12), selected || !enabled ? color : ModernTones.Strong(this, "CalendarView", tone), align: HorizontalAlignment.Center);
+			ModernPaint.Text(canvas, caption, null, 9.5, new Rect(r.X, r.Center.Y + 1, r.Width, 12),
+				// The tones are made for the page: on the band of a range some can't be read.
+				selected || !enabled ? color : inRange ? ModernTheme.WithOpacity(look.Text, 0.85) : ModernTones.Strong(this, "CalendarView", tone), align: HorizontalAlignment.Center);
 			return;
 		}
 		// Dots in the middle, up to three.

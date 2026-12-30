@@ -30,7 +30,7 @@ through the host (`MauiNt`).
 | Workflow | `ProgressStepper` (horizontal, bars, vertical), `ActivityTimeline`, `KanbanBoard`, `GanttView`, `SchedulerView` |
 | Visual (structure) | `OrgChart` |
 | Feedback | `InfoBar`, `Notifications` (toasts over the window: `Notifications.Show(this, "Saved", severity: InfoBarSeverity.Success)`) |
-| Inputs | `RatingControl` (halves, hover preview, read-only), `ColorPicker` (saturation and value square, hue and alpha bars, hex, presets), `NumericUpDown` (clamped, rounded, formatted), `AutoSuggestBox` (suggestions from `ItemsSource` or `SuggestionsRequested`) |
+| Inputs | `RatingControl` (halves, hover preview, read-only), `ColorPicker` (saturation and value square, hue and alpha bars, hex, presets), `NumericUpDown` (clamped, rounded, formatted), `AutoSuggestBox` (suggestions from `ItemsSource` or `SuggestionsRequested`), `CalendarView` (months with a day, a range or any days selected) and `DateRangePicker` (a field with a range); see [below](#calendarview-and-daterangepicker) |
 | Business | `ActionCard`, `ApprovalTrail` (approve and reject the pending step), `DiffViewer` (two versions of a record, field by field, with revert), `DropZone` (files dropped from the system or picked, with type, size and count limits), `QueryBuilder` (field, operator and value rows; `Matches`, `Filter`), `MapView` (OpenStreetMap or any tile URL, pins, clusters, pan and zoom) |
 | Chat | `ChatBox` (a conversation with formatted messages, tools and controls of the application, and an input), `MarkdownView`, `HtmlView`; not in Wisej; see [below](#chatbox-markdownview-and-htmlview) |
 | Navigation | `CommandPalette` (a searchable list of commands over the window; every word must match title, category or keywords) |
@@ -54,6 +54,37 @@ opens a page, `MAUINT_THEME=Material.Dark` picks a theme).
 ![Inputs: the command palette](images/modern/inputs.png)
 ![Business controls](images/modern/business.png)
 ![Map](images/modern/map.png)
+
+## CalendarView and DateRangePicker
+
+`CalendarView` is a calendar on the page, `DateRangePicker` a field that opens one. MAUI's `DatePicker` stays the control for one day in a form.
+
+```xml
+<CalendarView SelectedDate="{Binding Day}" ShowWeekNumbers="True" />
+<CalendarView SelectionMode="SingleRange" SelectedRange="{Binding Stay}" MonthCount="2" BlackoutDates="{Binding Booked}" />
+<DateRangePicker SelectedRange="{Binding Period}" MaximumDate="{Binding Today}" />
+```
+
+- **Selection**: `SelectionMode` has WPF's names. Each mode has its property: `SelectedDate` (`SingleDate`), `SelectedRange` (`SingleRange`),
+  `SelectedDates` (`MultipleRange`, where a click selects a day or deselects it). `SelectedDatesChanged` occurs for all three. A `DateRange` has
+  `Start`, `End` and `Days`, and is written `2026-03-02/2026-03-06` in XAML. `SelectedRange` never holds half a range: it changes with the last day.
+- **Limits**: `MinimumDate`, `MaximumDate`, `MaxSelectionCount`; `BlackoutDates` are taken, a range can't go over them; `IsDateEnabled`
+  (`day => day.DayOfWeek != DayOfWeek.Sunday`) refuses a day as the first or the last one, and a range can go over it.
+- **Marks**: a `CalendarSpecialDate` in `SpecialDates` gives a day a dot, or a `Caption` under its number (a price, a count). Its `Text` is the tooltip,
+  and what a screen reader reads.
+- **Months**: `MonthCount` months show side by side, as many as there is room for: two on a desktop, one on a phone. The title goes to the months of the year
+  and the years of the decade (`DisplayMode`).
+- **Pointer**: two clicks or a drag of the mouse select a range. A finger that swipes to the side turns the page, one that moves up or down scrolls the page around the calendar.
+  The wheel turns the page while the calendar has the focus.
+- **Keyboard**: the arrows, Home and End, PageUp and PageDown (a year with Ctrl), Enter or Space to select, Shift and an arrow for a range, Ctrl+Up and
+  Ctrl+Down between days, months and years. Escape gives up a range that is not complete.
+- **Cultures**: names, the first day of the week, the week numbers and the calendar itself (Buddhist, Persian, Hijri, Hebrew) are the culture's, or those of
+  `Culture` and `FirstDayOfWeek`. Dates in the API are always `DateTime`.
+- **DateRangePicker**: `Presets` are the ranges beside the calendar ("Last 7 days"), each a name and a function of today; ones outside the limits are not offered.
+  `Calendar` is the calendar that opens, for everything the picker has no property for: `picker.Calendar.BlackoutDates`. F4, Alt+Down or Enter open it, Delete takes the dates away.
+- **Colors**: palette names `CalendarView.Selected`, `SelectedText`, `Range`, `Today`, `Hover`, `Text`, `Muted` and `DateRangePicker.Background`, `Border`, `Focus`, `Text`, `Preset`.
+
+![CalendarView and DateRangePicker](images/modern/calendar.png)
 
 ## ChatBox, MarkdownView and HtmlView
 
