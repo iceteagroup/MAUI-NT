@@ -192,6 +192,9 @@ public interface IMgNativeViews
 {
 	IMgWebView? CreateWebView();
 	IMgHybridWebView? CreateHybridWebView();
+
+	/// <summary>Why the last web view could not be made, for the view to show in its place; null when the host has nothing to say.</summary>
+	string? WebViewProblem => null;
 }
 
 /// <summary>
