@@ -45,6 +45,10 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 			web.HistoryChanged += OnHistoryChanged;
 			web.ProcessEnded += OnProcessEnded;
 		}
+		else if (host?.WebViewProblem is { } problem)
+		{
+			platformView.Placeholder = problem;
+		}
 		platformView.Native = web;
 	}
 
@@ -186,6 +190,10 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 				if (view.PageBackgroundColor is { } color)
 					web.SetBackgroundColor(color);
 			}
+		}
+		else if (host?.WebViewProblem is { } problem)
+		{
+			platformView.Placeholder = problem;
 		}
 		platformView.Native = web;
 	}

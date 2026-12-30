@@ -61,13 +61,18 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		}
 	}
 
-	/// <summary>Creates the view's web view, or null (with the reason on the error output) when the engine can't run here.</summary>
+	/// <summary>Why the engine could not make the last web view, shown in its place; null when it did.</summary>
+	internal static string? Problem { get; private set; }
+
+	/// <summary>Creates the view's web view, or null (with the reason on the error output and in <see cref="Problem"/>) when the engine can't run here.</summary>
 	internal static T? TryCreate<T>(Func<T> create) where T : NtWebView
 	{
+		Problem = null;
 		var engine = PlatformWeb.Current;
 		if (!engine.IsAvailable(out var reason))
 		{
 			Console.Error.WriteLine($"MAUI NT: no web view ({engine.Name}): {reason}");
+			Problem = reason;
 			return null;
 		}
 		try
@@ -77,6 +82,7 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		catch (Exception ex) when (ex is PlatformNotSupportedException or DllNotFoundException or EntryPointNotFoundException)
 		{
 			Console.Error.WriteLine($"MAUI NT: no web view ({engine.Name}): {ex.Message}");
+			Problem = ex.Message;
 			return null;
 		}
 	}
