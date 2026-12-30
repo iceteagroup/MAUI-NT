@@ -49,6 +49,25 @@ public class MgIconButton : MgView
 	/// <summary>Draws the image in the button's color. Off, it has its own colors.</summary>
 	public bool TintsImage { get; set; } = true;
 
+	/// <summary>A badge over the image's top corner: null hides it, an empty string shows a dot, anything else is the text.</summary>
+	public string? Badge
+	{
+		get => _badge;
+		set
+		{
+			_badge = value;
+			Invalidate();
+		}
+	}
+
+	string? _badge;
+
+	/// <summary>The badge's color, or null for the theme's.</summary>
+	public Color? BadgeColor { get; set; }
+
+	/// <summary>The color of the badge's text, or null for white.</summary>
+	public Color? BadgeTextColor { get; set; }
+
 	/// <summary>For the menu button: whether the flyout it opens is open (null: the button doesn't open one).</summary>
 	public Func<bool>? FlyoutOpen { get; set; }
 
@@ -130,6 +149,7 @@ public class MgIconButton : MgView
 			}
 			canvas.DrawPath(path, paint);
 		}
+		MgBadge.DrawOver(canvas, _badge, BadgeColor, BadgeTextColor, new Size(Width, Height), Width / 2 + 5, Height / 2 - 10, IsRightToLeft);
 
 		if (IsFocused && Root?.ShowFocusRings == true)
 			MgControlChrome.DrawFocusRing(canvas, new Rect(c.X - radius, c.Y - radius, radius * 2, radius * 2), radius);
@@ -170,9 +190,28 @@ public class MgTextBarButton : MgView
 		Semantics.Role = MgSemanticRole.Button;
 	}
 
-	protected internal override string? SemanticText => _text;
+	protected internal override string? SemanticText => MgBadge.Describe(_text, _badge);
 
 	public event EventHandler? Clicked;
+
+	/// <summary>A badge over the text's top corner: null hides it, an empty string shows a dot, anything else is the text.</summary>
+	public string? Badge
+	{
+		get => _badge;
+		set
+		{
+			_badge = value;
+			Invalidate();
+		}
+	}
+
+	string? _badge;
+
+	/// <summary>The badge's color, or null for the theme's.</summary>
+	public Color? BadgeColor { get; set; }
+
+	/// <summary>The color of the badge's text, or null for white.</summary>
+	public Color? BadgeTextColor { get; set; }
 
 	public Color? Color
 	{
@@ -219,6 +258,7 @@ public class MgTextBarButton : MgView
 		}
 		var layout = Layout;
 		layout.Draw(canvas, 12, (float)(Height - layout.Size.Height) / 2, (float)layout.Size.Width, IsEffectivelyEnabled ? 1 : MgTheme.Current.DisabledOpacity);
+		MgBadge.DrawOver(canvas, _badge, BadgeColor, BadgeTextColor, new Size(Width, Height), Width - 14, 8, IsRightToLeft);
 		if (IsFocused && Root?.ShowFocusRings == true)
 			MgControlChrome.DrawFocusRing(canvas, Bounds, Height / 2);
 	}
@@ -375,7 +415,6 @@ public class MgNavigationBar : MgView
 			if (item.IconImageSource is { } source && !source.IsEmpty)
 			{
 				var icon = new MgIconButton { Color = _barTextColor, IsEnabled = item.IsEnabled };
-				icon.Semantics.Description = item.Text;
 				icon.Clicked += (_, _) => ((IMenuItemController)toolbarItem).Activate();
 				_ = LoadIconAsync(icon, source, generation);
 				button = icon;
@@ -387,6 +426,7 @@ public class MgNavigationBar : MgView
 				button = text;
 			}
 			button.AutomationId = item.AutomationId;
+			UpdateBadge(button, item);
 			_items.Add(button);
 			_itemSources.Add(item);
 			Add(button);
@@ -422,8 +462,27 @@ public class MgNavigationBar : MgView
 			if (button is MgTextBarButton text)
 				text.Text = item.Text ?? "";
 			else
-				button.Semantics.Description = item.Text;
+				UpdateBadge(button, item);
 			InvalidateLayout();
+		}
+		else if (e.PropertyName is nameof(ToolbarItem.BadgeText) or nameof(ToolbarItem.BadgeColor) or nameof(ToolbarItem.BadgeTextColor))
+		{
+			UpdateBadge(button, item);
+		}
+	}
+
+	// (items in the overflow menu have no badge, as BadgeText's documentation says)
+	static void UpdateBadge(MgView button, ToolbarItem item)
+	{
+		if (button is MgIconButton icon)
+		{
+			(icon.BadgeColor, icon.BadgeTextColor, icon.Badge) = (item.BadgeColor, item.BadgeTextColor, item.BadgeText);
+			// (the image says nothing: its name does)
+			icon.Semantics.Description = MgBadge.Describe(item.Text, item.BadgeText);
+		}
+		else if (button is MgTextBarButton text)
+		{
+			(text.BadgeColor, text.BadgeTextColor, text.Badge) = (item.BadgeColor, item.BadgeTextColor, item.BadgeText);
 		}
 	}
 
