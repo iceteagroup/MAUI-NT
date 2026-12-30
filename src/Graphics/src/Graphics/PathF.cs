@@ -288,7 +288,7 @@ namespace Microsoft.Maui.Graphics
 		/// <returns>The angle in degrees, or 0 if out of range.</returns>
 		public float GetArcAngle(int aIndex)
 		{
-			if (_arcAngles.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcAngles.Count)
 			{
 				return _arcAngles[aIndex];
 			}
@@ -303,7 +303,7 @@ namespace Microsoft.Maui.Graphics
 		/// <param name="aValue">New angle in degrees.</param>
 		public void SetArcAngle(int aIndex, float aValue)
 		{
-			if (_arcAngles.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcAngles.Count)
 			{
 				_arcAngles[aIndex] = aValue;
 			}
@@ -318,7 +318,7 @@ namespace Microsoft.Maui.Graphics
 		/// <returns><c>true</c> if clockwise; otherwise <c>false</c>.</returns>
 		public bool GetArcClockwise(int aIndex)
 		{
-			if (_arcClockwise.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcClockwise.Count)
 			{
 				return _arcClockwise[aIndex];
 			}
@@ -333,7 +333,7 @@ namespace Microsoft.Maui.Graphics
 		/// <param name="aValue">New clockwise value.</param>
 		public void SetArcClockwise(int aIndex, bool aValue)
 		{
-			if (_arcClockwise.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcClockwise.Count)
 			{
 				_arcClockwise[aIndex] = aValue;
 			}
