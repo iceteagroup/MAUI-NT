@@ -257,24 +257,7 @@ public class MgTabBar : MgView
 		canvas.DrawImage(icon, dest.ToRenderRect(), new RenderSamplingOptions(RenderFilterMode.Linear, RenderMipmapMode.Linear), paint);
 	}
 
-	static void DrawBadge(MgCanvas canvas, MgTab tab, Point at)
-	{
-		if (tab.Badge is null)
-			return;
-		var theme = MgTheme.Current;
-		var paint = new RenderPaint { IsAntialias = true, Color = tab.BadgeColor?.ToRender() ?? theme.Error };
-		if (tab.Badge.Length == 0)
-		{
-			canvas.DrawCircle((float)at.X + 4, (float)at.Y - 2, 4, paint);
-			return;
-		}
-		var text = new TextLayout(tab.Badge, new TextStyle { FontSize = 10, FontWeight = 700, Color = tab.BadgeTextColor?.ToRender() ?? RenderColors.White }, new TextLayoutOptions());
-		var width = Math.Max(16, text.Size.Width + 8);
-		var rect = new Rect(at.X, at.Y - 8, width, 16);
-		var shape = MgPaints.RoundRect(rect, 8);
-		canvas.DrawRoundRect(shape, paint);
-		text.Draw(canvas, (float)(rect.X + (width - text.Size.Width) / 2), (float)(rect.Y + (16 - text.Size.Height) / 2), (float)text.Size.Width);
-	}
+	static void DrawBadge(MgCanvas canvas, MgTab tab, Point at) => MgBadge.Draw(canvas, tab.Badge, tab.BadgeColor, tab.BadgeTextColor, at);
 
 	protected override void OnPointerMoved(MgPointerEventArgs e)
 	{

@@ -41,6 +41,7 @@ static class HeadlessChecks
 			app.Click("OkButton");
 			Check("Click runs the handler", app.Find<Label>("Status").Text == "Hello, Linus");
 			ToolbarThemeChecks.Run(app, Check);
+			ToolbarBadgeChecks.Run(app, Check);
 
 			try
 			{
