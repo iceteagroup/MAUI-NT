@@ -131,6 +131,7 @@ is mechanical; to repeat it on a newer upstream tag:
 | `src/Core/src/RuntimeFeature.cs`, `src/Controls/src/Build.Tasks/nuget/buildTransitive/netstandard2.0/Microsoft.Maui.Controls.targets` | `RuntimeFeature.AreMobileContextFlyoutsEnabled` (the `MauiEnableMobileContextFlyouts` MSBuild property) and `RuntimeFeature.IsAndroidContextFlyoutKeyTrackingEnabled`, as dotnet/maui main has them (#40482, #41332) | MAUI NT's context flyouts (`MgContextFlyouts`) honor the same switches as .NET MAUI's |
 | `src/Controls/src/Core/Element/Element.cs` | the properties whose handler update is pending are kept per thread, not in a `HashSet` per element | dotnet/maui#37441: setting properties from several threads corrupted it |
 | `src/Controls/src/Core/Platform/ModalNavigationManager/ModalNavigationManager.cs` | a modal page pushed or popped while another one is being popped waits until that pop has finished | dotnet/maui#41256: the platform dismissed the wrong page |
+| `src/Controls/src/Core/VisualElement/VisualElement.cs` (`UpdateEffectiveVisibility`, `KeepsShown`) | a view can stay shown, and in the layout, after its `IsVisible` became false | Motion's exit animations (docs/MODERN.md) |
 
 ## Designer hooks in MAUI NT's own files
 

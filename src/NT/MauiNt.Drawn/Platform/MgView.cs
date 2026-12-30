@@ -57,7 +57,20 @@ public class MgView
 
 	public double Opacity { get => _opacity; set => Set(ref _opacity, value); }
 
-	public bool IsVisible { get => _isVisible; set => Set(ref _isVisible, value); }
+	public bool IsVisible
+	{
+		get => _isVisible;
+		set
+		{
+			if (_isVisible == value)
+				return;
+			Set(ref _isVisible, value);
+			VisibleChanged?.Invoke(this, EventArgs.Empty);
+		}
+	}
+
+	/// <summary><see cref="IsVisible"/> changed.</summary>
+	internal event EventHandler? VisibleChanged;
 
 	public bool IsEnabled
 	{
@@ -373,7 +386,9 @@ public class MgView
 			return false;
 		child.Parent = null;
 		// Detach damages the area the child and its descendants painted last frame.
+		child.FormerParent = this;
 		child.Detach();
+		child.FormerParent = null;
 		_root?.RequestFrame();
 		return true;
 	}
@@ -417,7 +432,43 @@ public class MgView
 		foreach (var child in _children)
 			child.Attach(root);
 		OnAttached();
+		Attached?.Invoke(this, EventArgs.Empty);
 	}
+
+	/// <summary>The view was put into a window. Raised while the window's views change, as <see cref="Detached"/>.</summary>
+	internal event EventHandler? Attached;
+
+	/// <summary>While the node is being removed (<see cref="Detached"/>): the parent it is removed from.</summary>
+	internal MgView? FormerParent { get; private set; }
+
+	List<MgView>? _ghosts;
+
+	/// <summary>
+	/// Draws a node over the children without making it one: a picture of a removed child that plays its exit animation.
+	/// It takes no input and no focus and is not in the accessibility tree.
+	/// </summary>
+	internal void AddGhost(MgView ghost)
+	{
+		if (_root is null)
+			return;
+		(_ghosts ??= new()).Add(ghost);
+		ghost.Parent = this;
+		ghost.Attach(_root);
+		_root.RequestFrame();
+	}
+
+	internal void RemoveGhost(MgView ghost)
+	{
+		if (_ghosts is null || !_ghosts.Remove(ghost))
+			return;
+		if (_ghosts.Count == 0)
+			_ghosts = null;
+		ghost.Parent = null;
+		ghost.Detach();
+		_root?.RequestFrame();
+	}
+
+	IEnumerable<MgView> ChildrenAndGhosts() => _ghosts is null ? _children : _children.Concat(_ghosts);
 
 	internal void Detach()
 	{
@@ -425,6 +476,8 @@ public class MgView
 		root?.AddDamage(SubtreePaintRect);
 		foreach (var child in _children)
 			child.Detach();
+		foreach (var ghost in _ghosts?.ToArray() ?? [])
+			RemoveGhost(ghost);
 		PaintRect = SubtreePaintRect = RenderRect.Empty;
 		PaintDirty = false;
 		_root = null;
@@ -503,6 +556,30 @@ public class MgView
 
 	// ── Transforms ──────────────────────────────────────────────────────────
 
+	MgMotionFrame? _motion;
+
+	/// <summary>
+	/// What a CSS-style animation (MauiNt.Modern's Motion) shows of the node now, over its own transform and opacity, which
+	/// stay as they are; null: nothing.
+	/// </summary>
+	internal MgMotionFrame? Motion
+	{
+		get => _motion;
+		set
+		{
+			if (_motion is null && value is null)
+				return;
+			_motion = value;
+			Invalidate();
+		}
+	}
+
+	/// <summary>The opacity drawn: an animation's while it has one, otherwise <see cref="Opacity"/>.</summary>
+	double DrawnOpacity => _motion is not { } motion ? _opacity : motion.IsBackHidden ? 0 : motion.Opacity ?? _opacity;
+
+	/// <summary>Leaves the node and what is in it out of hit testing: it plays its exit animation.</summary>
+	internal bool IsExiting { get; set; }
+
 	bool HasRenderTransform => _translationX != 0 || _translationY != 0 || _scaleX != 1 || _scaleY != 1 || _rotation != 0
 		|| _rotationX != 0 || _rotationY != 0;
 
@@ -514,31 +591,33 @@ public class MgView
 	/// the height is scaled by cos(RotationX) and the width by cos(RotationY) (negative past 90 degrees: the view's back,
 	/// mirrored). The near edge is not drawn larger than the far one.
 	/// </summary>
-	public RenderMatrix LocalTransform
+	public RenderMatrix LocalTransform => _motion is { } motion
+		? RenderMatrix.CreateTranslation((float)_frame.X, (float)_frame.Y).PreConcat(motion.ToMatrix(_frame.Size, OwnTransform(0, 0))).PreConcat(OwnTransform(0, 0))
+		: OwnTransform(_frame.X, _frame.Y);
+
+	/// <summary>The node's own transform (without an animation's), with its place in the parent at <paramref name="x"/>, <paramref name="y"/>.</summary>
+	internal virtual RenderMatrix OwnTransform(double x, double y)
 	{
-		get
-		{
-			var m = RenderMatrix.CreateTranslation((float)(_frame.X + _translationX), (float)(_frame.Y + _translationY));
-			if (_scaleX == 1 && _scaleY == 1 && _rotation == 0 && _rotationX == 0 && _rotationY == 0)
-				return m;
-			var ax = (float)(_frame.Width * _anchorX);
-			var ay = (float)(_frame.Height * _anchorY);
-			m = m.PreConcat(RenderMatrix.CreateTranslation(ax, ay));
-			if (_rotationX != 0 || _rotationY != 0)
-				m = m.PreConcat(RenderMatrix.CreateScale(ProjectedCos(_rotationY), ProjectedCos(_rotationX)));
-			if (_rotation != 0)
-				m = m.PreConcat(RenderMatrix.CreateRotationDegrees((float)_rotation));
-			if (_scaleX != 1 || _scaleY != 1)
-				m = m.PreConcat(RenderMatrix.CreateScale((float)_scaleX, (float)_scaleY));
-			return m.PreConcat(RenderMatrix.CreateTranslation(-ax, -ay));
-		}
+		var m = RenderMatrix.CreateTranslation((float)(x + _translationX), (float)(y + _translationY));
+		if (_scaleX == 1 && _scaleY == 1 && _rotation == 0 && _rotationX == 0 && _rotationY == 0)
+			return m;
+		var ax = (float)(_frame.Width * _anchorX);
+		var ay = (float)(_frame.Height * _anchorY);
+		m = m.PreConcat(RenderMatrix.CreateTranslation(ax, ay));
+		if (_rotationX != 0 || _rotationY != 0)
+			m = m.PreConcat(RenderMatrix.CreateScale(ProjectedCos(_rotationY), ProjectedCos(_rotationX)));
+		if (_rotation != 0)
+			m = m.PreConcat(RenderMatrix.CreateRotationDegrees((float)_rotation));
+		if (_scaleX != 1 || _scaleY != 1)
+			m = m.PreConcat(RenderMatrix.CreateScale((float)_scaleX, (float)_scaleY));
+		return m.PreConcat(RenderMatrix.CreateTranslation(-ax, -ay));
 	}
 
 	/// <summary>
 	/// cos(degrees), kept off zero: at exactly 90 degrees the view is edge-on (nothing to draw), but a singular matrix
 	/// would break hit testing and damage, so it is a hair thin instead.
 	/// </summary>
-	static float ProjectedCos(double degrees)
+	internal static float ProjectedCos(double degrees)
 	{
 		var c = (float)Math.Cos(degrees * Math.PI / 180);
 		return Math.Abs(c) < 1e-4f ? (c < 0 ? -1e-4f : 1e-4f) : c;
@@ -602,6 +681,33 @@ public class MgView
 	}
 
 	/// <summary>
+	/// Records what the node and its children draw, without the node's place, transform and opacity; null when there is
+	/// nothing to record. Works for a node that was just taken out of its window.
+	/// </summary>
+	internal RenderPicture? RecordContent()
+	{
+		if (!_isVisible || Width <= 0 || Height <= 0)
+			return null;
+		var (motion, opacity) = (_motion, _opacity);
+		_motion = null;
+		_opacity = 1;
+		try
+		{
+			if (!LocalTransform.TryInvert(out var inverse))
+				return null;
+			using var canvas = new MgCanvas(PaintExtent());
+			canvas.Concat(inverse);
+			Render(canvas);
+			return canvas.EndRecording();
+		}
+		finally
+		{
+			_motion = motion;
+			_opacity = opacity;
+		}
+	}
+
+	/// <summary>
 	/// Draws the node and its children into a bitmap at the window's scale, whatever the transforms of the node and its
 	/// ancestors; null when the host has no offscreen renderer.
 	/// </summary>
@@ -629,7 +735,8 @@ public class MgView
 	/// </summary>
 	internal void Render(MgCanvas canvas, RenderRect? cull)
 	{
-		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
+		var opacity = DrawnOpacity;
+		if (!_isVisible || opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
 			return;
 		if (cull is { } c && !MgDamage.Intersects(SubtreePaintRect, c))
 			return;
@@ -643,9 +750,9 @@ public class MgView
 		// An opaque background casts the whole shadow (the children draw on it): the shadow is drawn from the background
 		// alone, so a canvas without layers (the shadow then applies to each drawing) does not shadow every child too.
 		var backgroundCasts = shadowFilter is not null && _background is SolidPaint { Color.Alpha: >= 0.999f };
-		if ((shadowFilter is not null && !backgroundCasts) || _opacity < 1)
+		if ((shadowFilter is not null && !backgroundCasts) || opacity < 1)
 		{
-			var layerPaint = new RenderPaint { ImageFilter = backgroundCasts ? null : shadowFilter, Color = RenderColors.Black.WithAlpha((byte)(Math.Min(1, _opacity) * 255)) };
+			var layerPaint = new RenderPaint { ImageFilter = backgroundCasts ? null : shadowFilter, Color = RenderColors.Black.WithAlpha((byte)(Math.Min(1, opacity) * 255)) };
 			// (the layer is as large as what the node paints: without bounds it is as large as the window, for the smallest icon)
 			canvas.SaveLayer(PaintExtent(), layerPaint);
 		}
@@ -667,7 +774,7 @@ public class MgView
 			DrawBackground(canvas);
 		OnDraw(canvas);
 
-		if (_children.Count > 0)
+		if (_children.Count > 0 || _ghosts is not null)
 		{
 			var childSave = canvas.Save();
 			ClipChildren(canvas);
@@ -678,6 +785,8 @@ public class MgView
 			var childCull = shadowFilter is null || backgroundCasts ? cull : null;
 			foreach (var child in ChildrenInDrawOrder())
 				child.Render(canvas, childCull);
+			foreach (var ghost in _ghosts ?? [])
+				ghost.Render(canvas, childCull);
 			canvas.RestoreToCount(childSave);
 		}
 
@@ -694,12 +803,12 @@ public class MgView
 	RenderRect PaintExtent()
 	{
 		var extent = PaintBounds.ToRenderRect();
-		if (_children.Count > 0)
+		if (_children.Count > 0 || _ghosts is not null)
 		{
 			var children = RenderRect.Empty;
-			foreach (var child in _children)
+			foreach (var child in ChildrenAndGhosts())
 			{
-				if (child._isVisible && child._opacity > 0 && child._frame is { Width: >= 0, Height: >= 0 })
+				if (child._isVisible && child.DrawnOpacity > 0 && child._frame is { Width: >= 0, Height: >= 0 })
 					children = MgDamage.Union(children, child.LocalTransform.MapRect(child.PaintExtent()));
 			}
 			if (!children.IsEmpty)
@@ -729,6 +838,8 @@ public class MgView
 	/// differently overrides this too.
 	/// </summary>
 	protected virtual Rect? ChildClipBounds => _clipsToBounds ? Bounds : null;
+
+	internal Rect? ClipsChildrenTo => ChildClipBounds;
 
 	/// <summary>
 	/// Where the node's own drawing (background, <see cref="OnDraw"/>, <see cref="OnDrawOverlay"/>) can reach, in
@@ -766,7 +877,7 @@ public class MgView
 	internal RenderRect UpdatePaint(MgDamage damage, RenderMatrix toWindow, RenderRect clip, RenderRect shadowClip, float shadowOutset)
 	{
 		damage.NodeCount++;
-		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
+		if (!_isVisible || DrawnOpacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
 		{
 			ClearPaint(damage);
 			return RenderRect.Empty;
@@ -795,11 +906,11 @@ public class MgView
 		if (PaintDirty)
 			damage.Add(SubtreePaintRect);
 		var subtree = self;
-		if (_children.Count > 0)
+		if (_children.Count > 0 || _ghosts is not null)
 		{
 			var childClip = ChildClipBounds is { } bounds ? MgDamage.Intersect(clip, m.MapRect(bounds.ToRenderRect())) : clip;
 			var childMatrix = _childrenOffset == Point.Zero ? m : m.PreConcat(RenderMatrix.CreateTranslation((float)-_childrenOffset.X, (float)-_childrenOffset.Y));
-			foreach (var child in _children)
+			foreach (var child in ChildrenAndGhosts())
 				subtree = MgDamage.Union(subtree, child.UpdatePaint(damage, childMatrix, childClip, shadowClip, shadowOutset));
 		}
 
@@ -829,7 +940,7 @@ public class MgView
 			return;
 		damage.Add(SubtreePaintRect);
 		PaintRect = SubtreePaintRect = RenderRect.Empty;
-		foreach (var child in _children)
+		foreach (var child in ChildrenAndGhosts())
 			child.ClearPaint(damage);
 	}
 
@@ -863,7 +974,7 @@ public class MgView
 	/// <summary>The deepest visible node under <paramref name="point"/> (local coordinates) that takes input, or null.</summary>
 	public virtual MgView? HitTest(Point point)
 	{
-		if (!_isVisible || _opacity <= 0)
+		if (!_isVisible || _opacity <= 0 || IsExiting || _motion is { IsBackHidden: true })
 			return null;
 
 		var inside = point.X >= 0 && point.Y >= 0 && point.X < _frame.Width && point.Y < _frame.Height;
@@ -927,7 +1038,12 @@ public class MgView
 		OnFocusChanged(focused);
 		FocusChanged?.Invoke(this, focused);
 		Invalidate();
+		for (var v = this; v is not null; v = v.Parent)
+			v.FocusMoved?.Invoke(v, EventArgs.Empty);
 	}
+
+	/// <summary>The focus came to or left this node or one inside it.</summary>
+	internal event EventHandler? FocusMoved;
 
 	protected virtual void OnPointerPressed(MgPointerEventArgs e) { }
 	protected virtual void OnPointerMoved(MgPointerEventArgs e) { }

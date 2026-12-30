@@ -623,6 +623,23 @@ public sealed partial class MgRoot : MgView
 		// Layout may run twice: a pass can ask for another (text that wrapped, a scroll view's content).
 		UpdateLayout();
 		UpdateLayout();
+
+		if (_beforePaint.Count > 0)
+		{
+			var actions = _beforePaint.ToArray();
+			_beforePaint.Clear();
+			foreach (var action in actions)
+				SafeInvoke(_ => action(), default);
+		}
+	}
+
+	readonly List<Action> _beforePaint = new();
+
+	/// <summary>Runs <paramref name="action"/> when the next frame (or the one that is being laid out) is laid out and not drawn yet.</summary>
+	internal void BeforePaint(Action action)
+	{
+		_beforePaint.Add(action);
+		RequestFrame();
 	}
 
 	void EndFrame()
@@ -1152,7 +1169,7 @@ public sealed partial class MgRoot : MgView
 	readonly MgLongPress _longPress = new();
 
 	/// <summary>The press became a long one: the view that has it loses it, unless it drags, pans or edits text with it.</summary>
-	static void TakeLongPress(PointerState state, MgPointerEventArgs e)
+	void TakeLongPress(PointerState state, MgPointerEventArgs e)
 	{
 		if (state.Capture is not { } capture)
 			return;
@@ -1162,10 +1179,14 @@ public sealed partial class MgRoot : MgView
 			CancelCapture(state, e);
 	}
 
-	static void CancelCapture(PointerState state, MgPointerEventArgs e)
+	/// <summary>A press ended: it was released, canceled, or taken over by a view that scrolls or drags with it. The pointer's id.</summary>
+	internal event Action<long>? PressEnded;
+
+	void CancelCapture(PointerState state, MgPointerEventArgs e)
 	{
 		if (state.Capture is not { } capture)
 			return;
+		PressEnded?.Invoke(e.PointerId);
 		state.Capture = null;
 		capture.IsPressed = false;
 		e.Position = capture.FromRoot(e.WindowPosition);
@@ -1261,6 +1282,7 @@ public sealed partial class MgRoot : MgView
 		if (MgContextFlyouts.OnPointerReleased(this, id, position))
 			return true;
 		_longPress.Ended(id, position);
+		PressEnded?.Invoke(id);
 		var handled = longPress;
 		if (_pointers.Remove(id, out var state) && state.Capture is { } capture)
 		{
@@ -1291,6 +1313,7 @@ public sealed partial class MgRoot : MgView
 	{
 		MgContextFlyouts.OnPointerCanceled(this, id);
 		_longPress.Ended(id, null);
+		PressEnded?.Invoke(id);
 		if (_pointers.Remove(id, out var state) && state.Capture is { } capture)
 		{
 			var e = new MgPointerEventArgs(id, Point.Zero, MgPointerDevice.Mouse, MgPointerButtons.None, MgKeyModifiers.None);

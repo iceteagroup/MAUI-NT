@@ -318,7 +318,7 @@ internal partial class ItemsEngine
 	readonly object _handlerObject;
 	protected readonly List<Row> Rows = new();
 	readonly Dictionary<(int Row, int Cell), Realized> _realized = new();
-	readonly Dictionary<DataTemplate, Stack<Realized>> _pool = new();
+	readonly Dictionary<DataTemplate, List<Realized>> _pool = new();
 	readonly List<INotifyCollectionChanged> _watchedCollections = new();
 	INotifyCollectionChanged? _watchedSelection;
 	INotifyPropertyChanged? _watchedLayout;
@@ -1289,7 +1289,13 @@ internal partial class ItemsEngine
 
 		Realized? realized = null;
 		if (template is not null && _pool.TryGetValue(template, out var pool) && pool.Count > 0)
-			realized = pool.Pop();
+		{
+			// The view the item had, if it is there: the others then belong to the items that went (Motion's exits)
+			var index = data is null ? -1 : pool.FindLastIndex(p => ReferenceEquals(p.Item, data));
+			index = index < 0 ? pool.Count - 1 : index;
+			realized = pool[index];
+			pool.RemoveAt(index);
+		}
 
 		if (realized is null)
 		{
@@ -1368,8 +1374,8 @@ internal partial class ItemsEngine
 		if (recycle && realized.Template is not null)
 		{
 			if (!_pool.TryGetValue(realized.Template, out var pool))
-				_pool[realized.Template] = pool = new Stack<Realized>();
-			pool.Push(realized);
+				_pool[realized.Template] = pool = new List<Realized>();
+			pool.Add(realized);
 		}
 		else
 		{
