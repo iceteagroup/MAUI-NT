@@ -23,6 +23,8 @@ static class Program
 	{
 		if (args.Contains("--headless-test"))
 			Environment.Exit(HeadlessChecks.Run());
+		if (args.Contains("--web-permission-test"))
+			Environment.Exit(WebPermissionChecks.RunWebKit());
 		Check = args.Contains("--check");
 		if (Check && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MAUINT_PLATFORM")))
 			Environment.SetEnvironmentVariable("MAUINT_PLATFORM", "headless");

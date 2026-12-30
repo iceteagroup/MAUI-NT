@@ -9,3 +9,26 @@ Microsoft.Maui.Controls.HybridWebView.SetBackgroundColor(Microsoft.Maui.Graphics
 Microsoft.Maui.Controls.HybridWebView.SetZoom(double zoom) -> void
 static readonly Microsoft.Maui.Controls.Application.ThemeModeProperty -> Microsoft.Maui.Controls.BindableProperty!
 Microsoft.Maui.Controls.Window.Closing -> System.EventHandler<System.ComponentModel.CancelEventArgs!>?
+Microsoft.Maui.Controls.HybridWebView.PermissionRequested -> System.EventHandler<Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs!>?
+Microsoft.Maui.Controls.WebView.PermissionRequested -> System.EventHandler<Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs>
+Microsoft.Maui.Controls.WebViewPermissionDeferral
+Microsoft.Maui.Controls.WebViewPermissionDeferral.Complete() -> void
+Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionKind.Unknown = 0 -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionKind.Microphone = 1 -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionKind.Camera = 2 -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionKind.Geolocation = 3 -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionKind.Notifications = 4 -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionKind.OtherSensors = 5 -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionKind.ClipboardRead = 6 -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionState
+Microsoft.Maui.Controls.WebViewPermissionState.Default = 0 -> Microsoft.Maui.Controls.WebViewPermissionState
+Microsoft.Maui.Controls.WebViewPermissionState.Allow = 1 -> Microsoft.Maui.Controls.WebViewPermissionState
+Microsoft.Maui.Controls.WebViewPermissionState.Deny = 2 -> Microsoft.Maui.Controls.WebViewPermissionState
+Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs
+Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs.GetDeferral() -> Microsoft.Maui.Controls.WebViewPermissionDeferral!
+Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs.IsUserInitiated.get -> bool
+Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs.PermissionKind.get -> Microsoft.Maui.Controls.WebViewPermissionKind
+Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs.State.get -> Microsoft.Maui.Controls.WebViewPermissionState
+Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs.State.set -> void
+Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs.Uri.get -> string!

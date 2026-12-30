@@ -249,6 +249,14 @@ namespace Microsoft.Maui.Controls
 		/// </summary>
 		public event EventHandler<WebViewProcessTerminatedEventArgs> ProcessTerminated;
 
+		/// <summary>
+		/// MAUI NT: a page asks for the microphone, the camera, the clipboard or another permission. Raised on the UI thread;
+		/// without a handler, or with <see cref="WebViewPermissionState.Default"/>, the web engine decides as it does in .NET MAUI.
+		/// </summary>
+		public event EventHandler<WebViewPermissionRequestedEventArgs> PermissionRequested;
+
+		internal void SendPermissionRequested(WebViewPermissionRequestedEventArgs args) => PermissionRequested?.Invoke(this, args);
+
 		/// <inheritdoc/>
 		protected override void OnBindingContextChanged()
 		{

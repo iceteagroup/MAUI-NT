@@ -28,6 +28,8 @@ Apps can show an open, save or folder dialog themselves with `await MauiNt.Essen
 
 `HybridWebView` has the web view's own operations, so an application needs no reflection to reach the engine (Native AOT trims what only reflection uses): `AddUserScript(id, source)` and `RemoveUserScript(id)` (a script that runs in every frame before the page's own, from the next page load on), `Navigate(url)` (an absolute address, such as a local server's, instead of `DefaultFile`), `SetZoom(1.25)` and `SetBackgroundColor(Colors.Transparent)`. Called before the view is shown, they apply to its first page. A page of another origin can't call .NET; `MAUINT_HYBRIDWEBVIEW_ORIGINS` allows a development server's. Android's zoom scales the text only, Windows draws a partly transparent background opaque, and macOS only tells a transparent background from an opaque one. Where the page is drawn into the window (WebKitGTK), Tab moves the focus on to the window's next view; a page that needs the key itself, such as a code editor, gets it with `((MgNativeViewHost)view.Handler.PlatformView).AcceptsTab = true`. The system's own web views have the keyboard themselves.
 
+`WebView.PermissionRequested` and `HybridWebView.PermissionRequested` (MAUI NT only, not part of .NET MAUI) let the application allow or deny what a page asks for: see [permissions of a web page](#permissions-of-a-web-page).
+
 `WebView.Cookies` and the engine's cookies are kept the same. What the application adds, changes or takes out goes to the engine before the next page is asked for, the first one too, and what the site sets, changes or deletes is in the container when `Navigated` is raised. If both changed a cookie, the application's value counts. The web views of an application share the engine's cookies, also those without a container. In the browser the property has no effect: a page can't reach the cookies of its frames. Android tells names and values only, so a cookie that comes from the site has the page's host and `/` as its domain and path there.
 
 Menus, tooltips, drop-downs, dialogs and modal pages lie over a page that is drawn into the window as over anything else. The system's own web views (WebView2, WKWebView) are above everything the window draws, so they hide while something covers them, and the window shows the page's picture in its place until it is over (Android and iOS have no picture: the place is empty). A tooltip hides only a page it lies over. For a layer of the application's own page, such as a command palette, the application says so: `((MgNativeViewHost)view.Handler.PlatformView).MakesWay = true` while it is shown.
@@ -69,6 +71,40 @@ sudo apt install apparmor-profiles
 sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
 sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 ```
+
+## Permissions of a web page
+
+`WebView.PermissionRequested` and `HybridWebView.PermissionRequested` are additions of MAUI NT, not part of .NET MAUI. They let the application allow or deny what a page asks for: the clipboard (`navigator.clipboard.read`), the microphone and the camera (`getUserMedia`), the location, notifications. They work as `CoreWebView2.PermissionRequested` does in WinForms NT and WPF NT.
+
+```csharp
+webView.PermissionRequested += async (_, e) =>
+{
+    if (e.Uri != "https://editor.example.com/")
+        return;                                     // Default: the engine decides
+    if (e.PermissionKind == WebViewPermissionKind.ClipboardRead)
+        e.State = WebViewPermissionState.Allow;
+    else if (e.PermissionKind is WebViewPermissionKind.Microphone or WebViewPermissionKind.Camera)
+    {
+        var deferral = e.GetDeferral();
+        e.State = await DisplayAlertAsync("Editor", $"Allow the {e.PermissionKind}?", "Allow", "Don't allow")
+            ? WebViewPermissionState.Allow : WebViewPermissionState.Deny;
+        deferral.Complete();
+    }
+};
+```
+
+- The event is raised on the UI thread, with the page's origin in `Uri` (`app://0.0.0.1/` for the application's own page of a `HybridWebView`). The answer is read when the handlers return, or when the deferral completes (on any thread). Each request is answered once; closing the view denies those that wait.
+- Without a handler, or with `State` left at `Default`, the engine does what it does without the event.
+- A page that asks for the microphone and the camera together raises `Microphone`, then, if that was allowed, `Camera`: it gets them only if both are allowed.
+- A page asks only from a secure address (https, `localhost` or the application's own page of a `HybridWebView`): not the HTML of an `HtmlWebViewSource`.
+
+| Platform | Raised for | `Default` | What to know |
+|---|---|---|---|
+| Linux (WebKitGTK) | clipboard, microphone, camera, location, notifications | denies | The clipboard needs WebKitGTK 2.42 or later (earlier versions deny it without asking) and a user gesture: call `navigator.clipboard.read()` in a click handler. The page's scripts stand still until the request is answered, so don't wait for the page. A page may read what it copied itself without a request. The microphone and the camera need GStreamer's capture plugins (`gstreamer1.0-plugins-good`, `-bad` on Debian and Ubuntu). For a request of an `<iframe>`, `Uri` is the top page's: WebKitGTK doesn't tell the frame's |
+| Windows (WebView2) | what Edge asks for | Edge's prompt | An answer of the application isn't saved in the profile: it is asked again the next time |
+| macOS (WKWebView) | microphone, camera (macOS 12 and later) | WebKit's prompt | `Info.plist` needs `NSMicrophoneUsageDescription` and `NSCameraUsageDescription`: macOS ends an application that captures without them, and asks the user once for the application as well. WebKit has no public API for the clipboard: it decides itself (it shows its Paste button) |
+| Android | microphone, camera | denies | The application needs the matching Android permission too |
+| iOS, browser, remote | nothing | the engine or the browser decides | |
 
 ## Context flyouts
 

@@ -44,6 +44,7 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 			web.Navigated += OnNavigated;
 			web.HistoryChanged += OnHistoryChanged;
 			web.ProcessEnded += OnProcessEnded;
+			web.PermissionRequested += OnPermissionRequested;
 		}
 		else if (host?.WebViewProblem is { } problem)
 		{
@@ -61,6 +62,7 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 			web.Navigated -= OnNavigated;
 			web.HistoryChanged -= OnHistoryChanged;
 			web.ProcessEnded -= OnProcessEnded;
+			web.PermissionRequested -= OnPermissionRequested;
 			web.Dispose();
 		}
 		platformView.Native = null;
@@ -77,6 +79,8 @@ public class WebViewHandler : MgViewHandler<IWebView, MgNativeViewHost>
 
 	// (MAUI's own arguments carry the platform's; there are none to give here)
 	void OnProcessEnded(object? sender, EventArgs e) => CurrentView?.ProcessTerminated(new WebProcessTerminatedEventArgs());
+
+	void OnPermissionRequested(object? sender, WebViewPermissionRequestedEventArgs e) => (CurrentView as WebView)?.SendPermissionRequested(e);
 
 	void OnHistoryChanged(object? sender, EventArgs e)
 	{
@@ -180,6 +184,7 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 		{
 			web.RawMessageReceived += OnRawMessage;
 			web.InvokeDotNetRequested += OnInvokeDotNet;
+			web.PermissionRequested += OnPermissionRequested;
 			// What the application set before now, ahead of the first page (MapSource).
 			if (VirtualView is HybridWebView view)
 			{
@@ -204,6 +209,7 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 		{
 			web.RawMessageReceived -= OnRawMessage;
 			web.InvokeDotNetRequested -= OnInvokeDotNet;
+			web.PermissionRequested -= OnPermissionRequested;
 			web.Dispose();
 		}
 		platformView.Native = null;
@@ -212,6 +218,8 @@ public class HybridWebViewHandler : MgViewHandler<IHybridWebView, MgNativeViewHo
 
 	protected override Size MeasureNative(double widthConstraint, double heightConstraint)
 		=> new(double.IsFinite(widthConstraint) ? widthConstraint : 300, double.IsFinite(heightConstraint) ? heightConstraint : 150);
+
+	void OnPermissionRequested(object? sender, WebViewPermissionRequestedEventArgs e) => (CurrentView as HybridWebView)?.SendPermissionRequested(e);
 
 	public static void MapSource(HybridWebViewHandler handler, IHybridWebView view)
 	{

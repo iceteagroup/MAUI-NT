@@ -262,6 +262,7 @@ internal sealed class WebView2View : IPlatformWebView
     private readonly IPlatformWebViewClient _client;
     private readonly SynchronizationContext? _thread;
     private readonly List<Action<CoreWebView2>> _pending = new();
+    private readonly HashSet<Action<bool?>> _permissions = new();
     private readonly Dictionary<string, string> _userScripts = new();
     private readonly Dictionary<string, Task<string>> _userScriptIds = new();
     private CoreWebView2Environment? _environment;
@@ -671,16 +672,27 @@ internal sealed class WebView2View : IPlatformWebView
             _ => PlatformWebPermission.Unknown,
         };
         CoreWebView2Deferral deferral = e.GetDeferral();
-        _client.OnPermissionRequested(permission, e.Uri, e.IsUserInitiated, decision => OnThread(() =>
+        void Answer(bool? decision)
         {
-            e.State = decision switch
+            // Answered already, or the view is closed (Dispose).
+            if (!_permissions.Remove(Answer))
             {
-                true => CoreWebView2PermissionState.Allow,
-                false => CoreWebView2PermissionState.Deny,
-                null => CoreWebView2PermissionState.Default,
-            };
+                return;
+            }
+
+            if (decision is { } allow)
+            {
+                e.State = allow ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+
+                // The application is asked each time, as on the other systems; Edge would keep its answer for the site.
+                e.SavesInProfile = false;
+            }
+
             deferral.Complete();
-        }));
+        }
+
+        _permissions.Add(Answer);
+        _client.OnPermissionRequested(permission, e.Uri, e.IsUserInitiated, decision => OnThread(() => Answer(decision)));
     }
 
     private void OnBasicAuthenticationRequested(object? sender, CoreWebView2BasicAuthenticationRequestedEventArgs e)
@@ -711,6 +723,11 @@ internal sealed class WebView2View : IPlatformWebView
 
         _disposed = true;
         _pending.Clear();
+        foreach (Action<bool?> answer in new List<Action<bool?>>(_permissions))
+        {
+            answer(false);
+        }
+
         _context.Removed(this);
         _controller?.Close();
         _controller = null;
