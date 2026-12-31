@@ -17,6 +17,7 @@
     <HelloDirectory Condition="'$(HelloDirectory)' == ''">$(MSBuildThisFileDirectory)../../../../artifacts/bin/HelloMauiNt/$(Configuration)/net10.0/</HelloDirectory>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="iOS/**" />
     <Compile Include="../../../../src/NT/Platform/MauiNt.Platform.MacOS/Native/ObjC.cs" Link="ObjC.cs" />
     <Reference Include="$(HelloDirectory)MauiNt.Platform.dll;$(HelloDirectory)MauiNt.Drawn.dll;$(HelloDirectory)MauiNt.dll;$(HelloDirectory)Microsoft.Maui*.dll" Private="false" />
   </ItemGroup>

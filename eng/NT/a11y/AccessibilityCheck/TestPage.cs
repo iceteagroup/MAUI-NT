@@ -1,6 +1,10 @@
 // Copyright (c) Ice Tea Group LLC.
 // Licensed under the MIT license.
 
+#nullable enable
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.Maui;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Dispatching;
@@ -25,6 +29,12 @@ internal static class TestPage
 
 	public static Label? Second { get; private set; }
 
+	public static Entry? Name { get; private set; }
+
+	public static Switch? Toggle { get; private set; }
+
+	public static Slider? Volume { get; private set; }
+
 	public static string Invoked { get; private set; } = "";
 
 	/// <summary>Shows the page in place of the sample's.</summary>
@@ -44,7 +54,12 @@ internal static class TestPage
 		var swipe = new SwipeView { Content = new Label { Text = "Swipe me" } };
 		swipe.RightItems.Add(new SwipeItem { Text = "Delete", Command = new Command(() => Invoked = "Delete") });
 		var list = new CollectionView { ItemsSource = Enumerable.Range(1, 40).Select(i => $"Item {i}").ToArray(), HeightRequest = 160, SelectionMode = SelectionMode.Single };
-		var many = new VerticalStackLayout { heading, Status, Second, picker, password, described, stepper, swipe, list };
+		Name = new Entry { Text = "Luca", Placeholder = "Your name" };
+		Toggle = new Switch { IsToggled = true };
+		SemanticProperties.SetDescription(Toggle, "Notifications");
+		Volume = new Slider(0, 100, 65);
+		SemanticProperties.SetDescription(Volume, "Volume");
+		var many = new VerticalStackLayout { heading, Status, Second, picker, password, described, stepper, swipe, list, Name, Toggle, Volume };
 		for (var i = 1; i <= 30; i++)
 			many.Add(new Button { Text = $"Button {i}" });
 		Application.Current!.Windows[0].Page = new ContentPage { Title = "Test", Content = new ScrollView { Content = many } };
