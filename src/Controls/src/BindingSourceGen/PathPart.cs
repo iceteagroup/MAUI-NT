@@ -86,9 +86,14 @@ public sealed record IndexAccess(string DefaultMemberName, object Index, bool Is
 /// Represents an enum value used as an index in a binding path.
 /// This is distinct from string indices because the generated code should not quote the value.
 /// </summary>
-public sealed record EnumIndex(string FullyQualifiedEnumValue)
+/// <param name="FullyQualifiedEnumValue">The value as C#.</param>
+/// <param name="Name">
+/// The value as <see cref="Enum.ToString()"/> writes it: the name of its member, or its number when no member has it.
+/// Sources raise PropertyChanged with it ("Item[Name]").
+/// </param>
+public sealed record EnumIndex(string FullyQualifiedEnumValue, string Name)
 {
-	public override string ToString() => FullyQualifiedEnumValue;
+	public override string ToString() => Name;
 }
 
 public sealed record ConditionalAccess(IPathPart Part) : IPathPart
