@@ -13,7 +13,7 @@ namespace MauiNt.Modern;
 /// Icons given as a string: SVG markup, path data of a 24 unit grid, a data URI, or an SVG or image file of the
 /// application. An SVG is drawn in the color of the text where it says <c>currentColor</c>.
 /// </summary>
-internal static class ModernIcon
+public static class ModernIcon
 {
 	sealed class Entry
 	{
@@ -27,10 +27,10 @@ internal static class ModernIcon
 	static readonly Dictionary<string, Entry> s_entries = new(StringComparer.Ordinal);
 
 	/// <summary>Whether the string is an icon. A file that still loads counts as one; <paramref name="loaded"/> runs when it is known.</summary>
-	internal static bool Has(string? source, Action? loaded = null) => Get(source, loaded) is { } entry && (entry.Loading || entry.Svg is not null || entry.Image is not null);
+	public static bool Has(string? source, Action? loaded = null) => Get(source, loaded) is { } entry && (entry.Loading || entry.Svg is not null || entry.Image is not null);
 
 	/// <summary>Draws the icon as large as the rectangle allows; false when the string is no icon.</summary>
-	internal static bool Draw(ICanvas canvas, string? source, Rect bounds, Color tint, Action? loaded = null, bool cover = false)
+	public static bool Draw(ICanvas canvas, string? source, Rect bounds, Color tint, Action? loaded = null, bool cover = false)
 	{
 		if (Get(source, loaded) is not { } entry)
 			return false;
