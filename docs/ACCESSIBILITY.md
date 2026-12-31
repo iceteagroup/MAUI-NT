@@ -27,6 +27,26 @@ All bridges are an `AccessibilityBridge`: the UI thread takes snapshots of the w
 from the latest and ask for a new one when the scene changed, actions and edits are queued to the UI thread, and events are
 the differences between two snapshots.
 
+## The modern controls
+
+The controls of `MauiNt.Modern` (docs/MODERN.md) draw themselves, so each says what it is and names its parts
+(`Common/ModernSemantics.Controls.cs`), on every system above:
+
+- A segmented button is a group of radio buttons, a chip group radio buttons or check boxes, a gauge or a meter a progress bar
+  with its text, a rating a slider, a color picker four sliders (saturation, brightness, hue, opacity) and its presets.
+- A chart is a list with one item per category ("Jan: North 4, South 1"); above 60 categories each series is summed up
+  instead. A sparkline is summed up too, and a heatmap lists the days that have a value.
+- The board, the schedule, the Gantt and org charts, the timeline, the approval trail, the steps and the comparison read as
+  headings, items and buttons. An item that only informs is a text; one whose click the application handles can be activated.
+- A toast is spoken as it appears, and an info bar when its text changes while it is up.
+
+`SemanticProperties.Description` replaces a control's name, also that of a `NumericUpDown`, whose field takes it. A drawing of
+your own (a subclass of `ModernView`, a `GraphicsView`) has no role: describe it the same way.
+`samples/FluentMarkup/ModernSemanticsChecks.cs` (`--headless-test`) checks all of them.
+
+Not yet: moving a card or a bar without dragging it, creating an appointment in an empty hour of the schedule, and reaching the
+parts with the Tab key. (The `CalendarView`, the `DateRangePicker`, the chat box and the formatted text have the keyboard.)
+
 ## Linux: AT-SPI2
 
 Ported from WPF NT's bridge, which reads automation peers where this one reads `MgSemanticNode`s. It uses the platform

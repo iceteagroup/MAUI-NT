@@ -124,6 +124,9 @@ public partial class ChartView : ModernView
 
 	int _hoverIndex = -1;
 
+	// Where each category is drawn: its slot, its slice.
+	readonly List<RectF> _slots = new();
+
 	public ChartView()
 	{
 		Series.CollectionChanged += (_, e) =>
@@ -195,6 +198,7 @@ public partial class ChartView : ModernView
 		var text = Palette("ChartView.Text", "#14213A", "#E6EAF2", "WindowForeground");
 		var muted = Palette("ChartView.Axis", "#8390A8", "#8D99AE", "MutedForeground");
 		var area = bounds.Inflate(-4, -4);
+		_slots.Clear();
 		if (!string.IsNullOrEmpty(Title))
 		{
 			DrawText(canvas, Title, area.X, area.Y, 13, text, FontWeights.SemiBold, width: area.Width, height: 20);
@@ -283,7 +287,10 @@ public partial class ChartView : ModernView
 		{
 			var sweep = values[i] / total * 360;
 			if (sweep <= 0)
+			{
+				_slots.Add(RectF.Zero);
 				continue;
+			}
 			var grow = i == hover ? 4f : 0f;
 			var path = ArcPath(cx, cy, outer + grow, angle, sweep);
 			if (donut)
@@ -297,6 +304,7 @@ public partial class ChartView : ModernView
 				path.LineTo(cx, cy);
 			}
 			path.Close();
+			_slots.Add(path.Bounds);
 			canvas.FillColor = PaletteColor(i);
 			canvas.FillPath(path);
 			canvas.StrokeColor = ModernTones.Background(this, "ChartView");
@@ -372,6 +380,9 @@ public partial class ChartView : ModernView
 			else
 				DrawText(canvas, CategoryAt(i), C(i) - slot / 2 * labelEvery, plot.Bottom + 6, 10.5f, muted, align: HorizontalAlignment.Center, width: slot * labelEvery, height: 14);
 		}
+
+		for (var i = 0; i < count; i++)
+			_slots.Add(horizontal ? new RectF(plot.X, plot.Y + slot * i, plot.Width, slot) : new RectF(plot.X + slot * i, plot.Y, slot, plot.Height));
 
 		// Hover slot.
 		_hoverIndex = -1;

@@ -76,6 +76,8 @@ public partial class KpiPanel : ModernView
 	/// <summary>Raised on a click.</summary>
 	public event EventHandler? Clicked;
 
+	string TrendShown => TrendText ?? $"{(Trend > 0 ? "+" : "")}{Trend.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)}%";
+
 	protected override Size MeasureContent(double widthConstraint, double heightConstraint) => new(240, 140);
 
 	protected override void Draw(ICanvas canvas, RectF bounds)
@@ -138,8 +140,7 @@ public partial class KpiPanel : ModernView
 			}
 			tri.Close();
 			canvas.FillPath(tri);
-			var trendText = TrendText ?? $"{(Trend > 0 ? "+" : "")}{Trend.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)}%";
-			DrawText(canvas, trendText, tx + 12, ty - 8, 12, trendColor, FontWeights.Medium, height: 16);
+			DrawText(canvas, TrendShown, tx + 12, ty - 8, 12, trendColor, FontWeights.Medium, height: 16);
 		}
 		y += valueSize * 1.2f + 4;
 		if (!string.IsNullOrEmpty(Caption))

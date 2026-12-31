@@ -158,6 +158,7 @@ public abstract partial class ModernView : GraphicsView, IDrawable
 		if (!IsEnabled)
 			canvas.Alpha = 0.45f;
 		Draw(canvas, bounds);
+		_partsOf = bounds.Size;
 		canvas.RestoreState();
 	}
 
@@ -208,6 +209,7 @@ public abstract partial class ModernView : GraphicsView, IDrawable
 	/// <summary>Redraws and measures again (after a theme or palette change).</summary>
 	public void Refresh()
 	{
+		_partsOf = null;
 		InvalidateMeasure();
 		Invalidate();
 	}
@@ -219,6 +221,7 @@ public abstract partial class ModernView : GraphicsView, IDrawable
 		{
 			var view = (TOwner)b;
 			changed?.Invoke(view, (T)o!, (T)n!);
+			view._partsOf = null;
 			if (measure)
 				view.InvalidateMeasure();
 			view.Invalidate();

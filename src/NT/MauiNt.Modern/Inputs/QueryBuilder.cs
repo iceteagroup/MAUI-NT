@@ -235,6 +235,11 @@ public class QueryBuilder : ContentView, IAutomationActions, IAutomationData
 			Changed();
 		};
 		var remove = new Button { Text = "✕", WidthRequest = 40, Padding = 0 };
+		// Named for screen readers: a picker reads only its choice, the button a cross.
+		SemanticProperties.SetDescription(fieldPicker, ModernText.FilterField);
+		SemanticProperties.SetDescription(opPicker, ModernText.FilterOperator);
+		SemanticProperties.SetDescription(value, ModernText.FilterValue);
+		SemanticProperties.SetDescription(remove, ModernText.RemoveCondition);
 		remove.Clicked += (s, e) => Conditions.Remove(condition);
 		var grid = new Grid
 		{
