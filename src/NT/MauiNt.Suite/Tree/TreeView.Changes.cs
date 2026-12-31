@@ -246,8 +246,7 @@ public partial class TreeView
 			{
 				if (node.MadeNodes is not { Count: > 0 } nodes)
 					continue;
-				var first = nodes[0].IsChecked;
-				var state = first is not null && nodes.All(n => n.IsChecked == first) ? first : null;
+				var state = StateOf(nodes);
 				if (node.IsChecked == state)
 					break;
 				node.IsChecked = state;
@@ -265,11 +264,43 @@ public partial class TreeView
 		if (!CheckBoxes || !CascadeChecks || ItemsSource is not null)
 			return;
 		// Nodes that the application wrote with some checks: those above them show it.
-		foreach (var node in AllNodes(make: false).Reverse().ToList())
+		SettleChecks(Nodes);
+	}
+
+	/// <summary>
+	/// Nodes come with checks of their own: a checked one above unchecked ones checks them, otherwise those above show what is
+	/// below them.
+	/// </summary>
+	void SettleChecks(IEnumerable<TreeNode> nodes)
+	{
+		var parents = nodes.SelectMany(n => n.SelfAndDescendants(make: false)).Where(n => n.MadeNodes is { Count: > 0 }).ToList();
+		var was = _cascading;
+		_cascading = true;
+		try
 		{
-			if (node.MadeNodes is { Count: > 0 } && node.Nodes[0].MadeNodes is null or { Count: 0 })
-				CheckAbove(node);
+			// From the top down: parents come before their children.
+			foreach (var node in parents)
+			{
+				if (node.IsChecked == true && node.MadeNodes!.All(n => n.IsChecked == false))
+				{
+					foreach (var child in node.MadeNodes!)
+						child.IsChecked = true;
+				}
+			}
+			for (var i = parents.Count - 1; i >= 0; i--)
+				parents[i].IsChecked = StateOf(parents[i].MadeNodes!);
 		}
+		finally
+		{
+			_cascading = was;
+		}
+	}
+
+	/// <summary>What the checks of siblings are together: null when they differ.</summary>
+	static bool? StateOf(TreeNodeCollection nodes)
+	{
+		var first = nodes[0].IsChecked;
+		return first is not null && nodes.All(n => n.IsChecked == first) ? first : null;
 	}
 
 	// ── Labels ─

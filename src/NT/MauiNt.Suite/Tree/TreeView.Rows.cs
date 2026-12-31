@@ -142,8 +142,13 @@ public partial class TreeView
 		InvalidateRows();
 		if (e.Action != NotifyCollectionChangedAction.Add && _moving is null)
 			DropLost();
-		if (CheckBoxes && CascadeChecks && !_cascading && nodes.Parent is { } parent && !(parent.Source is not null && _checked is not null))
-			CheckAbove(parent);
+		if (!CheckBoxes || !CascadeChecks || _cascading || _moving is not null || (nodes.IsBound && _checked is not null))
+			return;
+		if (e.Action == NotifyCollectionChangedAction.Add)
+			SettleChecks(e.NewItems!.Cast<TreeNode>());
+		else if (e.Action != NotifyCollectionChangedAction.Remove)
+			SettleChecks(nodes);
+		CheckAbove(nodes.Parent);
 	}
 
 	/// <summary>Forgets nodes that have left the tree.</summary>
@@ -228,8 +233,20 @@ public partial class TreeView
 		{
 			_building = false;
 		}
+		// Not here: the rows are also read while drawing, and the application may answer at once.
+		if (_toLoad.Count > 0)
+			Dispatcher.Dispatch(StartLoads);
+	}
+
+	/// <summary>Loads the children of the nodes that opened.</summary>
+	void StartLoads()
+	{
+		_ = Rows;
 		foreach (var node in _toLoad.ToArray())
-			_ = Load(node);
+		{
+			if (node.TreeView == this && node.NeedsLoad)
+				_ = Load(node);
+		}
 	}
 
 	/// <summary>The siblings that show, in their order.</summary>

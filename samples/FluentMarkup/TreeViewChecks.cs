@@ -247,6 +247,11 @@ static class TreeViewChecks
 		check("a node that leaves counts no more", birds.IsChecked == true && tree.Nodes[0].IsChecked == true);
 		Click(app, tree, 0, 4 + 24 + 9);
 		check("a click takes all checks away", !tree.GetCheckedNodes().Any());
+		tree.Nodes.Add(new TreeNode("New", new TreeNode("X") { IsChecked = true }, new TreeNode("Y")));
+		tree.Nodes.Add(new TreeNode("All", new TreeNode("Z", new TreeNode("ZZ"))) { IsChecked = true });
+		check("nodes that come with checks show them above, and below", tree.Nodes[3].IsChecked is null && tree.Nodes[4].Nodes[0].Nodes[0].IsChecked == true);
+		tree.Nodes[4].Remove();
+		tree.Nodes[3].Remove();
 		tree.CascadeChecks = false;
 		tree.Nodes[0].IsChecked = true;
 		check("without CascadeChecks each is on its own", Names(tree.GetCheckedNodes()) == "Animals");
@@ -391,6 +396,11 @@ static class TreeViewChecks
 		answer.SetResult(new[] { new TreeNode("Late") });
 		app.DoEvents();
 		check("collapsing cancels", !root.Nodes[0].IsLoading && root.Nodes[0].Nodes.Count == 0);
+		tree.LoadChildren = (_, _) => Task.FromResult<System.Collections.IEnumerable?>(new[] { new TreeNode("At once") { IsLeaf = true } });
+		root.Nodes[0].Expand();
+		app.Screenshot(window);
+		app.DoEvents();
+		check("children can be there at once", Rows(tree) == "Root .One ..At once .Two Leaf");
 		Close(app, window);
 	}
 

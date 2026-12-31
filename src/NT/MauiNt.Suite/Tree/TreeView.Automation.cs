@@ -50,8 +50,7 @@ public partial class TreeView : IAutomationActions, IAutomationData
 				if (action == "expand" && !node.HasChildren)
 					throw new AutomationException($"the node '{node.FullPath}' has no children");
 				UserExpand(node, action == "expand");
-				// Loading begins with the rows.
-				_ = Rows;
+				StartLoads();
 				return Report(node, ("expanded", ShowsChildren(node)), ("loading", node.IsLoading));
 			}
 			case "expand_all":

@@ -56,11 +56,28 @@ public sealed partial class TreeSurface
 
 	Color SelectedBack => Palette("Selected", "#E4E3FF", "#3A3D73", "AccentSoft");
 
-	Color SelectedText => Palette("SelectedText", "#1D1B5E", "#EDEEFF", "OnAccentSoft");
+	/// <summary>The theme's, as long as it can be read on the selection: an accent on its own light shade often can't.</summary>
+	Color SelectedText
+	{
+		get
+		{
+			var color = Palette("SelectedText", "#1D1B5E", "#EDEEFF", "OnAccentSoft");
+			return Contrast(color, SelectedBack) >= 4.5 ? color : TextColor;
+		}
+	}
+
+	/// <summary>How well one color shows on another one, from 1 to 21 (WCAG 2).</summary>
+	static double Contrast(Color a, Color b)
+	{
+		static double Linear(float value) => value <= 0.04045f ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+		static double Light(Color color) => (0.2126 * Linear(color.Red)) + (0.7152 * Linear(color.Green)) + (0.0722 * Linear(color.Blue));
+		var (x, y) = (Light(a), Light(b));
+		return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+	}
 
 	Color HoverBack => Palette("Hover", "#F0F1F6", "#2B303A", "HoverBackground");
 
-	Color LineColor => Palette("Line", "#C9D0DF", "#475069", "Border");
+	Color LineColor => Palette("Line", "#5D6A85", "#A3AEC6", "MutedForeground");
 
 	Color MatchBack => Palette("Match", "#FFE08A", "#6B5510", null);
 
@@ -244,7 +261,9 @@ public sealed partial class TreeSurface
 
 	void DrawLines(MgCanvas canvas, int first, int end)
 	{
-		var paint = Stroke(LineColor, 1);
+		var paint = Stroke(LineColor, 1, 0.5);
+		// (rows meet without a dot)
+		paint.StrokeCap = RenderStrokeCap.Butt;
 		var (rows, height) = (_tree.Rows, RowHeight);
 		// How far down each level's line goes: found from the last row up. Below the view only the levels that are open matter.
 		var open = new HashSet<int>();
@@ -322,7 +341,7 @@ public sealed partial class TreeSurface
 		var x = Math.Clamp(IsRightToLeft ? _dragPosition.X - 14 - width : _dragPosition.X + 14, 2, Math.Max(2, Width - width - 2));
 		var pill = new Rect(x, _dragPosition.Y + 8, width, layout.Size.Height + 10);
 		canvas.DrawRoundRect(MgPaints.RoundRect(pill, 6), Fill(back, 0.96));
-		canvas.DrawRoundRect(MgPaints.RoundRect(pill.Inflate(-0.5, -0.5), 6), Stroke(_drop is null ? LineColor : Accent, 1));
+		canvas.DrawRoundRect(MgPaints.RoundRect(pill.Inflate(-0.5, -0.5), 6), Stroke(_drop is null ? LineColor : Accent, 1, _drop is null ? 0.5 : 1));
 		layout.Draw(canvas, (float)pill.X + 10, (float)pill.Y + 5, (float)layout.Size.Width + 1, _drop is null ? 0.6f : 1);
 	}
 }
