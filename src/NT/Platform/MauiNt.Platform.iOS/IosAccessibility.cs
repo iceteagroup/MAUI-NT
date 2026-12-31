@@ -62,6 +62,7 @@ internal sealed class IosAccessibility
     // The elements of a tree: a node keeps its element.
     private NSObject[] Update(MobileAccessibilityTree tree)
     {
+        Tree = tree;
         var elements = new List<NSObject>();
         foreach (MobileAccessibilityNode node in tree.InReadingOrder())
         {
@@ -85,11 +86,28 @@ internal sealed class IosAccessibility
             _elements.Remove(gone);
         }
 
-        Tree = tree;
         return elements.ToArray();
     }
 
     internal MobileAccessibilityTree Tree { get; private set; } = MobileAccessibilityTree.Empty;
+
+    /// <summary>
+    /// The element's rectangle in the view's points. An item that is scrolled out of a list is a line at the list's edge:
+    /// its own place belongs to what is drawn there, which a finger that explores the screen must find.
+    /// </summary>
+    internal CGRect FrameOf(MobileAccessibilityNode node)
+    {
+        System.Drawing.RectangleF bounds = node.Bounds;
+        if (node.IsOffscreen && Tree.Nodes.TryGetValue(node.ParentId, out MobileAccessibilityNode? list) && !list.Bounds.IntersectsWith(bounds))
+        {
+            float x = Math.Clamp(bounds.X, list.Bounds.Left, Math.Max(list.Bounds.Left, list.Bounds.Right - 1));
+            float y = Math.Clamp(bounds.Y, list.Bounds.Top, Math.Max(list.Bounds.Top, list.Bounds.Bottom - 1));
+            bounds = new System.Drawing.RectangleF(x, y,
+                Math.Clamp(bounds.Width, 1, Math.Max(1, list.Bounds.Right - x)), Math.Clamp(bounds.Height, 1, Math.Max(1, list.Bounds.Bottom - y)));
+        }
+
+        return ToPoints(bounds);
+    }
 
     /// <summary>A rectangle of the tree in the view's points.</summary>
     internal CGRect ToPoints(System.Drawing.RectangleF bounds)
@@ -202,7 +220,7 @@ internal sealed class IosAccessibilityElement : UIAccessibilityElement
         AccessibilityHint = string.IsNullOrEmpty(node.Error) ? node.Hint : string.IsNullOrEmpty(node.Hint) ? node.Error : node.Error + ", " + node.Hint;
         AccessibilityIdentifier = node.AutomationId;
         AccessibilityTraits = TraitsOf(node);
-        AccessibilityFrameInContainerSpace = _owner.ToPoints(node.Bounds);
+        AccessibilityFrameInContainerSpace = _owner.FrameOf(node);
         if (!_customActions.SequenceEqual(node.CustomActions))
         {
             _customActions = node.CustomActions;
@@ -260,7 +278,7 @@ internal sealed class IosAccessibilityElement : UIAccessibilityElement
     {
         get
         {
-            CGRect frame = _owner.View.ConvertRectToView(_owner.ToPoints(_node.Bounds), null);
+            CGRect frame = _owner.View.ConvertRectToView(_owner.FrameOf(_node), null);
             return _owner.View.Window is { } window ? window.ConvertRectToWindow(frame, null) : frame;
         }
     }

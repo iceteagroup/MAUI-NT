@@ -74,9 +74,13 @@ internal static class IosCheck
 		var swipe = Get("Swipe me");
 		var actions = OnMain(() => ((UIAccessibilityElement)swipe).AccessibilityCustomActions ?? []);
 		Check(actions.Length == 1 && actions[0].Name == "Delete", $"{actions.Length} custom action");
-		Check(actions.Length == 1 && OnMain(() => actions[0].ActionHandler?.Invoke(actions[0]) == true)
-			&& Until(() => TestPage.Invoked == "Delete"), "a swipe item is a custom action");
+		var ran = OnMain(() => actions[0].ActionHandler?.Invoke(actions[0]));
+		Check(ran == true, $"its handler answers {(ran is null ? "nothing" : ran)}");
+		Check(Until(() => TestPage.Invoked == "Delete"), "a swipe item is a custom action");
 
+		var name = Frame(Get("Your name"));
+		var above = Elements().Where(e => Text(e, "accessibilityLabel") != "Your name" && Frame(e).Contains(name.GetMidX(), name.GetMidY())).ToList();
+		Check(name.Width > 20 && above.Count == 0, "no item that was scrolled out of the list lies over the entry");
 		var volume = Get("Volume");
 		Check(Has(volume, Adjustable) && Text(volume, "accessibilityValue").StartsWith("65", StringComparison.Ordinal), "the slider's value");
 		OnMain(() => volume.PerformSelector(new Selector("accessibilityDecrement")));
