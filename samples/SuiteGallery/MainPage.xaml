@@ -5,7 +5,7 @@
              xmlns:local="clr-namespace:SuiteGallery"
              x:Class="SuiteGallery.MainPage"
              x:DataType="local:MainPage"
-             Title="MAUI NT Suite">
+             Title="Trees">
   <Grid Padding="20" RowSpacing="12" ColumnSpacing="20" RowDefinitions="Auto,Auto,*,Auto" ColumnDefinitions="*,*,*">
     <Label Text="Search, rename (F2), drag" FontAttributes="Bold" />
     <Label Grid.Column="1" Text="Check boxes and lines" FontAttributes="Bold" />
