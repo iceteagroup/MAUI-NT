@@ -12,4 +12,9 @@
   <data name="Edit" xml:space="preserve"><value>{0} 的文本</value></data>
   <data name="Moved" xml:space="preserve"><value>已移动到 {0}</value></data>
   <data name="NoText" xml:space="preserve"><value>无文本的节点</value></data>
+  <data name="Grid_Empty" xml:space="preserve"><value>空单元格</value></data>
+  <data name="Grid_BadValue" xml:space="preserve"><value>“{0}”在此处不是有效值</value></data>
+  <data name="Grid_Moved" xml:space="preserve"><value>已移动到第 {0} 行</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>已按升序排序</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>已按降序排序</value></data>
 </root>

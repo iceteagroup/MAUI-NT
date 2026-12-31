@@ -12,4 +12,9 @@
   <data name="Edit" xml:space="preserve"><value>{0} のテキスト</value></data>
   <data name="Moved" xml:space="preserve"><value>{0} に移動しました</value></data>
   <data name="NoText" xml:space="preserve"><value>テキストのないノード</value></data>
+  <data name="Grid_Empty" xml:space="preserve"><value>空のセル</value></data>
+  <data name="Grid_BadValue" xml:space="preserve"><value>「{0}」はここでは有効な値ではありません</value></data>
+  <data name="Grid_Moved" xml:space="preserve"><value>{0} 行目に移動しました</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>昇順で並べ替え済み</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>降順で並べ替え済み</value></data>
 </root>

@@ -12,4 +12,9 @@
   <data name="Edit" xml:space="preserve"><value>Tekst: {0}</value></data>
   <data name="Moved" xml:space="preserve"><value>Przeniesiono do {0}</value></data>
   <data name="NoText" xml:space="preserve"><value>Węzeł bez tekstu</value></data>
+  <data name="Grid_Empty" xml:space="preserve"><value>Pusta komórka</value></data>
+  <data name="Grid_BadValue" xml:space="preserve"><value>„{0}” nie jest tutaj prawidłową wartością</value></data>
+  <data name="Grid_Moved" xml:space="preserve"><value>Przeniesiono do wiersza {0}</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>Posortowano rosnąco</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>Posortowano malejąco</value></data>
 </root>

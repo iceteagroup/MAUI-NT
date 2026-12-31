@@ -30,7 +30,7 @@ Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/package
 | How the drawn MAUI is put together | [DRAWN.md](docs/DRAWN.md) |
 | Themes and the theme builder | [THEMES.md](docs/THEMES.md) |
 | Modern controls | [MODERN.md](docs/MODERN.md) |
-| Suite controls, in a package of their own: a tree view | [SUITE.md](docs/SUITE.md) |
+| Suite controls, in a package of their own: a tree view, a tree with columns | [SUITE.md](docs/SUITE.md) |
 | Fluent markup: pages written as C# expressions, without XAML | [MARKUP.md](docs/MARKUP.md) |
 | Visual inheritance: XAML pages and views that derive from XAML classes | [VISUAL-INHERITANCE.md](docs/VISUAL-INHERITANCE.md) |
 | Accessibility: screen readers | [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
