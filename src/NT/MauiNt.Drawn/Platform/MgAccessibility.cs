@@ -680,7 +680,7 @@ public static class MgAccessibility
 		if (!view.IsEffectivelyEnabled)
 			return false;
 		if (part >= 0)
-			return action switch
+			return view.OnVirtualSemanticAction(part, action) || action switch
 			{
 				MgSemanticAction.Activate => ActivatePart(root, view, part),
 				MgSemanticAction.Expand => PartExpanded(view, part) != true && ActivatePart(root, view, part),

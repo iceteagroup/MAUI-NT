@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:suite="http://schemas.iceteagroup.com/maui-nt/suite"
+             xmlns:local="clr-namespace:SuiteGallery"
+             x:Class="SuiteGallery.MainPage"
+             x:DataType="local:MainPage"
+             Title="MAUI NT Suite">
+  <Grid Padding="20" RowSpacing="12" ColumnSpacing="20" RowDefinitions="Auto,Auto,*,Auto" ColumnDefinitions="*,*,*">
+    <Label Text="Search, rename (F2), drag" FontAttributes="Bold" />
+    <Label Grid.Column="1" Text="Check boxes and lines" FontAttributes="Bold" />
+    <Label Grid.Column="2" Text="Folders, loaded when they open" FontAttributes="Bold" />
+
+    <SearchBar Grid.Row="1" x:Name="Search" Placeholder="Search" />
+    <CheckBox Grid.Row="1" Grid.Column="1" x:Name="Lines" IsChecked="True" SemanticProperties.Description="Lines" HorizontalOptions="Start" />
+    <Button Grid.Row="1" Grid.Column="2" Text="Collapse all" Clicked="OnCollapse" HorizontalOptions="Start" />
+
+    <Border Grid.Row="2" Padding="4" Stroke="#60808080">
+      <suite:TreeView x:Name="Project"
+                      AutomationId="Project"
+                      SelectionMode="Multiple"
+                      LabelEdit="True"
+                      CanReorderNodes="True"
+                      FilterText="{Binding Text, Source={x:Reference Search}, x:DataType=SearchBar}"
+                      ItemsSource="{Binding Items}"
+                      TextBinding="{Binding Name, Mode=TwoWay, x:DataType=local:ProjectItem}"
+                      IconBinding="{Binding Icon, x:DataType=local:ProjectItem}"
+                      ChildrenBinding="{Binding Items, x:DataType=local:ProjectItem}"
+                      IsExpandedBinding="{Binding IsOpen, x:DataType=local:ProjectItem}"
+                      SelectionChanged="OnSelected" />
+    </Border>
+
+    <Border Grid.Row="2" Grid.Column="1" Padding="4" Stroke="#60808080">
+      <suite:TreeView x:Name="Features"
+                      AutomationId="Features"
+                      CheckBoxes="True"
+                      ShowLines="{Binding IsChecked, Source={x:Reference Lines}, x:DataType=CheckBox}"
+                      NodeCheckedChanged="OnChecked">
+        <suite:TreeNode Text="Server" IsExpanded="True">
+          <suite:TreeNode Text="Web service" IsChecked="True" />
+          <suite:TreeNode Text="Database" IsExpanded="True">
+            <suite:TreeNode Text="Engine" IsChecked="True" />
+            <suite:TreeNode Text="Full-text search" />
+            <suite:TreeNode Text="Replication" IsEnabled="False" />
+          </suite:TreeNode>
+          <suite:TreeNode Text="Mail" />
+        </suite:TreeNode>
+        <suite:TreeNode Text="Client" IsExpanded="True">
+          <suite:TreeNode Text="Desktop application" IsChecked="True" />
+          <suite:TreeNode Text="Command line" IsChecked="True" />
+        </suite:TreeNode>
+        <suite:TreeNode Text="Documentation" />
+      </suite:TreeView>
+    </Border>
+
+    <Border Grid.Row="2" Grid.Column="2" Padding="4" Stroke="#60808080">
+      <suite:TreeView x:Name="Folders" AutomationId="Folders" TextBinding="{Binding Name, x:DataType=local:Folder}" IsLeafBinding="{Binding IsFile, x:DataType=local:Folder}">
+        <suite:TreeView.ItemTemplate>
+          <DataTemplate x:DataType="local:Folder">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <Label Text="{Binding Name}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+              <Label Grid.Column="1" Text="{Binding Size}" FontSize="11" Opacity="0.7" VerticalOptions="Center" />
+            </Grid>
+          </DataTemplate>
+        </suite:TreeView.ItemTemplate>
+      </suite:TreeView>
+    </Border>
+
+    <Label Grid.Row="3" Grid.ColumnSpan="3" x:Name="Status" AutomationId="Status" Text="Select, check, drag or search." />
+  </Grid>
+</ContentPage>

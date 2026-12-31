@@ -369,9 +369,23 @@ public partial class ChatBox : ContentView
 	[Category("Appearance"), DefaultValue(760d), Description("The largest width of the column of the messages.")]
 	public double MaxMessageWidth { get => (double)GetValue(MaxMessageWidthProperty); set => SetValue(MaxMessageWidthProperty, value); }
 
-	/// <summary>Gets or sets the format of the time of a message. The default is <c>t</c>, the short time of the culture.</summary>
+	/// <summary>Gets or sets the format of the time of a message. The default is <c>t</c>, the short time of the culture, which also shows when the text is no format.</summary>
 	[Category("Appearance"), DefaultValue("t"), Description("The format of the time of a message.")]
 	public string TimeFormat { get => (string)GetValue(TimeFormatProperty); set => SetValue(TimeFormatProperty, value); }
+
+	internal string FormatTime(DateTime time)
+	{
+		var culture = System.Globalization.CultureInfo.CurrentCulture;
+		try
+		{
+			return time.ToString(TimeFormat ?? "t", culture);
+		}
+		catch (FormatException)
+		{
+			// Not a format, such as one that is still being typed.
+			return time.ToString("t", culture);
+		}
+	}
 
 	/// <summary>Gets or sets the corner radius of the control.</summary>
 	[Category("Appearance"), Description("The corner radius of the control.")]

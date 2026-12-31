@@ -200,6 +200,9 @@ static class HeadlessChecks
 			SwipeRowChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			TreeViewChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			SingleDashChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
@@ -213,6 +216,9 @@ static class HeadlessChecks
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			DashChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			ChatBoxTimeFormatChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			ZeroScaleChecks.Run(app, Check);

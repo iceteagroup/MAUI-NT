@@ -205,7 +205,7 @@ public partial class ChatBox : IAutomationActions, IAutomationData
 
 	AutomationDataPage IAutomationData.GetData(int offset, int limit, AutomationDataOptions options) =>
 		AutomationTools.Page(Messages, offset, limit, options, ["Sender", "Time", "Text", "Status"],
-			m => [m.Sender?.Name, m.Time.ToString(TimeFormat ?? "t", CultureInfo.CurrentCulture), GetPlainText(m), m.Status.ToString()],
+			m => [m.Sender?.Name, FormatTime(m.Time), GetPlainText(m), m.Status.ToString()],
 			m => [m.Sender?.Id, m.Time, m.Text, m.Status.ToString()],
 			new()
 			{

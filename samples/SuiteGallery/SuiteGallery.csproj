@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The controls of IceTeaGroup.MAUI-NT.Suite (docs/SUITE.md). An application of its own: the MAUI-NT package is put
+    together from what MauiNtGallery refers to (eng/NT/sdk/pack-sdk.sh), and the Suite isn't part of it.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SuiteGallery</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NT\MauiNt.Suite\MauiNt.Suite.csproj" />
+  </ItemGroup>
+</Project>

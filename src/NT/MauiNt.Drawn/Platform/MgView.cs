@@ -207,6 +207,12 @@ public class MgView
 	{
 	}
 
+	/// <summary>
+	/// An assistive technology asks something of the part <paramref name="index"/> of <see cref="AddVirtualSemantics"/>. Without an
+	/// answer (false) the part gets a tap in its middle.
+	/// </summary>
+	protected internal virtual bool OnVirtualSemanticAction(int index, MgSemanticAction action) => false;
+
 	// Optional semantics that bridges with richer models (TalkBack, VoiceOver, UIA) read and act on; see MgSemanticActions.
 
 	/// <summary>A slider's or progress bar's range and position (TalkBack RangeInfo, VoiceOver adjustable).</summary>
