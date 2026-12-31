@@ -166,11 +166,17 @@ internal sealed class IosAccessibility
 internal sealed class IosAccessibilityElement : UIAccessibilityElement
 {
     // What VoiceOver knows a switch and a text field by has no name of its own: the controls' traits have it.
-    private static readonly Lazy<ulong> s_switchTraits = new(() => (ulong)new UISwitch().AccessibilityTraits);
-    private static readonly Lazy<ulong> s_fieldTraits = new(() => (ulong)new UITextField().AccessibilityTraits);
+    // They have none before UIKit loaded its accessibility for a client, so none is not kept.
+    private static ulong s_switchTraits;
+    private static ulong s_fieldTraits;
+
+    private static ulong SwitchTraits => s_switchTraits != 0 ? s_switchTraits : s_switchTraits = (ulong)new UISwitch().AccessibilityTraits;
+
+    private static ulong FieldTraits => s_fieldTraits != 0 ? s_fieldTraits : s_fieldTraits = (ulong)new UITextField().AccessibilityTraits;
 
     private readonly IosAccessibility _owner;
     private MobileAccessibilityNode _node;
+    private IReadOnlyList<string> _customActions = [];
 
     internal IosAccessibilityElement(IosAccessibility owner, MobileAccessibilityNode node)
         : base(owner.View)
@@ -187,7 +193,6 @@ internal sealed class IosAccessibilityElement : UIAccessibilityElement
 
     internal void Show(MobileAccessibilityNode node)
     {
-        bool actionsChanged = AccessibilityCustomActions is null ? node.CustomActions.Count > 0 : !_node.CustomActions.SequenceEqual(node.CustomActions);
         _node = node;
         bool field = node.Role is MobileAccessibilityRole.TextField or MobileAccessibilityRole.SearchField;
         AccessibilityLabel = node.Label;
@@ -198,8 +203,9 @@ internal sealed class IosAccessibilityElement : UIAccessibilityElement
         AccessibilityIdentifier = node.AutomationId;
         AccessibilityTraits = TraitsOf(node);
         AccessibilityFrameInContainerSpace = _owner.ToPoints(node.Bounds);
-        if (actionsChanged)
+        if (!_customActions.SequenceEqual(node.CustomActions))
         {
+            _customActions = node.CustomActions;
             AccessibilityCustomActions = node.CustomActions.Select((name, i) => new UIAccessibilityCustomAction(name, new Func<UIAccessibilityCustomAction, bool>(_ => _owner.Bridge?.PerformCustomAction(_node.Id, i) == true))).ToArray();
         }
 
@@ -213,9 +219,9 @@ internal sealed class IosAccessibilityElement : UIAccessibilityElement
     {
         ulong traits = node.Role switch
         {
-            MobileAccessibilityRole.Switch => s_switchTraits.Value,
-            MobileAccessibilityRole.TextField => s_fieldTraits.Value,
-            MobileAccessibilityRole.SearchField => s_fieldTraits.Value | (ulong)UIAccessibilityTrait.SearchField,
+            MobileAccessibilityRole.Switch => SwitchTraits,
+            MobileAccessibilityRole.TextField => FieldTraits,
+            MobileAccessibilityRole.SearchField => FieldTraits | (ulong)UIAccessibilityTrait.SearchField,
             MobileAccessibilityRole.Header => (ulong)UIAccessibilityTrait.Header,
             MobileAccessibilityRole.Link => (ulong)UIAccessibilityTrait.Link,
             MobileAccessibilityRole.Image => (ulong)UIAccessibilityTrait.Image,
@@ -247,6 +253,17 @@ internal sealed class IosAccessibilityElement : UIAccessibilityElement
     }
 
     private bool Perform(MobileAccessibilityActions action) => _node.Can(action) && _owner.Bridge?.Perform(_node.Id, action) == true;
+
+    /// <summary>The place on the screen (UIKit makes it of the frame in the container only while a client runs).</summary>
+    [Export("accessibilityFrame")]
+    public CGRect ScreenFrame
+    {
+        get
+        {
+            CGRect frame = _owner.View.ConvertRectToView(_owner.ToPoints(_node.Bounds), null);
+            return _owner.View.Window is { } window ? window.ConvertRectToWindow(frame, null) : frame;
+        }
+    }
 
     /// <summary>A double tap.</summary>
     [Export("accessibilityActivate")]

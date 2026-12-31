@@ -72,7 +72,9 @@ internal static class IosCheck
 		var item = Get("Item 2");
 		Check(Activate(item) && Until(() => Has(Find("Item 2"), Selected)), "an item is selected");
 		var swipe = Get("Swipe me");
-		Check(OnMain(() => ((UIAccessibilityElement)swipe).AccessibilityCustomActions is [{ Name: "Delete" } delete] && delete.ActionHandler?.Invoke(delete) == true)
+		var actions = OnMain(() => ((UIAccessibilityElement)swipe).AccessibilityCustomActions ?? []);
+		Check(actions.Length == 1 && actions[0].Name == "Delete", $"{actions.Length} custom action");
+		Check(actions.Length == 1 && OnMain(() => actions[0].ActionHandler?.Invoke(actions[0]) == true)
 			&& Until(() => TestPage.Invoked == "Delete"), "a swipe item is a custom action");
 
 		var volume = Get("Volume");
@@ -85,9 +87,9 @@ internal static class IosCheck
 		Entry();
 
 		var last = Get("Button 30");
-		Check(!screen.IntersectsWith(Frame(last)), "a button that was scrolled out of view is there");
+		Check(Frame(last).Width > 20 && !screen.IntersectsWith(Frame(last)), "a button that was scrolled out of view is there");
 		OnMain(() => last.PerformSelector(new Selector("accessibilityElementDidBecomeFocused")));
-		Check(Until(() => screen.Contains(Frame(Find("Button 30")))), "it comes in when VoiceOver reaches it");
+		Check(Until(() => Frame(Find("Button 30")) is var shown && shown.Width > 20 && screen.Contains(shown)), "it comes in when VoiceOver reaches it");
 		var before = Frame(last).Y;
 		Check(OnMain(() => SendBool(last.Handle, Selector.GetHandle("accessibilityScroll:"), (nint)(long)UIAccessibilityScrollDirection.Down))
 			&& Until(() => Frame(Find("Button 30")).Y > before), "three fingers scroll a page back");
@@ -173,7 +175,7 @@ internal static class IosCheck
 
 	static bool Activate(NSObject element) => OnMain(() => Bool(element, "accessibilityActivate"));
 
-	static CGRect Frame(NSObject? element) => element is null ? default : OnMain(() => ((UIAccessibilityElement)element).AccessibilityFrame);
+	static CGRect Frame(NSObject? element) => element is null ? default : OnMain(() => SendRect(element.Handle, Selector.GetHandle("accessibilityFrame")));
 
 	static void Print(string what)
 	{
@@ -216,6 +218,9 @@ internal static class IosCheck
 	static extern IntPtr SendRange(IntPtr obj, IntPtr sel, IntPtr position, nint granularity, nint direction);
 
 	// (arm64: the simulator on Apple silicon, and devices)
+	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
+	static extern CGRect SendRect(IntPtr obj, IntPtr sel);
+
 	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
 	static extern CGRect SendRect(IntPtr obj, IntPtr sel, IntPtr a);
 }
