@@ -12,7 +12,7 @@ bridge per system hands it to the screen readers.
 | macOS | NSAccessibility: VoiceOver and other clients of the accessibility API. `src/NT/MauiNt.Accessibility/MacOS` | `AccessibilityCheck --mac` passes on macOS 27, not yet heard with a screen reader |
 | Android | A node provider: TalkBack, Switch Access and uiautomator. `src/NT/MauiNt.Accessibility/Mobile`, `AndroidAccessibility` in the backend | uiautomator reads the gallery in an emulator (Android 15), not yet heard with TalkBack |
 | iOS | UIAccessibility: VoiceOver, Voice Control and XCUITest. `src/NT/MauiNt.Accessibility/Mobile`, `IosAccessibility` in the backend | the check inside the gallery passes in the simulator (iOS 26), not yet heard with VoiceOver |
-| Browser | ARIA | not yet |
+| Browser | ARIA elements over the canvas of the page, on request: every screen reader the browser serves. `src/NT/MauiNt.Accessibility/Browser` | works in Chromium, not yet heard with a screen reader |
 
 An application does nothing to get its system's bridge: `MauiNt` references `MauiNt.Accessibility`, and the backends
 load it by name with their first window (`PlatformAccessibility.EnsureDesktopBridge`). A trimmed or Native AOT application
@@ -221,3 +221,45 @@ By hand: turn on TalkBack or VoiceOver and swipe through the gallery, or use Xco
   without a client, so those were not seen. On Android the actions, text and events were
   only checked on the bridge's side.
 - Items of a list that aren't realized come only as it scrolls.
+
+## Browser: ARIA
+
+A page's window is a canvas. `AriaBridge` puts a transparent element with an ARIA role over each node, so that screen
+readers, the browser's own accessibility tree and test tools find a check box where a check box is drawn.
+
+- **Start**: a page cannot know whether a screen reader runs, and the trees cost time with every change, so by default the
+  elements are made on request. The first element of the page is a button that only assistive technologies find, "Turn on
+  accessibility"; the browser remembers the choice (`localStorage`). `BrowserApplication.Accessibility =
+  BrowserAccessibilityMode.Always` (before the application runs) turns it on from the start, `Never` leaves it out, as do
+  `MAUINT_ACCESSIBILITY=0` (`?env.MAUINT_ACCESSIBILITY=0`) and the AppContext switch. The bridge is loaded when it is
+  turned on for the first time.
+- **Elements**: `AriaMapping` maps the roles, with names, hints, values, states, headings, landmarks, and the place in a
+  set. A grid's cells get the rows ARIA wants around them. A list whose items can be selected is a `listbox`, unless its
+  items hold more than their text. `AriaDocument` sends only the elements that changed.
+- **Focus**: the element of the focused view (or the highlighted entry of an open menu or list) has the focus of the page,
+  so a screen reader follows the keyboard. The keys go to MAUI as before.
+- **Text fields**: the page's hidden text field lies over the focused Entry or Editor with its text, caret and selection
+  (what a phone uses for its selection handles, `PageTextMirror`). A password has a password field of its own; its text
+  never gets into the page.
+- **Actions**: a click of an assistive technology focuses the view and activates it; a focus moves MAUI's focus. The mouse
+  and the finger go to the canvas as before.
+- **Dialogs** are ARIA dialogs, and the page behind them is not in the tree. `SemanticScreenReader.Announce` and live
+  regions are spoken through two live regions of the page.
+
+### Checking it
+
+```
+dotnet publish samples/MauiNtGallery.Browser -c Release -p:GalleryAot=false
+node eng/NT/wasm/accessibility.js artifacts/bin/MauiNtGallery.Browser/Release/net10.0/publish/wwwroot
+```
+
+It reads what Chromium gives to assistive technologies and drives the gallery through it, with and without JavaScript
+Promise Integration (it needs Playwright).
+
+### Not yet
+
+- **Listening to it** with NVDA, JAWS, VoiceOver and TalkBack.
+- Items that aren't realized have no element. An element scrolled out of view is brought into view by a click or a focus,
+  not by reading it.
+- Custom actions (swipe items), the context menu, and `SetSemanticFocus`.
+- Applications shown through the remote backend have no elements in the page.

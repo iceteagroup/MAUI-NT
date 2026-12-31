@@ -74,6 +74,40 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			Assert.Equal("after", _viewModel.Enums[Key.B]);
 		}
 
+		internal class Node : System.ComponentModel.INotifyPropertyChanged
+		{
+			string _text = "before";
+
+			public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+			public string this[Key key]
+			{
+				get => key == Key.B ? _text : "";
+				set
+				{
+					_text = value;
+					PropertyChanged?.Invoke(this, new($"Item[{key}]"));
+				}
+			}
+		}
+
+		// dotnet/maui#42780
+		[Fact]
+		public void AnEnumKeyFollowsItsChangeNotification()
+		{
+			var node = new Node();
+			var compiled = new Label { BindingContext = node };
+			compiled.SetBinding(Label.TextProperty, static (Node source) => source[Key.B]);
+			var reflected = new Label { BindingContext = node };
+			reflected.SetBinding(Label.TextProperty, "[B]");
+			Assert.Equal("before", compiled.Text);
+
+			node[Key.B] = "after";
+
+			Assert.Equal("after", compiled.Text);
+			Assert.Equal("after", reflected.Text);
+		}
+
 		[Fact]
 		public void AStringKeyWithAQuotationMark()
 		{

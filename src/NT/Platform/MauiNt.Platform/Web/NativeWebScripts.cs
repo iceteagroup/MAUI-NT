@@ -3,8 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace MauiNt.Platform.Web;
 
@@ -12,8 +16,43 @@ namespace MauiNt.Platform.Web;
 /// Helpers shared by the native-view engines (WKWebView, Android's WebView), whose script APIs return platform
 /// values instead of JSON: scripts are wrapped so that the page returns WebView2's JSON result itself.
 /// </summary>
-public static class NativeWebScripts
+public static partial class NativeWebScripts
 {
+    private static int _lastScript;
+
+    [GeneratedRegex(@"\b(let|const|class)\b")]
+    private static partial Regex LexicalDeclaration();
+
+    // A directive ("use strict") counts only as the script's first statement
+    [GeneratedRegex(@"^(?>\s+|//[^\n]*\n|/\*[\s\S]*?\*/)*['""]")]
+    private static partial Regex StartsWithString();
+
+    /// <summary>
+    /// Runs a script as a classic script of the page with <paramref name="evaluate"/>, which runs scripts in the order of
+    /// its calls and answers "null" for one that fails. The scripts of a page share their top-level <c>let</c>, <c>const</c>
+    /// and <c>class</c>, so a script that declares one again (the same script a second time) fails before its first
+    /// statement. It then runs in a block, where its declarations are its own.
+    /// </summary>
+    public static async Task<string> EvaluateAsync(string script, Func<string, Task<string>> evaluate)
+    {
+        if (!LexicalDeclaration().IsMatch(script) || StartsWithString().IsMatch(script))
+        {
+            return await evaluate(script).ConfigureAwait(false);
+        }
+
+        // The script's first statement removes the mark: while it is there, nothing of the script has run. A page that
+        // the script went to has no mark, so the script never runs there again.
+        string mark = "window.__mauintScript" + Interlocked.Increment(ref _lastScript).ToString(CultureInfo.InvariantCulture);
+        _ = evaluate(mark + "=0");
+        string result = await evaluate($"void delete {mark};{script}").ConfigureAwait(false);
+        if (result != "null" || await evaluate($"{mark}===0&&delete {mark}").ConfigureAwait(false) != "true")
+        {
+            return result;
+        }
+
+        return await evaluate("{" + script + "\n}").ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Wraps a script so that it evaluates like a classic script (indirect eval: the value of its last statement) and
     /// returns that value as a JSON string ("null" for undefined, values without JSON form, and thrown exceptions).

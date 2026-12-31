@@ -45,6 +45,12 @@ public static class PlatformAccessibility
     /// <summary>Android and iOS: the accessibility tree of the windows, for the backend's host view. Set by the bridge.</summary>
     public static IMobileAccessibility? Mobile { get; set; }
 
+    /// <summary>
+    /// Gets or sets the page of the browser backend: what the ARIA bridge writes the accessible elements to. Null on the
+    /// other backends.
+    /// </summary>
+    public static IPageAccessibility? Page { get; set; }
+
     /// <summary>Gets whether accessibility is turned off by the application or the environment.</summary>
     public static bool IsDisabled =>
         (AppContext.TryGetSwitch(AssemblyName, out bool enabled) && !enabled)
@@ -107,6 +113,40 @@ public interface IMacAccessibility
 
     /// <summary><c>accessibilityFocusedUIElement</c>: the element with the keyboard focus, or the view.</summary>
     nint GetFocusedElement(IPlatformWindowClient client, nint view);
+}
+
+/// <summary>
+/// The page's side of accessibility (the browser backend's script): elements with ARIA roles over the canvas of each
+/// window. The bridge sends them while <see cref="IsEnabled"/>; UI thread only.
+/// </summary>
+public interface IPageAccessibility
+{
+    /// <summary>Whether the page serves assistive technologies: the user, or the application, turned it on.</summary>
+    bool IsEnabled { get; }
+
+    /// <summary>Raised when <see cref="IsEnabled"/> changed; the page has no elements then.</summary>
+    event Action? EnabledChanged;
+
+    /// <summary>An assistive technology activated (true) or focused (false) the element of a window's node: window, node, activated.</summary>
+    event Action<int, int, bool>? Performed;
+
+    /// <summary>The page window of a window client: its id, the CSS pixels per logical unit, and whether a modal window blocks it. False: none.</summary>
+    bool TryGetWindow(IPlatformWindowClient client, out int window, out double css, out bool blocked);
+
+    /// <summary>Sends the elements of a window that changed (JSON).</summary>
+    void Update(int window, string changes);
+
+    /// <summary>Tells which element has the keyboard focus (0: none in the window).</summary>
+    void SetFocus(int window, int node);
+
+    /// <summary>Hides a window behind a modal one from assistive technologies, or shows it again.</summary>
+    void SetBlocked(int window, bool blocked);
+
+    /// <summary>Removes the elements of a window.</summary>
+    void Remove(int window);
+
+    /// <summary>Has a text spoken.</summary>
+    void Announce(string text, bool assertive);
 }
 
 /// <summary>Starts a desktop accessibility bridge (implemented by <c>MauiNt.Accessibility</c>).</summary>
