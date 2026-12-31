@@ -46,7 +46,8 @@ because they need the Android workload.
 
 * Builds: the backend and the gallery APK (Release, about 83 MB with both ABIs).
 * Not yet run on a device or emulator in CI (the build machine has no KVM).
-* TalkBack reads and drives the drawn controls ([ACCESSIBILITY.md](ACCESSIBILITY.md)); not yet run on a device.
+* The drawn controls are there for TalkBack ([ACCESSIBILITY.md](ACCESSIBILITY.md)): read by uiautomator in an emulator, not
+  yet heard.
 * Not ported yet: Android's native text selection
   handles and multi-finger manipulations (pinch). The input method sees no field text yet, so it composes word by word
   and cannot recompose a word the caret returns to.

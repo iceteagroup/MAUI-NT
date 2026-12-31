@@ -10,7 +10,7 @@ bridge per system hands it to the screen readers.
 | Linux (X11, Wayland, SDL) | AT-SPI2 over D-Bus: Orca and every libatspi client. `src/NT/MauiNt.Accessibility/AtSpi` | works on X11 |
 | Windows | UI Automation: Narrator, NVDA, JAWS and UI test tools. `src/NT/MauiNt.Accessibility/UiAutomation` | `UiaCheck` passes on Windows 11, not yet heard with a screen reader |
 | macOS | NSAccessibility: VoiceOver and other clients of the accessibility API. `src/NT/MauiNt.Accessibility/MacOS` | `AccessibilityCheck --mac` passes on macOS 27, not yet heard with a screen reader |
-| Android | A node provider: TalkBack, Switch Access and uiautomator. `src/NT/MauiNt.Accessibility/Mobile`, `AndroidAccessibility` in the backend | the tree is checked, not yet run on a device |
+| Android | A node provider: TalkBack, Switch Access and uiautomator. `src/NT/MauiNt.Accessibility/Mobile`, `AndroidAccessibility` in the backend | uiautomator reads the gallery in an emulator (Android 15), not yet heard with TalkBack |
 | iOS | UIAccessibility: VoiceOver, Voice Control and XCUITest. `src/NT/MauiNt.Accessibility/Mobile`, `IosAccessibility` in the backend | the tree is checked, not yet run on a device |
 | Browser | ARIA | not yet |
 
@@ -183,10 +183,12 @@ the trees that the Android and iOS backends get.
 artifacts/bin/AccessibilityCheck/Debug/net10.0/AccessibilityCheck artifacts/bin/HelloMauiNt/Debug/net10.0/HelloMauiNt
 ```
 
-The backends' own half, from that tree to the system's API, is only compiled so far. By hand: turn on TalkBack or VoiceOver and
-swipe through the gallery, `adb shell uiautomator dump` for Android's tree, or Xcode's Accessibility Inspector for the simulator.
+That doesn't cover the backends' own half, from that tree to the system's API. On Android `eng/NT/android/emulator-tour.sh` (the
+"MAUI NT Android" workflow) saves what uiautomator reads from the gallery. On iOS that half is only compiled so far. By hand: turn
+on TalkBack or VoiceOver and swipe through the gallery, or use Xcode's Accessibility Inspector for the simulator.
 
 ### Not yet
 
-- **Running it** on a device or emulator, and listening to it with TalkBack and VoiceOver.
+- **Listening to it** with TalkBack and VoiceOver, and reading it on iOS at all. On Android the actions, text and events were
+  only checked on the bridge's side.
 - Items of a list that aren't realized come only as it scrolls.
