@@ -122,8 +122,9 @@ internal static class IosCheck
 		Check(Until(() => TestPage.OnUi(() => TestPage.Name!.Text) == "Zoë 😀 Smith" && Text(Find("Your name"), "accessibilityValue") == "Zoë 😀 Smith"), "text set");
 		Check(OnMain(() =>
 		{
-			var tokenizer = (IUITextInputTokenizer)Ask(input, "tokenizer");
-			var word = tokenizer.GetRangeEnclosingPosition((UITextPosition)Ask(input, "beginningOfDocument"), UITextGranularity.Word, new UITextDirection(UITextStorageDirection.Forward));
+			// (by words, forward)
+			var word = Runtime.GetNSObject(SendRange(Ask(input, "tokenizer").Handle, Selector.GetHandle("rangeEnclosingPosition:withGranularity:inDirection:"),
+				Ask(input, "beginningOfDocument").Handle, (nint)(long)UITextGranularity.Word, 0));
 			return word is null ? "" : Ask(input, "textInRange:", word).ToString();
 		}) == "Zoë", "the first word");
 		var (first, field) = OnMain(() => (SendRect(input.Handle, Selector.GetHandle("firstRectForRange:"), Range().Handle), Frame(Find("Your name"))));
@@ -210,6 +211,9 @@ internal static class IosCheck
 
 	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
 	static extern ulong SendTraits(IntPtr obj, IntPtr sel);
+
+	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
+	static extern IntPtr SendRange(IntPtr obj, IntPtr sel, IntPtr position, nint granularity, nint direction);
 
 	// (arm64: the simulator on Apple silicon, and devices)
 	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
