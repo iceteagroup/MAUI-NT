@@ -42,7 +42,7 @@ The controls of `MauiNt.Modern` (docs/MODERN.md) draw themselves, so each says w
 
 `SemanticProperties.Description` replaces a control's name, also that of a `NumericUpDown`, whose field takes it. A drawing of
 your own (a subclass of `ModernView`, a `GraphicsView`) has no role: describe it the same way.
-`samples/FluentMarkup/ModernSemanticsChecks.cs` (`--headless-test`) checks all of them.
+`samples/FluentMarkup/ModernSemanticsChecks.cs` (`--headless-test`) checks them, except the suggestion list.
 
 Not yet: moving a card or a bar without dragging it, creating an appointment in an empty hour of the schedule, and reaching the
 parts with the Tab key. (The `CalendarView`, the `DateRangePicker`, the chat box and the formatted text have the keyboard.)
