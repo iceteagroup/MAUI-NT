@@ -8,4 +8,7 @@
     <RootNamespace>Monkey</RootNamespace>
   </PropertyGroup>
   <Import Project="../MauiNt.Sample.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NT\MauiNt.Suite\MauiNt.Suite.csproj" />
+  </ItemGroup>
 </Project>

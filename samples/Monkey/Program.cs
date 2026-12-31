@@ -22,7 +22,7 @@ sealed class App : Application
 	protected override Window CreateWindow(IActivationState? activationState) => new(new ContentPage { Content = new Label { Text = "Monkey" } });
 }
 
-/// <summary>Every public view of Controls and MauiNt.Modern with a parameterless constructor, on the headless platform.</summary>
+/// <summary>Every public view of Controls, MauiNt.Modern and MauiNt.Suite with a parameterless constructor, on the headless platform.</summary>
 sealed class MauiStack : IMonkeyStack
 {
 	static readonly string[] s_texts = ["a", "Hello world", "12", "-3.5", " ", "\u00e9\u00df", "\ud83d\ude00", "\u05e9\u05dc\u05d5\u05dd", "x\u0301", "(", "\"", "0000000000"];
@@ -51,7 +51,7 @@ sealed class MauiStack : IMonkeyStack
 			&& t.Namespace?.Contains("Compatibility", StringComparison.Ordinal) != true && t.GetCustomAttribute<ObsoleteAttribute>() is null)
 		.Select(t => t.FullName!).Distinct();
 
-	static Assembly[] Assemblies() => [typeof(View).Assembly, Assembly.Load("MauiNt.Modern")];
+	static Assembly[] Assemblies() => [typeof(View).Assembly, Assembly.Load("MauiNt.Modern"), typeof(MauiNt.Suite.TreeView).Assembly];
 
 	static HeadlessPlatform Platform => (HeadlessPlatform)PlatformServices.Current;
 
@@ -213,6 +213,11 @@ sealed class MauiStack : IMonkeyStack
 				case ItemsView items:
 					items.ItemsSource = rows;
 					break;
+				case MauiNt.Suite.TreeView tree:
+					// Nodes, not items: a flat list would have nothing to expand.
+					for (var i = 0; i < 8; i++)
+						tree.Nodes.Add(new MauiNt.Suite.TreeNode($"Node {i}", new MauiNt.Suite.TreeNode("Child 1"), new MauiNt.Suite.TreeNode("Child 2")));
+					return;
 				case Picker picker:
 					foreach (var row in rows)
 						picker.Items.Add(row);
