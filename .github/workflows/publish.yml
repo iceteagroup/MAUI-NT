@@ -10,7 +10,8 @@
 # once: nuget.org refuses a version it has (409), and the push fails with its reason. The package carries every backend,
 # as WinForms-NT's and WPF-NT's do: desktop, remote and browser; Android, built here with the android workload; and iOS,
 # built on macOS with the ios workload and Xcode by the job "iOS backend" (pack-sdk.sh --ios-dll).
-# A release runs no tests: eng/NT/sdk/test-package.sh and templates/test.sh run by hand.
+# A release needs a source tested with eng/NT/test-release.sh (the job "tested"); eng/NT/sdk/test-package.sh and
+# templates/test.sh run by hand.
 #
 # The runner, the .NET tool IceTeaGroup.MAUI-NT.Runner (command maui-nt, docs/RUNNER.md), is packed with the same version and
 # published with it.
@@ -57,6 +58,10 @@ on:
         description: SHA-256 of that file (required with ai-package-url)
         type: string
         default: ''
+      without-tests:
+        description: Publish without tests (only for an emergency)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,10 +77,34 @@ env:
   DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 1
 
 jobs:
+  # Publishes only a tested source: looks for it in the record of eng/NT/test-release.sh and runs no tests itself.
+  tested:
+    name: Tested
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for the passing tests of this source
+        env:
+          PUBLISHES: ${{ github.event_name == 'push' || inputs.nuget-org }}
+          WITHOUT_TESTS: ${{ inputs.without-tests }}
+        run: |
+          if [ "$PUBLISHES" != true ]; then echo "Nothing is published by this run."; exit 0; fi
+          if result="$(eng/NT/test-release.sh --check 2>&1)"; then echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if [ "$WITHOUT_TESTS" = true ]; then
+            echo "::warning::Published without passing tests, as asked for"
+            echo "**Published without passing tests, as asked for by $GITHUB_ACTOR.** $result" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::$result"
+          exit 1
+
   # The iOS backend, built as an iOS app builds it: on macOS with Xcode and the ios workload (WinForms-NT and WPF-NT
   # build theirs the same way). The package job packs it.
   ios:
     name: iOS backend
+    needs: tested
     # With ios-backend-url the backend was built on another Mac: this job only downloads and checks it, on Linux.
     runs-on: ${{ inputs.ios-backend-url != '' && 'ubuntu-24.04' || 'macos-15-intel' }}  # macOS arm64 runners had no capacity on 2026-12-21/22; this image has Xcode 26 too
     timeout-minutes: 45
