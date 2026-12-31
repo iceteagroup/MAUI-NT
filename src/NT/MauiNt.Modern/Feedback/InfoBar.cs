@@ -6,6 +6,7 @@ using System.Windows.Input;
 using MauiNt.Automation;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.MauiGraphics;
 
 namespace MauiNt.Modern;
 
@@ -36,6 +37,12 @@ public partial class InfoBar : ModernView
 	public static readonly BindableProperty IsClosableProperty = Prop<InfoBar, bool>(nameof(IsClosable), true, measure: true);
 	public static readonly BindableProperty IsOpenProperty = Prop<InfoBar, bool>(nameof(IsOpen), true, measure: true, mode: BindingMode.TwoWay,
 		changed: (bar, _, open) => bar.IsVisible = open);
+
+	public InfoBar()
+	{
+		// A text that changes while the bar shows is spoken; the application can turn that off or up.
+		MgSemanticProperties.SetLiveSetting(this, MgLiveSetting.Polite);
+	}
 
 	/// <summary>Gets or sets the bold title before the message.</summary>
 	public string? Title { get => (string?)GetValue(TitleProperty); set => SetValue(TitleProperty, value); }

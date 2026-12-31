@@ -62,7 +62,7 @@ jobs:
 
       - name: Build the gallery APK
         run: |
-          dotnet build samples/MauiNtGallery.Android -c Release -v q -nologo -p:AndroidSdkDirectory="$ANDROID_HOME"
+          dotnet build samples/MauiNtGallery.Android -c Release -v q -nologo -p:RunAOTCompilation=false -p:AndroidSdkDirectory="$ANDROID_HOME"
           mkdir -p "$RUNNER_TEMP/apk"
           cp artifacts/bin/MauiNtGallery.Android/Release/net10.0-android/com.icetea.mauint.gallery-Signed.apk "$RUNNER_TEMP/apk/"
           ls -la "$RUNNER_TEMP/apk"

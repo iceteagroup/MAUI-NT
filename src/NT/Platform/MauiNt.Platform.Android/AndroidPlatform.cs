@@ -498,6 +498,8 @@ public sealed partial class AndroidPlatform : IPlatform, IWindowingPlatform
             throw new InvalidOperationException("MAUI NT (Android): windows can only be created on the UI thread (AndroidPlatform.UiThread).");
         }
 
+        // The tree for TalkBack: MAUI NT's bridge (MauiNt.Accessibility).
+        PlatformAccessibility.EnsureDesktopBridge();
         FollowToolkit();
         var window = new AndroidWindow(this, options, client, (IntPtr)_nextHandle++);
         lock (_lock)
@@ -591,6 +593,7 @@ public sealed partial class AndroidPlatform : IPlatform, IWindowingPlatform
             return;
         }
 
+        _view.Detach();
         _view = view;
         view.Attach(this);
         OnViewSizeChanged(view.Width, view.Height);

@@ -77,6 +77,7 @@ public static class Notifications
 		};
 		toast.Closed += (s, e) => Close(toast);
 		host.Stack.Add(toast);
+		SemanticScreenReader.Announce(toast.Spoken);
 		while (host.Stack.Count > Math.Max(1, MaxShown))
 			host.Stack.RemoveAt(0);
 		var stay = duration ?? DefaultDuration;

@@ -271,6 +271,7 @@ public sealed class MgSemanticsMonitor : IDisposable
 		try
 		{
 			var previous = _reported;
+			var read = _nodes;
 			var current = Nodes;
 			var layer = _root.SemanticLayerKey;
 			var depth = _root.SemanticLayerDepth;
@@ -281,7 +282,8 @@ public sealed class MgSemanticsMonitor : IDisposable
 			_layerDepth = depth;
 			_reportedOnce = true;
 			_reported = current;
-			var changes = Diff(previous, current, screen);
+			// A bridge may have read the tree since the last report: a change that undoes what it read is one to it.
+			var changes = Diff(previous, current, screen) ?? (ReferenceEquals(read, previous) ? null : Diff(read, current));
 			if (changes is not null)
 				Changed?.Invoke(this, changes);
 			return changes;

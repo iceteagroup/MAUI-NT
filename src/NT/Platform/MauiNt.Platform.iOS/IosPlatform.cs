@@ -462,6 +462,8 @@ public sealed partial class IosPlatform : IPlatform, IWindowingPlatform
             throw new InvalidOperationException("MAUI NT (iOS): windows can only be created on the UI thread (IosPlatform.UiThread).");
         }
 
+        // The tree for VoiceOver: MAUI NT's bridge (MauiNt.Accessibility).
+        PlatformAccessibility.EnsureDesktopBridge();
         FollowToolkit();
         var window = new IosWindow(this, options, client, (IntPtr)_nextHandle++);
         lock (_lock)

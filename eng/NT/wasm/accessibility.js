@@ -60,8 +60,8 @@ async function run(page, name, url, shots) {
   // Roles, names, values, states.
   const tree = {
     'region/MAUI NT Gallery': {}, 'button/Accent': {}, 'button/Disabled': { disabled: true }, 'textbox/Name': {}, 'textbox/Notes': { multiline: true },
-    'combobox/Country': { expanded: false }, 'checkbox/': { checked: 'true' }, 'switch/': { checked: 'true' }, 'radio/One': { checked: 'true' }, 'radio/Two': { checked: 'false' },
-    'slider/': { value: 0.4, valuemax: 1 }, 'progressbar/': { value: 0.65 }, 'spinbutton/': { value: 3 },
+    'combobox/Country': { expanded: false }, 'checkbox/Checked': { checked: 'true' }, 'switch/Switched on': { checked: 'true' }, 'radio/One': { checked: 'true' }, 'radio/Two': { checked: 'false' },
+    'slider/Slider': { value: 0.4, valuemax: 1 }, 'progressbar/Progress': { value: 0.65 }, 'spinbutton/Stepper': { value: 3 },
   };
   for (const [key, expected] of Object.entries(tree)) {
     const [role, label] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)];
@@ -133,6 +133,15 @@ async function run(page, name, url, shots) {
   await open('Inputs');
   await until(async () => await page.getByRole('gridcell').count() > 27, 'the days of a calendar are cells, without turning it on again');
   check(await page.getByRole('row').evaluateAll((rows) => rows.every((r) => r.querySelectorAll('[role=gridcell]').length <= 7)), 'a week has seven days');
+
+  // The self-drawn modern controls: their parts.
+  await press('radio', 'Dark');
+  await until(async () => (await ax('radio', 'Dark'))?.checked === 'true' && (await ax('radio', 'System'))?.checked === 'false', 'the segments of a segmented button');
+  const hue = page.getByRole('slider', { name: 'Hue' });
+  const before = Number(await hue.getAttribute('aria-valuenow'));
+  check(before > 0 && /°/.test(await hue.getAttribute('aria-valuetext')), 'the hue of a color picker is a slider');
+  await press('button', 'Increase');
+  await until(async () => await page.locator('[role=textbox][aria-label=Quantity]').textContent() === '4', 'the button of a number box');
   await press('button', 'Turn off accessibility');
   await until(async () => await page.locator('[data-a11y-node]').count() === 0, 'turned off again');
   return failed;

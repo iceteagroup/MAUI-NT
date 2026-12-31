@@ -46,8 +46,8 @@ because they need the Android workload.
 
 * Builds: the backend and the gallery APK (Release, about 83 MB with both ABIs).
 * Not yet run on a device or emulator in CI (the build machine has no KVM).
+* The drawn controls are there for TalkBack ([ACCESSIBILITY.md](ACCESSIBILITY.md)): read by uiautomator in an emulator, not
+  yet heard.
 * Not ported yet: Android's native text selection
-  handles, the TalkBack accessibility bridge (to be rebuilt on MAUI NT's
-  automation tree, which MCP already uses) and multi-finger manipulations
-  (pinch). The input method sees no field text yet, so it composes word by word
+  handles and multi-finger manipulations (pinch). The input method sees no field text yet, so it composes word by word
   and cannot recompose a word the caret returns to.

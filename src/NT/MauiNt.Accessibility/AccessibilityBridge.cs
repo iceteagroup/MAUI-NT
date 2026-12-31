@@ -2,12 +2,13 @@
 // Licensed under the MIT license.
 
 using System.Diagnostics;
+using MauiNt.Platform.Windowing;
 using Microsoft.Maui.Platform.MauiGraphics;
 
 namespace MauiNt.Accessibility;
 
 /// <summary>
-/// What the bridges share (AT-SPI, UI Automation): the application's windows, their latest <see cref="AccessibilitySnapshot"/>,
+/// What the bridges share (AT-SPI, UI Automation, NSAccessibility, Android, iOS): the application's windows, their latest <see cref="AccessibilitySnapshot"/>,
 /// and how the platform's threads reach the UI thread.
 /// </summary>
 /// <remarks>
@@ -49,6 +50,12 @@ internal abstract class AccessibilityBridge : IDisposable
 	/// <summary>An assistive technology listens for events (any thread).</summary>
 	protected abstract bool EventsWanted { get; }
 
+	/// <summary>How the windows' trees are read.</summary>
+	protected virtual MgSemanticsOptions Options => MgSemanticsOptions.Flat;
+
+	/// <summary>The window whose content a platform window shows, as of the last snapshot (UI thread).</summary>
+	protected AccessibleWindow? WindowOf(IPlatformWindowClient client) => _windows.Find(w => ReferenceEquals(w.Root.Host, client.Content));
+
 	/// <summary>A window is gone (UI thread).</summary>
 	protected virtual void OnWindowClosed(AccessibleWindow window)
 	{
@@ -62,6 +69,14 @@ internal abstract class AccessibilityBridge : IDisposable
 
 	/// <summary>The label or value of a live region changed (UI thread).</summary>
 	protected virtual void ReportLiveRegion(AccessibleNode node, string text, MgLiveSetting politeness) => Announce(node.Id, text, politeness);
+
+	/// <summary>A dialog or modal page opened or closed (UI thread), before the snapshot with it is reported.</summary>
+	protected virtual void OnScreenChanged(AccessibleWindow window, MgScreenChange change)
+	{
+	}
+
+	/// <summary>Moves the screen reader's cursor to a node (UI thread); false where the platform has no way to.</summary>
+	protected virtual bool MoveCursor(AccessibleNode node) => false;
 
 	/// <summary>Listeners came or went: the scenes' changes are followed while there are any (any thread).</summary>
 	protected void OnListenersChanged() => _dispatcher.Dispatch(() =>
@@ -107,7 +122,7 @@ internal abstract class AccessibilityBridge : IDisposable
 		}
 		foreach (var (window, root) in open.Where(o => _windows.All(w => w.Root != o.Root)))
 		{
-			var added = new AccessibleWindow(window, root!, ScheduleRebuild);
+			var added = new AccessibleWindow(window, root!, Options, ScheduleRebuild);
 			added.Monitor.Changed += OnTreeChanged;
 			added.Monitor.Requested += OnRequested;
 			added.Monitor.IsActive = EventsWanted;
@@ -150,6 +165,8 @@ internal abstract class AccessibilityBridge : IDisposable
 
 	void OnTreeChanged(object? sender, MgSemanticChanges changes)
 	{
+		if (changes.Screen is { } screen && _windows.Find(w => w.Monitor == sender) is { } window)
+			OnScreenChanged(window, screen);
 		var snapshot = Rebuild();
 		foreach (var change in changes.Nodes.Where(c => c.Kind.HasFlag(MgSemanticChangeKind.LiveRegion)))
 		{
@@ -159,9 +176,15 @@ internal abstract class AccessibilityBridge : IDisposable
 		}
 	}
 
-	/// <summary>SemanticScreenReader.Announce. (Neither platform has a way to move a screen reader's cursor: that stays unhandled.)</summary>
+	/// <summary>SemanticScreenReader.Announce and SetSemanticFocus. (The desktop platforms have no way to move a screen reader's cursor: that stays unhandled.)</summary>
 	void OnRequested(object? sender, MgSemanticRequest request)
 	{
+		if (request is { Kind: MgSemanticRequestKind.MoveAccessibilityFocus, Node: { } target })
+		{
+			if (EventsWanted && Rebuild().Get(SnapshotBuilder.NodeId(target.Id)) is { } node)
+				request.Handled = MoveCursor(node);
+			return;
+		}
 		if (request is not { Kind: MgSemanticRequestKind.Announce, Text: { Length: > 0 } text } || !EventsWanted
 			|| _windows.Find(w => w.Monitor == sender) is not { } window)
 			return;
@@ -181,8 +204,11 @@ internal abstract class AccessibilityBridge : IDisposable
 		return OnUiThread(Rebuild, snapshot ?? AccessibilitySnapshot.Empty);
 	}
 
+	/// <summary>The latest snapshot, which may be behind the scene; the first one is waited for.</summary>
+	internal AccessibilitySnapshot Latest() => Volatile.Read(ref _snapshot) ?? Current();
+
 	/// <summary>Runs a function on the UI thread and waits for it; <paramref name="fallback"/> when the UI thread is busy too long, or ends.</summary>
-	internal T OnUiThread<T>(Func<T> function, T fallback)
+	internal T OnUiThread<T>(Func<T> function, T fallback, TimeSpan? timeout = null)
 	{
 		if (!_dispatcher.IsDispatchRequired)
 			return function();
@@ -199,7 +225,7 @@ internal abstract class AccessibilityBridge : IDisposable
 				result.TrySetResult(fallback);
 			}
 		});
-		return result.Task.Wait(UiTimeout) ? result.Task.Result : fallback;
+		return result.Task.Wait(timeout ?? UiTimeout) ? result.Task.Result : fallback;
 	}
 
 	/// <summary>Queues an action to the UI thread; the tree is read again after it.</summary>

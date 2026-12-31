@@ -361,6 +361,12 @@ public interface IPlatformWindowMessages
 /// <summary>Receives a window's events, on the window's dispatcher thread.</summary>
 public interface IPlatformWindowClient
 {
+    /// <summary>
+    /// The object whose content the window shows, by which accessibility bridges find it (docs/ACCESSIBILITY.md): the
+    /// client itself, or what it passes the window's events on to.
+    /// </summary>
+    object Content => this;
+
     /// <summary>The client area changed size (device pixels) or scale.</summary>
     void OnResized(PixelSize size, double scale);
 

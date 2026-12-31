@@ -10,10 +10,10 @@ using MauiNt.Platform.Windowing;
 namespace MauiNt.Platform;
 
 /// <summary>
-/// Desktop accessibility (docs/ACCESSIBILITY.md): desktop backends that have no accessibility of their own (SDL) call
-/// <see cref="EnsureDesktopBridge"/> on the UI thread when they create their first window. It loads the
-/// <c>MauiNt.Accessibility</c> assembly when the application ships it and starts its bridge: AT-SPI2 on Linux, UI
-/// Automation on Windows (<see cref="Win32GetObject"/>). macOS (<see cref="MacOS"/>) has none yet.
+/// Accessibility (docs/ACCESSIBILITY.md): the backends call <see cref="EnsureDesktopBridge"/> on the UI thread when they
+/// create their first window. It loads the <c>MauiNt.Accessibility</c> assembly when the application ships it and starts
+/// its bridge: AT-SPI2 on Linux, UI Automation on Windows (<see cref="Win32GetObject"/>), NSAccessibility on macOS
+/// (<see cref="MacOS"/>), and the tree for TalkBack and VoiceOver on Android and iOS (<see cref="Mobile"/>).
 /// </summary>
 /// <remarks>
 /// The bridge assembly references MauiNt.Drawn (it reads the drawn scene's semantics), so backends reach it by
@@ -42,19 +42,22 @@ public static class PlatformAccessibility
     /// </summary>
     public static IMacAccessibility? MacOS { get; set; }
 
+    /// <summary>Android and iOS: the accessibility tree of the windows, for the backend's host view. Set by the bridge.</summary>
+    public static IMobileAccessibility? Mobile { get; set; }
+
     /// <summary>
     /// Gets or sets the page of the browser backend: what the ARIA bridge writes the accessible elements to. Null on the
     /// other backends.
     /// </summary>
     public static IPageAccessibility? Page { get; set; }
 
-    /// <summary>Gets whether desktop accessibility is turned off by the application or the environment.</summary>
+    /// <summary>Gets whether accessibility is turned off by the application or the environment.</summary>
     public static bool IsDisabled =>
         (AppContext.TryGetSwitch(AssemblyName, out bool enabled) && !enabled)
         || Environment.GetEnvironmentVariable("MAUINT_ACCESSIBILITY") is "0" or "false" or "off";
 
     /// <summary>
-    /// Starts the desktop accessibility bridge once (UI thread). Does nothing when it is turned off or the
+    /// Starts the accessibility bridge once (UI thread). Does nothing when it is turned off or the
     /// application does not ship <c>MauiNt.Accessibility</c>; never throws.
     /// </summary>
     public static void EnsureDesktopBridge()

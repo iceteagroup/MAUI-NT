@@ -130,6 +130,12 @@ public readonly record struct MgVirtualSemantic(MgSemanticRole Role, string Labe
 
 	public string? Hint { get; init; }
 
+	/// <summary>A slider's or progress bar's range and value; a slider steps with <see cref="MgView.OnVirtualSemanticSetValue"/>.</summary>
+	public MgSemanticRange? Range { get; init; }
+
+	/// <summary>Extra named actions, run by <see cref="MgView.OnVirtualSemanticCustomAction"/>; null for none.</summary>
+	public IReadOnlyList<MgSemanticCustomAction>? CustomActions { get; init; }
+
 	/// <summary>The part the keyboard is on inside the focused view (the highlighted entry of an open menu or picker list).</summary>
 	public bool IsFocused { get; init; }
 }
@@ -370,7 +376,10 @@ public static class MgAccessibility
 				Source = view,
 				ParentId = ownerId,
 				VirtualIndex = x.i,
+				Range = x.v.Range,
+				CustomActions = x.v.CustomActions ?? [],
 				Capabilities = (VirtualActivates(x.v.Role) ? MgSemanticCapabilities.Activate : MgSemanticCapabilities.None)
+					| (x.v is { Role: MgSemanticRole.Slider, Range: not null } ? MgSemanticCapabilities.Increment | MgSemanticCapabilities.Decrement : MgSemanticCapabilities.None)
 					| (x.v.Expanded is not null ? MgSemanticCapabilities.ExpandCollapse : MgSemanticCapabilities.None)
 					| scrollCapability,
 				IsOffscreen = x.placed!.Value.Offscreen,
@@ -426,7 +435,7 @@ public static class MgAccessibility
 	}
 
 	static bool VirtualActivates(MgSemanticRole role)
-		=> role is not (MgSemanticRole.Text or MgSemanticRole.Header or MgSemanticRole.Image) && !IsContainer(role);
+		=> role is not (MgSemanticRole.Text or MgSemanticRole.Header or MgSemanticRole.Image or MgSemanticRole.Slider or MgSemanticRole.ProgressBar) && !IsContainer(role);
 
 	/// <summary>The role the view reads as, or null when it isn't a node of its own (its children may still be).</summary>
 	static MgSemanticRole? EffectiveRole(MgView view, Rect window)
@@ -482,7 +491,7 @@ public static class MgAccessibility
 			return true;
 		var parts = new List<MgVirtualSemantic>();
 		view.AddVirtualSemantics(parts);
-		return parts.Any(p => VirtualActivates(p.Role));
+		return parts.Any(p => VirtualActivates(p.Role) || p.Role == MgSemanticRole.Slider || p.CustomActions is { Count: > 0 });
 	}
 
 	/// <summary>The texts inside a merging view, in reading order, joined by ", ".</summary>
@@ -685,6 +694,8 @@ public static class MgAccessibility
 				MgSemanticAction.Activate => ActivatePart(root, view, part),
 				MgSemanticAction.Expand => PartExpanded(view, part) != true && ActivatePart(root, view, part),
 				MgSemanticAction.Collapse => PartExpanded(view, part) == true && ActivatePart(root, view, part),
+				MgSemanticAction.Increment => AdjustPart(view, part, 1),
+				MgSemanticAction.Decrement => AdjustPart(view, part, -1),
 				MgSemanticAction.ShowOnScreen => ShowOnScreen(view),
 				_ => false,
 			};
@@ -718,8 +729,10 @@ public static class MgAccessibility
 	public static bool PerformCustomAction(MgRoot root, string id, int actionId)
 	{
 		var (view, part) = Find(root, id);
-		if (view is null || part >= 0 || !view.IsEffectivelyEnabled)
+		if (view is null || !view.IsEffectivelyEnabled)
 			return false;
+		if (part >= 0)
+			return view.OnVirtualSemanticCustomAction(part, actionId);
 		var actions = CustomActions(view, MergesDescendants(view) && !HasInteractiveDescendant(view));
 		return actionId >= 0 && actionId < actions.Count && actions[actionId].Invoke();
 	}
@@ -771,6 +784,21 @@ public static class MgAccessibility
 		var parts = new List<MgVirtualSemantic>();
 		view.AddVirtualSemantics(parts);
 		return part < parts.Count ? parts[part].Expanded : null;
+	}
+
+	static bool AdjustPart(MgView view, int part, int steps)
+	{
+		var parts = new List<MgVirtualSemantic>();
+		view.AddVirtualSemantics(parts);
+		return part < parts.Count && parts[part] is { Enabled: true, Range: { } range } && Stepped(range, steps) is { } target && view.OnVirtualSemanticSetValue(part, target);
+	}
+
+	/// <summary>The value <paramref name="steps"/> steps on (the range's step, else a twentieth of it), or null at the end of the range.</summary>
+	internal static double? Stepped(MgSemanticRange range, int steps)
+	{
+		var step = range.Step > 0 ? range.Step : (range.Maximum - range.Minimum) / 20;
+		var target = Math.Clamp(range.Current + steps * step, Math.Min(range.Minimum, range.Maximum), Math.Max(range.Minimum, range.Maximum));
+		return target.Equals(range.Current) ? null : target;
 	}
 
 	static bool ActivatePart(MgRoot root, MgView view, int part)
@@ -826,11 +854,7 @@ public static class MgAccessibility
 	static bool Adjust(MgView view, int steps)
 	{
 		if (view.SemanticRange is { } range)
-		{
-			var step = range.Step > 0 ? range.Step : (range.Maximum - range.Minimum) / 20;
-			var target = Math.Clamp(range.Current + steps * step, Math.Min(range.Minimum, range.Maximum), Math.Max(range.Minimum, range.Maximum));
-			return !target.Equals(range.Current) && view.SemanticSetValue(target);
-		}
+			return Stepped(range, steps) is { } target && view.SemanticSetValue(target);
 		var key = steps > 0 ? "ArrowUp" : "ArrowDown";
 		var e = new MgKeyEventArgs(key, MgKeyModifiers.None);
 		view.RaiseKeyDown(e);

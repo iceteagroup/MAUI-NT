@@ -7,6 +7,7 @@ using MauiNt.Automation;
 using Microsoft.Maui;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.MauiGraphics;
 
 namespace MauiNt.Modern;
 
@@ -41,7 +42,16 @@ public class NumericUpDown : ContentView, IAutomationActions
 		grid.Add(_entry, 0);
 		grid.Add(_buttons, 1);
 		Content = grid;
+		// The field is what a screen reader reads: it takes the control's name, the frame around it has none.
+		MgSemanticProperties.SetRole(this, MgSemanticRole.None);
 		ShowValue();
+	}
+
+	protected override void OnPropertyChanged(string? propertyName = null)
+	{
+		base.OnPropertyChanged(propertyName);
+		if (propertyName == SemanticProperties.DescriptionProperty.PropertyName && _entry is not null)
+			SemanticProperties.SetDescription(_entry, SemanticProperties.GetDescription(this));
 	}
 
 	/// <summary>Gets or sets the value.</summary>
@@ -137,6 +147,16 @@ public class NumericUpDown : ContentView, IAutomationActions
 	sealed class StepButtons(NumericUpDown owner) : ModernView
 	{
 		protected override Size MeasureContent(double widthConstraint, double heightConstraint) => new(72, 36);
+
+		private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group);
+
+		private protected override bool HasStops => true;
+
+		private protected override void DescribeParts(ModernParts parts)
+		{
+			parts.Add(MgSemanticRole.Button, ModernText.Decrease, "down", enabled: owner.Value > owner.Minimum);
+			parts.Add(MgSemanticRole.Button, ModernText.Increase, "up", enabled: owner.Value < owner.Maximum);
+		}
 
 		protected override void Draw(ICanvas canvas, RectF bounds)
 		{
