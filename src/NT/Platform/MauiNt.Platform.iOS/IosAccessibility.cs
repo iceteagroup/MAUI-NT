@@ -224,7 +224,7 @@ internal sealed class IosAccessibilityElement : UIAccessibilityElement
         if (!_customActions.SequenceEqual(node.CustomActions))
         {
             _customActions = node.CustomActions;
-            AccessibilityCustomActions = node.CustomActions.Select((name, i) => new UIAccessibilityCustomAction(name, new Func<UIAccessibilityCustomAction, bool>(_ => _owner.Bridge?.PerformCustomAction(_node.Id, i) == true))).ToArray();
+            AccessibilityCustomActions = node.CustomActions.Select((name, i) => new UIAccessibilityCustomAction(name, new UIAccessibilityCustomActionHandler(_ => _owner.Bridge?.PerformCustomAction(_node.Id, i) == true))).ToArray();
         }
 
         if (field && !node.IsPassword)
