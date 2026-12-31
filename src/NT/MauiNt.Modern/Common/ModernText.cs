@@ -39,6 +39,7 @@ internal static class ModernText
 	internal const string Opacity = "Opacity";
 	internal const string Chart = "Chart";
 	internal const string SeriesSummary = "{0} values from {1} to {2}, lowest {3}, highest {4}";
+	internal const string MonthSummary = "{0}: {1} days, total {2}, highest {3}";
 	internal const string Map = "Map";
 	internal const string Places = "{0} places: {1}";
 	internal const string ZoomIn = "Zoom in";
@@ -50,6 +51,12 @@ internal static class ModernText
 	internal const string FieldChanged = "{0}: {1}, was {2}";
 	internal const string FieldUnchanged = "{0}: {1}";
 	internal const string RevertField = "Revert {0}";
+	internal const string MoveTo = "Move to {0}";
+	internal const string DayEarlier = "Move one day earlier";
+	internal const string DayLater = "Move one day later";
+	internal const string WeekEarlier = "Move one week earlier";
+	internal const string WeekLater = "Move one week later";
+	internal const string FreeHour = "{0}, free";
 	internal const string Suggestions = "Suggestions";
 	internal const string FilterField = "Field";
 	internal const string FilterOperator = "Operator";

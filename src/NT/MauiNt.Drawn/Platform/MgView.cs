@@ -216,6 +216,9 @@ public class MgView
 	/// <summary>Sets the value of the part <paramref name="index"/> of <see cref="AddVirtualSemantics"/>, a slider with a <see cref="MgVirtualSemantic.Range"/>.</summary>
 	protected internal virtual bool OnVirtualSemanticSetValue(int index, double value) => false;
 
+	/// <summary>Runs one of the <see cref="MgVirtualSemantic.CustomActions"/> of the part <paramref name="index"/>, by its id.</summary>
+	protected internal virtual bool OnVirtualSemanticCustomAction(int index, int id) => false;
+
 	// Optional semantics that bridges with richer models (TalkBack, VoiceOver, UIA) read and act on; see MgSemanticActions.
 
 	/// <summary>A slider's or progress bar's range and position (TalkBack RangeInfo, VoiceOver adjustable).</summary>

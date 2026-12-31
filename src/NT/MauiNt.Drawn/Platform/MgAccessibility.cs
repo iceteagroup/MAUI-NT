@@ -133,6 +133,9 @@ public readonly record struct MgVirtualSemantic(MgSemanticRole Role, string Labe
 	/// <summary>A slider's or progress bar's range and value; a slider steps with <see cref="MgView.OnVirtualSemanticSetValue"/>.</summary>
 	public MgSemanticRange? Range { get; init; }
 
+	/// <summary>Extra named actions, run by <see cref="MgView.OnVirtualSemanticCustomAction"/>; null for none.</summary>
+	public IReadOnlyList<MgSemanticCustomAction>? CustomActions { get; init; }
+
 	/// <summary>The part the keyboard is on inside the focused view (the highlighted entry of an open menu or picker list).</summary>
 	public bool IsFocused { get; init; }
 }
@@ -374,6 +377,7 @@ public static class MgAccessibility
 				ParentId = ownerId,
 				VirtualIndex = x.i,
 				Range = x.v.Range,
+				CustomActions = x.v.CustomActions ?? [],
 				Capabilities = (VirtualActivates(x.v.Role) ? MgSemanticCapabilities.Activate : MgSemanticCapabilities.None)
 					| (x.v is { Role: MgSemanticRole.Slider, Range: not null } ? MgSemanticCapabilities.Increment | MgSemanticCapabilities.Decrement : MgSemanticCapabilities.None)
 					| (x.v.Expanded is not null ? MgSemanticCapabilities.ExpandCollapse : MgSemanticCapabilities.None)
@@ -487,7 +491,7 @@ public static class MgAccessibility
 			return true;
 		var parts = new List<MgVirtualSemantic>();
 		view.AddVirtualSemantics(parts);
-		return parts.Any(p => VirtualActivates(p.Role) || p.Role == MgSemanticRole.Slider);
+		return parts.Any(p => VirtualActivates(p.Role) || p.Role == MgSemanticRole.Slider || p.CustomActions is { Count: > 0 });
 	}
 
 	/// <summary>The texts inside a merging view, in reading order, joined by ", ".</summary>
@@ -725,8 +729,10 @@ public static class MgAccessibility
 	public static bool PerformCustomAction(MgRoot root, string id, int actionId)
 	{
 		var (view, part) = Find(root, id);
-		if (view is null || part >= 0 || !view.IsEffectivelyEnabled)
+		if (view is null || !view.IsEffectivelyEnabled)
 			return false;
+		if (part >= 0)
+			return view.OnVirtualSemanticCustomAction(part, actionId);
 		var actions = CustomActions(view, MergesDescendants(view) && !HasInteractiveDescendant(view));
 		return actionId >= 0 && actionId < actions.Count && actions[actionId].Invoke();
 	}

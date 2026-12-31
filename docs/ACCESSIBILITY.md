@@ -35,7 +35,8 @@ The controls of `MauiNt.Modern` (docs/MODERN.md) draw themselves, so each says w
 - A segmented button is a group of radio buttons, a chip group radio buttons or check boxes, a gauge or a meter a progress bar
   with its text, a rating a slider, a color picker four sliders (saturation, brightness, hue, opacity) and its presets.
 - A chart is a list with one item per category ("Jan: North 4, South 1"); above 60 categories each series is summed up
-  instead. A sparkline is summed up too, and a heatmap lists the days that have a value.
+  instead. A sparkline is summed up too, and a heatmap lists the days that
+  have a value, or the months when there are more than 31 such days and no handler for a click on one.
 - The board, the schedule, the Gantt and org charts, the timeline, the approval trail, the steps and the comparison read as
   headings, items and buttons. An item that only informs is a text; one whose click the application handles can be activated.
 - A toast is spoken as it appears, and an info bar when its text changes while it is up.
@@ -44,8 +45,14 @@ The controls of `MauiNt.Modern` (docs/MODERN.md) draw themselves, so each says w
 your own (a subclass of `ModernView`, a `GraphicsView`) has no role: describe it the same way.
 `samples/FluentMarkup/ModernSemanticsChecks.cs` (`--headless-test`) checks them, except the suggestion list.
 
-Not yet: moving a card or a bar without dragging it, creating an appointment in an empty hour of the schedule, and reaching the
-parts with the Tab key. (The `CalendarView`, the `DateRangePicker`, the chat box and the formatted text have the keyboard.)
+Each control whose parts react to a click is one stop of the Tab key. Inside it the arrow keys go to the part in their direction
+(and select it, among radio buttons), `Home` and `End` to the first and the last one, `Enter` and the space bar click it. On a
+rating, and to the side on a slider of the color picker, the arrow keys set the value.
+
+What a drag does works without one: on a card of the board, Ctrl (Command on macOS) and Left or Right move it to the next column,
+on a task of the Gantt chart by a day. Screen readers with custom actions (Orca, VoiceOver, TalkBack) offer to move a card to any
+column, and a task by a day or a week. When the application handles `SchedulerView.SlotClicked`, the free hours of the schedule
+are buttons.
 
 ## Linux: AT-SPI2
 

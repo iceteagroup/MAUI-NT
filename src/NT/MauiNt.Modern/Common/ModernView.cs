@@ -52,7 +52,10 @@ public abstract partial class ModernView : GraphicsView, IDrawable
 				return;
 			}
 			if (e.IsInsideBounds && part == pressed)
+			{
+				_clickedAt = point;
 				OnClicked(point, part);
+			}
 			Invalidate();
 		};
 		CancelInteraction += (_, _) =>

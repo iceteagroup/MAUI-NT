@@ -19,11 +19,129 @@ static class ModernSemanticsChecks
 		try
 		{
 			RunAll(app, check);
+			RunKeyboard(app, check);
 		}
 		finally
 		{
 			CultureInfo.CurrentCulture = culture;
 		}
+	}
+
+	/// <summary>The keyboard inside the drawn controls, and what a drag does without one.</summary>
+	static void RunKeyboard(HeadlessApp app, Action<string, bool> check)
+	{
+		var before = new Entry();
+		var segmented = new SegmentedButton { Segments = { new Segment { Text = "Day" }, new Segment { Text = "Week" }, new Segment { Text = "Month" } }, SelectedIndex = 1 };
+		var plain = new ChipLabel { Text = "Beta" };
+		var chips = new ChipGroup { ItemsSource = new List<string> { "Red", "Green" }, SelectionMode = ChipSelectionMode.Multiple };
+		var rating = new RatingControl { Value = 3 };
+		var color = new ColorPicker { Color = Colors.Red };
+		var clicked = 0;
+		var kpi = new KpiPanel { Title = "Revenue" };
+		kpi.Clicked += (_, _) => clicked++;
+		var card = new KanbanCard { Title = "Docs", Column = "todo" };
+		var kanban = new KanbanBoard
+		{
+			HeightRequest = 260,
+			Columns = { new KanbanColumn { Key = "todo", Title = "To do" }, new KanbanColumn { Key = "doing", Title = "Doing" }, new KanbanColumn { Key = "done", Title = "Done" } },
+			Cards = { card, new KanbanCard { Title = "Tests", Column = "todo" }, new KanbanCard { Title = "Plan", Column = "doing" } },
+		};
+		var task = new GanttTask { Title = "Design", Start = s_day, End = s_day.AddDays(2) };
+		var gantt = new GanttView { Tasks = { task, new GanttTask { Title = "Build", Start = s_day, End = s_day } } };
+		DateTime? slot = null;
+		var scheduler = new SchedulerView { Date = s_day, Mode = SchedulerViewMode.Day, FirstHour = 9, LastHour = 12, Events = { new SchedulerEvent { Subject = "Review", Start = s_day.AddHours(10), End = s_day.AddHours(11) } } };
+		scheduler.SlotClicked += (_, e) => slot = e.Time;
+		var stack = new VerticalStackLayout { Spacing = 8, Padding = 8 };
+		foreach (var view in new View[] { before, segmented, plain, chips, rating, color, kpi, kanban, gantt, scheduler })
+			stack.Add(view);
+		var scrollView = new ScrollView { Content = stack };
+		var window = app.Show(new ContentPage { Content = scrollView });
+		app.DoEvents();
+		var root = ((MgView)segmented.Handler!.PlatformView!).Root!;
+		root.Focus((MgView)before.Handler!.PlatformView!);
+
+		void Press(params string[] keys)
+		{
+			foreach (var key in keys)
+				app.Press(key);
+			app.DoEvents();
+		}
+
+		var command = OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl";
+
+		// Where the keyboard is, as a screen reader hears it.
+		string Focus() => MgAccessibility.Collect(root, new MgSemanticsOptions()).LastOrDefault(n => n.IsFocused)?.Label ?? "";
+
+		Press("Tab");
+		check("Tab goes to the selected segment", Focus() == "Week");
+		Press("Right");
+		check("an arrow key selects the next segment", segmented.SelectedIndex == 2 && Focus() == "Month");
+		Press("Left", "Left");
+		check("and back", segmented.SelectedIndex == 0);
+		Press("Tab");
+		check("Tab passes a chip that only informs", Focus() == "Red");
+		Press("Right", "Space");
+		check("Space checks a chip", chips.SelectedItems is ["Green"] && Focus() == "Green");
+		Press("Tab", "Right");
+		check("the arrow keys set a rating", rating.Value == 4 && rating.IsFocused);
+		Press("Tab", "Down", "Down", "Right");
+		check("the arrow keys reach the hue and set it", Focus() == "Hue" && color.Hex != "#FF0000");
+		Press("Tab", "Enter");
+		check("Enter clicks a key figure", clicked == 1);
+
+		Press("Tab");
+		check("Tab reaches a card of a board", Focus() == "Docs");
+		check("and brings it into view", scrollView.ScrollY > 0);
+		Press("Down");
+		check("Down goes to the card below", Focus() == "Tests");
+		Press("Right");
+		check("Right goes to the next column", Focus() == "Plan");
+		Press("Home", command + "+Right");
+		check("Ctrl+Right moves a card to the next column", card.Column == "doing" && Focus() == "Docs");
+		Press(command + "+Right", command + "+Right");
+		check("and stops at the last one", card.Column == "done" && Focus() == "Docs");
+		Press(command + "+Left");
+		check("Ctrl+Left moves it back", card.Column == "doing");
+
+		MgSemanticNode Node(string label) => MgAccessibility.Collect(root, new MgSemanticsOptions()).First(n => n.Label.StartsWith(label, StringComparison.Ordinal));
+		var said = new List<string?>();
+		root.SemanticRequested += (_, e) => said.Add(e.Text);
+		using (var monitor = new MgSemanticsMonitor(root, new MgSemanticsOptions()) { IsActive = true })
+		{
+			// A bridge that read the tree between two changes hears of the second, though it undoes the first.
+			monitor.Flush();
+			var moved = new List<string?>();
+			monitor.Changed += (_, e) => moved.AddRange(e.ValueChanged.Select(n => n.Label));
+			segmented.SelectedIndex = 1;
+			monitor.Invalidate();
+			_ = monitor.Nodes;
+			segmented.SelectedIndex = 0;
+			monitor.Flush();
+			check("a change that undoes one that was read is reported", moved.Contains("Day") && moved.Contains("Week"));
+			moved.Clear();
+			monitor.Flush();
+			check("and only once", moved.Count == 0);
+		}
+		check("a screen reader offers to move a card", Node("Docs").CustomActions.Select(a => a.Label).SequenceEqual(["Move to To do", "Move to Done"]));
+		check("and moves it", MgAccessibility.PerformCustomAction(root, Node("Docs").Id, 1) && card.Column == "done" && said.Contains("Docs, Done"));
+
+		Press("Tab", command + "+Right");
+		check("Ctrl+Right moves a task a day later", task.Start == s_day.AddDays(1) && task.End == s_day.AddDays(3) && Focus().StartsWith("Design", StringComparison.Ordinal));
+		check("a screen reader moves it a week", MgAccessibility.PerformCustomAction(root, Node("Design").Id, 2) && task.Start == s_day.AddDays(-6));
+		Press("Down", "Enter");
+		check("Enter selects a task", gantt.SelectedTask?.Title == "Build");
+		kanban.AllowDrag = false;
+		app.DoEvents();
+		check("a board without dragging has no moves", Node("Docs").CustomActions.Count == 0);
+
+		Press("Tab", "Down", "Down", "Enter");
+		check("the keyboard makes an appointment in a free hour", slot == s_day.AddHours(11) && Focus() == $"{s_day.AddHours(11):t}, free");
+		check("a screen reader too", MgAccessibility.Perform(root, Node($"{s_day.AddHours(9):t}, free").Id, MgSemanticAction.Activate) && slot == s_day.AddHours(9));
+		app.Click(scheduler, scheduler.Width / 2, ((MgView)scheduler.Handler!.PlatformView!).FromRoot(Node("Review").Bounds.Center).Y);
+		check("the keyboard goes on from a click", Focus().StartsWith("Review", StringComparison.Ordinal));
+
+		Application.Current!.CloseWindow(window);
+		app.DoEvents();
 	}
 
 	static void RunAll(HeadlessApp app, Action<string, bool> check)
@@ -131,6 +249,10 @@ static class ModernSemanticsChecks
 		Reads("an empty state", empty, "Group No orders, Try another filter | Button Retry");
 		check("a screen reader clicks its action", Do(empty, "Retry") && retried == 1);
 		Reads("a heatmap", heat, "List 2/2/2026 – 4/3/2026 | Text Wednesday, March 4, 2026: 5");
+		heat.EndDate = s_day.AddDays(60);
+		heat.Data = Enumerable.Range(0, 40).ToDictionary(i => s_day.AddDays(i), i => (double)(i % 4 + 1));
+		app.DoEvents();
+		Reads("a heatmap with many days by month", heat, "List 2/2/2026 – 5/3/2026 | Text March 2026: 28 days, total 70, highest 4 | Text April 2026: 12 days, total 30, highest 4");
 		Reads("a key figure", kpi, "Text Revenue, $284k, +12.5%, vs last month");
 		Reads("a chart", chart, "List Sales | Text Jan: North 4, South 1 | Text Feb: North 6, South 2");
 		Reads("a pie", pie, "List Share | ListItem A: 1 (25%) | ListItem B: 3 (75%)");

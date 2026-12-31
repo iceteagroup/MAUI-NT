@@ -12,6 +12,8 @@ namespace MauiNt.Modern;
 
 public partial class SegmentedButton
 {
+	private protected override bool HasStops => Segments.Any(s => s.IsEnabled);
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.RadioGroup);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -52,6 +54,8 @@ public partial class MeterBar
 
 public partial class ChipLabel
 {
+	private protected override bool HasStops => Closable || IsClickable;
+
 	bool IsClickable => Clicked is not null || Command is not null;
 
 	private protected override ModernNodeInfo? Describe()
@@ -68,6 +72,8 @@ public partial class ChipLabel
 
 public partial class ChipGroup
 {
+	private protected override bool HasStops => SelectionMode != ChipSelectionMode.None || Closable;
+
 	private protected override ModernNodeInfo? Describe() => new(SelectionMode switch
 	{
 		ChipSelectionMode.Single => MgSemanticRole.RadioGroup,
@@ -105,6 +111,8 @@ public partial class Avatar
 
 public partial class AvatarGroup
 {
+	private protected override bool HasStops => ItemClicked is not null;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.List);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -135,6 +143,8 @@ public partial class Sparkline
 
 public partial class EmptyState
 {
+	private protected override bool HasStops => !string.IsNullOrEmpty(ActionText) || !string.IsNullOrEmpty(SecondaryActionText);
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group, Said(Title, Description));
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -146,13 +156,29 @@ public partial class EmptyState
 
 public partial class HeatmapCalendar
 {
+	private protected override bool HasStops => DayClicked is not null;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.List, $"{StartDate.ToString("d", CultureInfo.CurrentCulture)} – {EndDate.ToString("d", CultureInfo.CurrentCulture)}");
+
+	// More days than a listener goes through: a month is read as a whole instead, unless its days can be clicked.
+	const int MostDaysRead = 31;
 
 	// The days that have a value: a year of empty days says nothing.
 	private protected override void DescribeParts(ModernParts parts)
 	{
 		var (first, size, step) = (FirstWeek, (float)CellSize, (float)CellSize + Gap);
-		foreach (var (date, value) in (Data ?? new Dictionary<DateTime, double>()).Where(d => d.Value != 0 && d.Key.Date >= StartDate.Date && d.Key.Date <= EndDate.Date).OrderBy(d => d.Key))
+		var days = (Data ?? new Dictionary<DateTime, double>()).Where(d => d.Value != 0 && d.Key.Date >= StartDate.Date && d.Key.Date <= EndDate.Date).OrderBy(d => d.Key).ToList();
+		if (DayClicked is null && days.Count > MostDaysRead)
+		{
+			foreach (var month in days.GroupBy(d => (d.Key.Year, d.Key.Month)))
+			{
+				var (from, to) = ((month.First().Key.Date - first).Days / 7, (month.Last().Key.Date - first).Days / 7);
+				parts.Add(MgSemanticRole.Text, string.Format(CultureInfo.CurrentCulture, ModernText.MonthSummary, month.First().Key.ToString("Y", CultureInfo.CurrentCulture), month.Count(),
+					ModernTheme.Format(month.Sum(d => d.Value), null), ModernTheme.Format(month.Max(d => d.Value), null)), new RectF(LabelWidth + from * step, HeaderHeight, (to - from) * step + size, 6 * step + size));
+			}
+			return;
+		}
+		foreach (var (date, value) in days)
 		{
 			var day = (date.Date - first).Days;
 			var bounds = new RectF(LabelWidth + day / 7 * step, HeaderHeight + day % 7 * step, size, size);
@@ -171,6 +197,8 @@ public partial class KpiPanel
 
 public partial class ChartView
 {
+	private protected override bool HasStops => PointClicked is not null;
+
 	// More categories than a listener goes through: each series is read as a whole instead.
 	const int MostCategoriesRead = 60;
 
@@ -206,6 +234,8 @@ public partial class ChartView
 
 public partial class MapView
 {
+	private protected override bool HasStops => true;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group, ModernText.Map);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -224,6 +254,8 @@ public partial class MapView
 
 public partial class OrgChart
 {
+	private protected override bool HasStops => Roots.Count > 0;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.List) { Selection = MgSemanticSelectionMode.Single };
 
 	// _drawn is in reading order: a manager, then the reports.
@@ -243,6 +275,8 @@ public partial class OrgChart
 
 public partial class ColorPicker
 {
+	private protected override bool HasStops => true;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group, $"{ModernText.Color} {Hex}");
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -293,6 +327,8 @@ public partial class RatingControl
 
 public partial class DropZone
 {
+	private protected override bool HasStops => true;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -310,12 +346,15 @@ public partial class DropZone
 
 public partial class ActionCard
 {
+	bool IsClickable => IsSelectable || Command is not null || Clicked is not null;
+
+	private protected override bool HasStops => IsClickable || Actions.Any(a => a.Enabled);
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group);
 
 	private protected override void DescribeParts(ModernParts parts)
 	{
-		var clickable = IsSelectable || Command is not null || Clicked is not null;
-		parts.Add(clickable ? MgSemanticRole.Button : MgSemanticRole.Text, Said(Title, Badge, Description, Meta), "card", isChecked: IsSelectable ? IsSelected : null);
+		parts.Add(IsClickable ? MgSemanticRole.Button : MgSemanticRole.Text, Said(Title, Badge, Description, Meta), "card", isChecked: IsSelectable ? IsSelected : null);
 		for (var i = 0; i < Math.Min(Actions.Count, _buttons.Count); i++)
 		{
 			var (bounds, part) = (_buttons[i], $"action:{i}");
@@ -326,6 +365,8 @@ public partial class ActionCard
 
 public partial class ActivityTimeline
 {
+	private protected override bool HasStops => ItemClicked is not null;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.List);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -337,6 +378,8 @@ public partial class ActivityTimeline
 
 public partial class ApprovalTrail
 {
+	private protected override bool HasStops => StepClicked is not null || (ShowActions && Pending is not null);
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.List);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -355,6 +398,8 @@ public partial class ApprovalTrail
 
 public partial class DiffViewer
 {
+	private protected override bool HasStops => true;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group, Said(Caption, ChangesText(Compare().Count(r => r.Changed))));
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -373,6 +418,8 @@ public partial class DiffViewer
 
 public partial class GanttView
 {
+	private protected override bool HasStops => Tasks.Count > 0;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.List) { Selection = MgSemanticSelectionMode.Single };
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -385,13 +432,28 @@ public partial class GanttView
 			parts.Add(MgSemanticRole.ListItem,
 				Said(task.Title, task.Assignee, task.IsMilestone ? $"{ModernText.Milestone} {start}" : $"{start} – {end}", task.IsMilestone ? null : task.Progress.ToString("P0", CultureInfo.CurrentCulture)),
 				ListWidth > 0 ? $"row:{i}" : $"bar:{i}", selected: task == SelectedTask,
-				hint: after.Count == 0 ? null : string.Format(CultureInfo.CurrentCulture, ModernText.After, string.Join(", ", after)));
+				hint: after.Count == 0 ? null : string.Format(CultureInfo.CurrentCulture, ModernText.After, string.Join(", ", after)),
+				key: task, actions: !AllowDrag ? null :
+				[
+					new(ModernText.DayEarlier, () => MoveBy(-1), "ArrowLeft"),
+					new(ModernText.DayLater, () => MoveBy(1), "ArrowRight"),
+					new(ModernText.WeekEarlier, () => MoveBy(-7)),
+					new(ModernText.WeekLater, () => MoveBy(7)),
+				]);
+
+			void MoveBy(int days)
+			{
+				MoveTask(task, days);
+				SemanticScreenReader.Announce(Said(task.Title, task.Start.ToString("D", CultureInfo.CurrentCulture)));
+			}
 		}
 	}
 }
 
 public partial class KanbanBoard
 {
+	private protected override bool HasStops => Cards.Count > 0 && (AllowDrag || CardClicked is not null);
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -404,13 +466,32 @@ public partial class KanbanBoard
 			var count = Columns[i].Limit > 0 ? $"{cards.Count}/{Columns[i].Limit}" : cards.Count.ToString(CultureInfo.CurrentCulture);
 			parts.Add(MgSemanticRole.Header, Said(Columns[i].Title, count), new RectF(bounds.X, bounds.Y, bounds.Width, HeaderHeight));
 			foreach (var card in cards)
-				parts.Add(CardClicked is null ? MgSemanticRole.Text : MgSemanticRole.Button, Said(card.Title, card.Text, card.Tag, card.Assignee), $"card:{Cards.IndexOf(card)}");
+				parts.Add(CardClicked is null ? MgSemanticRole.Text : MgSemanticRole.Button, Said(card.Title, card.Text, card.Tag, card.Assignee), $"card:{Cards.IndexOf(card)}", key: card, actions: AllowDrag ? Moves(card, i) : null);
 		}
+	}
+
+	// What dragging does, for who doesn't drag: to every other column, with the arrow keys to those beside it.
+	List<ModernPartAction> Moves(KanbanCard card, int from)
+	{
+		var moves = new List<ModernPartAction>();
+		for (var i = 0; i < Columns.Count; i++)
+		{
+			var column = Columns[i];
+			if (i != from)
+				moves.Add(new(string.Format(CultureInfo.CurrentCulture, ModernText.MoveTo, column.Title), () =>
+				{
+					Move(card, column);
+					SemanticScreenReader.Announce(Said(card.Title, column.Title));
+				}, i == from - 1 ? "ArrowLeft" : i == from + 1 ? "ArrowRight" : null));
+		}
+		return moves;
 	}
 }
 
 public partial class ProgressStepper
 {
+	private protected override bool HasStops => AllowJump || StepClicked is not null;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.List);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -422,6 +503,8 @@ public partial class ProgressStepper
 
 public partial class SchedulerView
 {
+	private protected override bool HasStops => Events.Count > 0 || SlotClicked is not null;
+
 	private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group);
 
 	private protected override void DescribeParts(ModernParts parts)
@@ -432,14 +515,31 @@ public partial class SchedulerView
 			if (PartBounds($"slot:{d}") is not { } column)
 				continue;
 			parts.Add(MgSemanticRole.Header, Said(days[d].ToString("D", CultureInfo.CurrentCulture), days[d] == DateTime.Today ? ModernText.Today : null), new RectF(column.X, column.Y - HeaderHeight, column.Width, HeaderHeight));
-			foreach (var e in Events.Where(e => e.Start.Date == days[d]).OrderBy(e => e.Start))
-				parts.Add(MgSemanticRole.Button, Said(e.Subject, $"{e.Start.ToString("t", CultureInfo.CurrentCulture)} – {e.End.ToString("t", CultureInfo.CurrentCulture)}", e.Location), $"event:{Events.IndexOf(e)}", selected: e == SelectedEvent);
+			var events = Events.Where(e => e.Start.Date == days[d] && e.End > e.Start).OrderBy(e => e.Start).ToList();
+			var free = SlotClicked is null ? [] : Enumerable.Range(0, Hours).Select(h => days[d].AddHours(FirstShown + h)).Where(h => !events.Exists(e => e.Start < h.AddHours(1) && e.End > h)).ToList();
+			var hour = (float)HourHeight;
+			foreach (var (start, item) in events.Select(e => (e.Start, Event: (SchedulerEvent?)e)).Concat(free.Select(h => (h, (SchedulerEvent?)null))).OrderBy(t => t.Item1))
+			{
+				if (item is not { } e)
+				{
+					var bounds = new RectF(column.X, column.Y + (float)(start - days[d]).TotalHours * hour - FirstShown * hour, column.Width, hour);
+					parts.Add(MgSemanticRole.Button, string.Format(CultureInfo.CurrentCulture, ModernText.FreeHour, start.ToString("t", CultureInfo.CurrentCulture)), bounds, () =>
+					{
+						SelectedEvent = null;
+						SlotClicked?.Invoke(this, new SchedulerSlotEventArgs(start));
+					}, key: start);
+					continue;
+				}
+				parts.Add(MgSemanticRole.Button, Said(e.Subject, $"{e.Start.ToString("t", CultureInfo.CurrentCulture)} – {e.End.ToString("t", CultureInfo.CurrentCulture)}", e.Location), $"event:{Events.IndexOf(e)}", selected: e == SelectedEvent, key: e);
+			}
 		}
 	}
 }
 
 public partial class InfoBar
 {
+	private protected override bool HasStops => IsClosable || !string.IsNullOrEmpty(ActionText);
+
 	/// <summary>What the bar says, with its severity.</summary>
 	internal string Spoken => Said(ModernText.Severity(Severity), Title, Message);
 

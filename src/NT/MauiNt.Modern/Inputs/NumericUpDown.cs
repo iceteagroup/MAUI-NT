@@ -150,6 +150,8 @@ public class NumericUpDown : ContentView, IAutomationActions
 
 		private protected override ModernNodeInfo? Describe() => new(MgSemanticRole.Group);
 
+		private protected override bool HasStops => true;
+
 		private protected override void DescribeParts(ModernParts parts)
 		{
 			parts.Add(MgSemanticRole.Button, ModernText.Decrease, "down", enabled: owner.Value > owner.Minimum);
