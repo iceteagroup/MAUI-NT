@@ -193,7 +193,9 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
 
     public void GoForward() => Main(() => _view?.GoForward());
 
-    public Task<string> ExecuteScriptAsync(string script)
+    public Task<string> ExecuteScriptAsync(string script) => NativeWebScripts.EvaluateAsync(script, EvaluateAsync);
+
+    private Task<string> EvaluateAsync(string script)
     {
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
