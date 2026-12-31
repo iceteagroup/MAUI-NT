@@ -41,6 +41,7 @@ static class HeadlessChecks
 			app.Click("OkButton");
 			Check("Click runs the handler", app.Find<Label>("Status").Text == "Hello, Linus");
 			ToolbarThemeChecks.Run(app, Check);
+			ToolbarBadgeChecks.Run(app, Check);
 
 			try
 			{
@@ -104,6 +105,9 @@ static class HeadlessChecks
 			AnimationChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			MotionChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			RefreshSpinnerChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
@@ -120,6 +124,12 @@ static class HeadlessChecks
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			WebNavigationChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			WebCookieChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			WebPermissionChecks.Run(app, Check);
 
 		PhoneWebChecks.Run(Check);
 

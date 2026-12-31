@@ -147,6 +147,19 @@ internal sealed class WebView2Context : IPlatformWebContext
 
     private CoreWebView2CookieManager? Cookies => _views.Find(v => v.Core is not null)?.Core!.CookieManager;
 
+    // Cookies set or deleted before the first view was there: it has them before its first page.
+    private readonly List<Action> _early = new();
+
+    internal void CookiesReady()
+    {
+        foreach (Action action in _early)
+        {
+            action();
+        }
+
+        _early.Clear();
+    }
+
     public async Task<IReadOnlyList<PlatformWebCookie>> GetCookiesAsync(string? uri)
     {
         if (Cookies is not { } cookies)
@@ -198,19 +211,39 @@ internal sealed class WebView2Context : IPlatformWebContext
 
             cookies.AddOrUpdateCookie(created);
         }
+        else
+        {
+            _early.Add(() => SetCookieAsync(cookie));
+        }
 
         return Task.CompletedTask;
     }
 
     public Task DeleteCookieAsync(PlatformWebCookie cookie)
     {
-        Cookies?.DeleteCookiesWithDomainAndPath(cookie.Name, cookie.Domain, cookie.Path);
+        if (Cookies is { } cookies)
+        {
+            cookies.DeleteCookiesWithDomainAndPath(cookie.Name, cookie.Domain, cookie.Path);
+        }
+        else
+        {
+            _early.Add(() => DeleteCookieAsync(cookie));
+        }
+
         return Task.CompletedTask;
     }
 
     public Task DeleteAllCookiesAsync()
     {
-        Cookies?.DeleteAllCookies();
+        if (Cookies is { } cookies)
+        {
+            cookies.DeleteAllCookies();
+        }
+        else
+        {
+            _early.Add(() => DeleteAllCookiesAsync());
+        }
+
         return Task.CompletedTask;
     }
 
@@ -229,6 +262,7 @@ internal sealed class WebView2View : IPlatformWebView
     private readonly IPlatformWebViewClient _client;
     private readonly SynchronizationContext? _thread;
     private readonly List<Action<CoreWebView2>> _pending = new();
+    private readonly HashSet<Action<bool?>> _permissions = new();
     private readonly Dictionary<string, string> _userScripts = new();
     private readonly Dictionary<string, Task<string>> _userScriptIds = new();
     private CoreWebView2Environment? _environment;
@@ -347,6 +381,7 @@ internal sealed class WebView2View : IPlatformWebView
             _userScriptIds[script.Key] = core.AddScriptToExecuteOnDocumentCreatedAsync(script.Value);
         }
 
+        _context.CookiesReady();
         foreach (Action<CoreWebView2> action in _pending)
         {
             action(core);
@@ -637,16 +672,27 @@ internal sealed class WebView2View : IPlatformWebView
             _ => PlatformWebPermission.Unknown,
         };
         CoreWebView2Deferral deferral = e.GetDeferral();
-        _client.OnPermissionRequested(permission, e.Uri, e.IsUserInitiated, decision => OnThread(() =>
+        void Answer(bool? decision)
         {
-            e.State = decision switch
+            // Answered already, or the view is closed (Dispose).
+            if (!_permissions.Remove(Answer))
             {
-                true => CoreWebView2PermissionState.Allow,
-                false => CoreWebView2PermissionState.Deny,
-                null => CoreWebView2PermissionState.Default,
-            };
+                return;
+            }
+
+            if (decision is { } allow)
+            {
+                e.State = allow ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+
+                // The application is asked each time, as on the other systems; Edge would keep its answer for the site.
+                e.SavesInProfile = false;
+            }
+
             deferral.Complete();
-        }));
+        }
+
+        _permissions.Add(Answer);
+        _client.OnPermissionRequested(permission, e.Uri, e.IsUserInitiated, decision => OnThread(() => Answer(decision)));
     }
 
     private void OnBasicAuthenticationRequested(object? sender, CoreWebView2BasicAuthenticationRequestedEventArgs e)
@@ -677,6 +723,11 @@ internal sealed class WebView2View : IPlatformWebView
 
         _disposed = true;
         _pending.Clear();
+        foreach (Action<bool?> answer in new List<Action<bool?>>(_permissions))
+        {
+            answer(false);
+        }
+
         _context.Removed(this);
         _controller?.Close();
         _controller = null;

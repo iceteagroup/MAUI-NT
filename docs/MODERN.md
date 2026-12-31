@@ -34,6 +34,7 @@ through the host (`MauiNt`).
 | Business | `ActionCard`, `ApprovalTrail` (approve and reject the pending step), `DiffViewer` (two versions of a record, field by field, with revert), `DropZone` (files dropped from the system or picked, with type, size and count limits), `QueryBuilder` (field, operator and value rows; `Matches`, `Filter`), `MapView` (OpenStreetMap or any tile URL, pins, clusters, pan and zoom) |
 | Chat | `ChatBox` (a conversation with formatted messages, tools and controls of the application, and an input), `MarkdownView`, `HtmlView`; not in Wisej; see [below](#chatbox-markdownview-and-htmlview) |
 | Navigation | `CommandPalette` (a searchable list of commands over the window; every word must match title, category or keywords) |
+| Animation | `Motion` (CSS-style animations and transitions for any view); see [below](#motion) |
 | Common | `ModernOverlay` (shows a view over an element's window, modal or not), `SuggestionList` (the drawn list of the last two) |
 
 Every control publishes its actions and data to automation (docs/MCP.md): `maui-nt mcp invoke City set_text Mi`,
@@ -54,6 +55,84 @@ opens a page, `MAUINT_THEME=Material.Dark` picks a theme).
 ![Inputs: the command palette](images/modern/inputs.png)
 ![Business controls](images/modern/business.png)
 ![Map](images/modern/map.png)
+
+## Motion
+
+CSS-style animations for any view, pages included (`src/NT/MauiNt.Modern/Motion`), with the syntax, presets and rules of
+WPF NT's Motion. A view gets them through attached properties that take a `MotionAnimation` or a CSS-like shorthand.
+MAUI's own animations (`FadeToAsync`, `ScaleToAsync`, ...) are unchanged beside them.
+
+```xml
+<Border Motion.Enter="fade-in-up 400ms ease-out" Motion.Exit="fade-out 200ms" />  <!-- also when it is removed -->
+<Button Text="Save" Motion.Hover="pulse 600ms infinite" Motion.Press="press" />
+<Image Source="gear.png" Motion.Animation="spin 1s linear infinite" />  <!-- Motion.Trigger: Loaded -->
+<Border Motion.Transition="Opacity 200ms ease-out, BackgroundColor 150ms" />
+
+<!-- Keyframes of your own -->
+<Border Motion.TransformOrigin="0.5,1">
+  <Motion.Hover>
+    <MotionAnimation Duration="600ms" Iterations="infinite" Direction="Alternate" Easing="cubic-bezier(.2,.9,.3,1.4)">
+      <MotionKeyframe At="0" Scale="1" />
+      <MotionKeyframe At="0.5" Scale="1.06" Y="-10%" Easing="ease-out" />
+      <MotionKeyframe At="1" Scale="1" Rotate="2" />
+    </MotionAnimation>
+  </Motion.Hover>
+</Border>
+```
+
+```csharp
+MotionResult result = await card.AnimateAsync("shake");          // Completed, Stopped (or replaced) or Skipped
+await panel.AnimateAsync(MotionPresets.FadeOut.With(duration: TimeSpan.FromMilliseconds(120)));
+card.Motion().Pause(); card.Motion().Resume(); card.Motion().Seek(TimeSpan.FromMilliseconds(150)); card.Motion().Stop();
+await card.Motion().RemoveAsync();                               // plays the exit, then removes it from its parent
+
+var wiggle = new MotionAnimation { Duration = TimeSpan.FromMilliseconds(500), Easing = MotionEasing.Spring(170, 12) }
+    .Add(new MotionKeyframe(0) { X = MotionLength.Percent(-10) })
+    .Add(new MotionKeyframe(1) { X = 0 });
+MotionPresets.Register("wiggle", wiggle);                        // now "wiggle 300ms" works in XAML too
+```
+
+- **Shorthand** (CSS `animation`): `name duration easing delay iterations direction fill`, in any order; the first time is
+  the duration, the second the delay: `"pop 300ms cubic-bezier(.2,.9,.3,1.4) 100ms both"`, `"shake steps(4) 2"`,
+  `"bounce 1s spring(170, 12)"`. The name is a preset (`fadeInUp` works too), and what is left out keeps the preset's value.
+- **Easings**: `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier(...)`, `steps(...)`, `spring(stiffness, damping)`.
+  A `MotionEasing` converts to a MAUI `Easing`.
+- **When they play**: `Enter` when the view comes into a window or is shown again; `Exit` before it is hidden; `Hover`, `Press` and
+  `Focus` (the focus in it) while that lasts, then the view settles back in 150 ms; `Animation` on its `Trigger`
+  (`Loaded`, `Unloaded`, `Visible`, `Hidden`, `Hover`, `Press`, `Focus`, `Manual`).
+- **One at a time**: a new animation stops the one before. A press comes before the focus, and that before the hover; an enter or an
+  exit isn't interrupted by them.
+- **Exits**: a view whose `IsVisible` becomes false stays shown and keeps its place, without input, until its exit has played.
+  A view that is removed from its parent is gone from the layout at once, and a picture of it plays the exit where it was
+  (`Motion.ExitOnRemove="False"` turns that off).
+- **Transitions** (CSS `transition`): `property duration [easing] [delay]`, comma separated. Numbers, `Thickness`, `CornerRadius`, `Point`,
+  `Color` and solid brushes. Bindings, styles and visual states that set the property stay in place; a property with a two-way
+  binding changes at once. In a trimmed or native application, name less usual properties in code:
+  `new MotionTransition(Border.StrokeThicknessProperty, duration)`.
+- **Drawing only**: transforms and opacity apply over the view's own `TranslationX`, `Scale`, `Opacity`, ..., which keep
+  their values. Nothing is laid out, and only the area the view covers is redrawn. (A transition of `WidthRequest` or `Margin` does lay out.)
+- **Reduced motion**: when the system asks for it, enters and exits become a fade of at most 150 ms, or change at once when
+  they don't fade; hover, press, focus, attention seekers and endless animations don't play.
+  `Motion.RespectReducedMotion="False"` opts a view and what is in it out.
+
+| Group | Presets |
+| --- | --- |
+| Fades | `fade-in`, `fade-out`, `fade-in-up`, `-down`, `-left`, `-right`, `fade-out-up`, `-down`, `-left`, `-right` |
+| Slides | `slide-in-up`, `-down`, `-left`, `-right`, `slide-out-up`, `-down`, `-left`, `-right` (by the view's own size) |
+| Zooms | `zoom-in`, `zoom-out`, `pop`, `press` |
+| Attention | `pulse`, `heartbeat`, `bounce`, `shake`, `head-shake`, `wobble`, `tada`, `flash`, `jello`, `spin`, `flip-x`, `flip-y` |
+| Rotations and flips | `rotate-in`, `rotate-out`, `flip-in-x`, `flip-in-y` |
+| Windows and dialogs | `window-open`, `window-close`, `dialog-in`, `dialog-out`, `sheet-in`, `sheet-out` |
+
+Keyframes and curves follow animate.css (MIT). Frames at 0, 1/6, ..., 6/6 of the duration:
+
+![Entrances](images/modern/motion-entrances.png)
+![Attention seekers](images/modern/motion-attention.png)
+
+Different from WPF NT: 3D rotations (`RotateX`, `RotateY`, the `flip-*` presets) are drawn without perspective, there is no `Blur`, and a `Window`
+is not animated itself; its page is. A `CollectionView` reuses the views of its items, so a new item that takes over a view may not play its enter.
+
+Tests: `samples/FluentMarkup/MotionChecks.cs` (`--headless-test`).
 
 ## CalendarView and DateRangePicker
 

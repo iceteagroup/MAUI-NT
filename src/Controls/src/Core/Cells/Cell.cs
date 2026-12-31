@@ -21,6 +21,8 @@ namespace Microsoft.Maui.Controls
 
 		ObservableCollection<MenuItem> _contextActions;
 		List<MenuItem> _currentContextActions;
+		// Kept by the cell only: the proxy, which the collection holds, refers to it weakly
+		NotifyCollectionChangedEventHandler _contextActionsChanged;
 		readonly Lazy<ElementConfiguration> _elementConfiguration;
 
 		double _height = -1;
@@ -101,7 +103,8 @@ namespace Microsoft.Maui.Controls
 				if (_contextActions == null)
 				{
 					_contextActions = new ObservableCollection<MenuItem>();
-					_contextActions.CollectionChanged += OnContextActionsChanged;
+					_contextActionsChanged = OnContextActionsChanged;
+					_ = new WeakNotifyCollectionChangedProxy(_contextActions, _contextActionsChanged);
 				}
 
 				return _contextActions;

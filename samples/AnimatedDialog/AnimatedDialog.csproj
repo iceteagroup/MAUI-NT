@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A pairing dialog in the iOS dark theme whose every movement uses .NET MAUI's own animation API (Animation, TranslateToAsync,
+    FadeToAsync...), drawn by a GraphicsView and MAUI's controls.
+  -->
+  <PropertyGroup>
+    <RootNamespace>AnimatedDialog</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+</Project>

@@ -2002,10 +2002,17 @@ namespace Microsoft.Maui.Controls
 				InvalidateMeasureInternal(InvalidationTrigger.Undefined);
 		}
 
+		// MAUI NT: an exit animation keeps the view shown, and in the layout, after its IsVisible became false (MauiNt.Modern's Motion).
+		internal Func<bool> KeepsShown { get; set; }
+
 		bool UpdateEffectiveVisibility()
 		{
 			var isVisible = IsVisible && (Parent is not VisualElement parent || parent._isVisibleCumulative);
 			if (_isVisibleCumulative == isVisible)
+				return false;
+
+			// Hidden itself, not with its parent
+			if (!isVisible && KeepsShown is { } keepsShown && Parent is not VisualElement { _isVisibleCumulative: false } && keepsShown())
 				return false;
 
 			_isVisibleCumulative = isVisible;

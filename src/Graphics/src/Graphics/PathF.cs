@@ -288,7 +288,7 @@ namespace Microsoft.Maui.Graphics
 		/// <returns>The angle in degrees, or 0 if out of range.</returns>
 		public float GetArcAngle(int aIndex)
 		{
-			if (_arcAngles.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcAngles.Count)
 			{
 				return _arcAngles[aIndex];
 			}
@@ -303,7 +303,7 @@ namespace Microsoft.Maui.Graphics
 		/// <param name="aValue">New angle in degrees.</param>
 		public void SetArcAngle(int aIndex, float aValue)
 		{
-			if (_arcAngles.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcAngles.Count)
 			{
 				_arcAngles[aIndex] = aValue;
 			}
@@ -318,7 +318,7 @@ namespace Microsoft.Maui.Graphics
 		/// <returns><c>true</c> if clockwise; otherwise <c>false</c>.</returns>
 		public bool GetArcClockwise(int aIndex)
 		{
-			if (_arcClockwise.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcClockwise.Count)
 			{
 				return _arcClockwise[aIndex];
 			}
@@ -333,7 +333,7 @@ namespace Microsoft.Maui.Graphics
 		/// <param name="aValue">New clockwise value.</param>
 		public void SetArcClockwise(int aIndex, bool aValue)
 		{
-			if (_arcClockwise.Count > aIndex)
+			if (aIndex >= 0 && aIndex < _arcClockwise.Count)
 			{
 				_arcClockwise[aIndex] = aValue;
 			}
@@ -1797,10 +1797,12 @@ namespace Microsoft.Maui.Graphics
 		{
 			unchecked
 			{
-				var hashCode = (_arcAngles != null ? _arcAngles.GetHashCode() : 0);
-				hashCode = (hashCode * 397) ^ (_arcClockwise != null ? _arcClockwise.GetHashCode() : 0);
-				hashCode = (hashCode * 397) ^ (_points != null ? _points.GetHashCode() : 0);
-				hashCode = (hashCode * 397) ^ (_operations != null ? _operations.GetHashCode() : 0);
+				// Only what Equals compares exactly. It compares points and angles with a tolerance, so they can differ in equal paths.
+				var hashCode = _operations.Count;
+				foreach (var operation in _operations)
+					hashCode = (hashCode * 397) ^ (int)operation;
+				foreach (var clockwise in _arcClockwise)
+					hashCode = (hashCode * 397) ^ (clockwise ? 1 : 0);
 				return hashCode;
 			}
 		}
@@ -1969,8 +1971,16 @@ namespace Microsoft.Maui.Graphics
 						float endAngle = GetArcAngle(arcAngleIndex++);
 						var clockwise = GetArcClockwise(arcClockwiseIndex++);
 						var flattenedArcPath = FlattenArc(topLeft, bottomRight, startAngle, endAngle, clockwise, flatness);
+						// After Close, an arc starts a new figure
+						var startsFigure = i > 0 && _operations[i - 1] == PathOperation.Close;
 						foreach (var point in flattenedArcPath.Points)
-							flattenedPath.LineTo(point);
+						{
+							if (startsFigure)
+								flattenedPath.MoveTo(point);
+							else
+								flattenedPath.LineTo(point);
+							startsFigure = false;
+						}
 						break;
 					case PathOperation.Close:
 						flattenedPath.Close();

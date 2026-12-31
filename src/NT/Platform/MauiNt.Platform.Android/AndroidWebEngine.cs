@@ -66,6 +66,8 @@ internal sealed class AndroidWebContext : IPlatformWebContext
 
     public IPlatformWebView CreateView(IPlatformWebViewClient client) => new AndroidWebViewHost(this, client);
 
+    public bool KnowsCookieOrigins => false;
+
     public Task<IReadOnlyList<PlatformWebCookie>> GetCookiesAsync(string? uri)
     {
         // CookieManager reports names and values only.
@@ -703,10 +705,10 @@ internal sealed class AndroidWebViewHost : IPlatformWebView
             }
 
             string[] resources = request.GetResources() ?? Array.Empty<string>();
-            PlatformWebPermission kind = resources.Contains(PermissionRequest.ResourceVideoCapture) ? PlatformWebPermission.Camera
-                : resources.Contains(PermissionRequest.ResourceAudioCapture) ? PlatformWebPermission.Microphone
-                : PlatformWebPermission.Unknown;
-            host._client.OnPermissionRequested(kind, host.Alias.FromPage(request.Origin?.ToString() ?? ""), false, allow => host.Main(() =>
+            bool camera = resources.Contains(PermissionRequest.ResourceVideoCapture), microphone = resources.Contains(PermissionRequest.ResourceAudioCapture);
+            PlatformWebPermission[] kinds = camera && microphone ? PlatformWebPermissions.MicrophoneAndCamera
+                : new[] { camera ? PlatformWebPermission.Camera : microphone ? PlatformWebPermission.Microphone : PlatformWebPermission.Unknown };
+            PlatformWebPermissions.Ask(host._client, kinds, host.Alias.FromPage(request.Origin?.ToString() ?? ""), false, allow => host.Main(() =>
             {
                 if (allow == true)
                 {

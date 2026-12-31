@@ -61,13 +61,18 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		}
 	}
 
-	/// <summary>Creates the view's web view, or null (with the reason on the error output) when the engine can't run here.</summary>
+	/// <summary>Why the engine could not make the last web view, shown in its place; null when it did.</summary>
+	internal static string? Problem { get; private set; }
+
+	/// <summary>Creates the view's web view, or null (with the reason on the error output and in <see cref="Problem"/>) when the engine can't run here.</summary>
 	internal static T? TryCreate<T>(Func<T> create) where T : NtWebView
 	{
+		Problem = null;
 		var engine = PlatformWeb.Current;
 		if (!engine.IsAvailable(out var reason))
 		{
 			Console.Error.WriteLine($"MAUI NT: no web view ({engine.Name}): {reason}");
+			Problem = reason;
 			return null;
 		}
 		try
@@ -77,11 +82,12 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		catch (Exception ex) when (ex is PlatformNotSupportedException or DllNotFoundException or EntryPointNotFoundException)
 		{
 			Console.Error.WriteLine($"MAUI NT: no web view ({engine.Name}): {ex.Message}");
+			Problem = ex.Message;
 			return null;
 		}
 	}
 
-	static IPlatformWebContext Context(bool hybrid)
+	protected static IPlatformWebContext Context(bool hybrid)
 	{
 		if (!hybrid)
 			return s_context ??= PlatformWeb.Current.CreateContext(new PlatformWebContextOptions());
@@ -749,7 +755,35 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 		OnUi(() => View.Navigate(uri));
 	}
 
-	public void OnPermissionRequested(PlatformWebPermission permission, string uri, bool isUserInitiated, Action<bool?> decide) => decide(null);
+	/// <summary>WebView.PermissionRequested and HybridWebView.PermissionRequested; both have the values of the engines' permissions.</summary>
+	public event EventHandler<Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs>? PermissionRequested;
+
+	// (a view that is disposed raises nothing: its engine denies what is still open)
+	public void OnPermissionRequested(PlatformWebPermission permission, string uri, bool isUserInitiated, Action<bool?> decide) => OnUi(() =>
+	{
+		var args = new Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs(uri, (Microsoft.Maui.Controls.WebViewPermissionKind)(int)permission, isUserInitiated);
+		try
+		{
+			PermissionRequested?.Invoke(this, args);
+		}
+		finally
+		{
+			args.WhenComplete(() =>
+			{
+				bool? allow = args.State switch
+				{
+					Microsoft.Maui.Controls.WebViewPermissionState.Allow => true,
+					Microsoft.Maui.Controls.WebViewPermissionState.Deny => false,
+					_ => null,
+				};
+				// The deferral can be completed on another thread; the system's own views are answered on theirs.
+				if (IsUiThread)
+					decide(allow);
+				else
+					_loop.Post(() => decide(allow));
+			});
+		}
+	});
 
 	public void OnAuthenticationRequested(string uri, string realm, Action<(string UserName, string Password)?> respond) => respond(null);
 
@@ -865,6 +899,21 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 		}
 	}
 
+	NtWebCookies? _cookies;
+
+	public System.Net.CookieContainer? Cookies
+	{
+		get => _cookies?.Jar;
+		set
+		{
+			if (value != _cookies?.Jar)
+				_cookies = value is null ? null : new NtWebCookies(Context(false), value);
+		}
+	}
+
+	/// <summary>How long a page waits for an engine that doesn't answer about its cookies.</summary>
+	static readonly TimeSpan CookieWait = TimeSpan.FromSeconds(3);
+
 	public void LoadUrl(string url) => Go(WebNavigationEvent.NewPage, () => View.Navigate(url));
 
 	public void LoadHtml(string html, string? baseUrl) => Go(WebNavigationEvent.NewPage, () => View.LoadHtml(WithBase(html, baseUrl)));
@@ -886,6 +935,8 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 	void Go(WebNavigationEvent kind, Action navigate)
 	{
 		_asked = kind;
+		// (engines that take cookies at once have them for the request; the others are waited for when the navigation starts)
+		_ = _cookies?.SendAsync();
 		navigate();
 	}
 
@@ -930,9 +981,21 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 			{
 				Navigating?.Invoke(this, e);
 			}
-			finally
+			catch
 			{
 				decide(!e.Cancel);
+				throw;
+			}
+			// What the application put into WebView.Cookies, up to its Navigating handler, goes with the request.
+			if (e.Cancel || _cookies?.SendAsync() is not { IsCompleted: false } sending)
+				decide(!e.Cancel);
+			else
+				_ = DecideAfter(sending);
+
+			async Task DecideAfter(Task sending)
+			{
+				await Task.WhenAny(sending, Task.Delay(CookieWait)).ConfigureAwait(true);
+				decide(true);
 			}
 		}
 	}
@@ -950,7 +1013,20 @@ internal sealed class NtPlainWebView : NtWebView, IMgWebView
 				PlatformWebError.Timeout => WebNavigationResult.Timeout,
 				_ => WebNavigationResult.Failure,
 			};
-		Navigated?.Invoke(this, new MgWebNavigated(kind, success ? _source ?? url : url, result));
+		var address = success ? _source ?? url : url;
+		// The site's cookies are in WebView.Cookies when the application hears of the page.
+		if (success && _cookies?.ReceiveAsync(address) is { IsCompleted: false } receiving)
+			_ = RaiseAfter(receiving);
+		else
+			Raise();
+
+		void Raise() => Navigated?.Invoke(this, new MgWebNavigated(kind, address, result));
+
+		async Task RaiseAfter(Task receiving)
+		{
+			await Task.WhenAny(receiving, Task.Delay(CookieWait)).ConfigureAwait(false);
+			OnUi(Raise);
+		}
 	});
 
 	protected override void HistoryChange(bool canGoBack, bool canGoForward)

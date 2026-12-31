@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -19,7 +21,7 @@ namespace MauiNt.Platform.X11;
 /// override-redirect windows that never take the keyboard focus. Frames are put with MIT-SHM (else
 /// <c>XPutImage</c>) on the window's thread; the renderer presents from its own thread into a shared buffer.
 /// </summary>
-internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
+internal sealed unsafe class X11Window : IPlatformWindow, IPlatformGpuSurface
 {
     // _MOTIF_WM_HINTS.
     private const long MwmHintsFunctions = 1;
@@ -80,6 +82,9 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
 
     // The frame: written by the renderer (any thread) under the frame lock, put on the window's thread.
     private FrameBuffer? _frame;
+
+    // Shows the frames that the GPU holds: there is no frame in memory then (Present(Bitmap)).
+    private WindowPresenter? _presenter;
     private readonly List<FrameBuffer> _retired = new();
     private bool _framePending;
 
@@ -943,6 +948,37 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
         }
     }
 
+    /// <inheritdoc/>
+    public PresentResult Present(Bitmap frame)
+    {
+        if (_closed || !_mapped || Thread.CurrentThread != _connection.Thread)
+        {
+            return PresentResult.InMemory;
+        }
+
+        if (frame.Width != _size.Width || frame.Height != _size.Height)
+        {
+            // Drawn before the window changed size: the next frame has the right one.
+            return PresentResult.NotVisible;
+        }
+
+        _presenter ??= WindowPresenter.ForX11Window(_display, XWindow, opaque: _depth != 32);
+        PresentResult result = _presenter.TryPresent(frame);
+        if (result is PresentResult.Shown or PresentResult.NotVisible)
+        {
+            lock (_frameLock)
+            {
+                // It is older than the picture of the GPU: an expose asks for a new one.
+                _frame?.Release(_display);
+                _frame = null;
+                _framePending = false;
+                _damage.Clear();
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>Puts the latest frame (the window's thread).</summary>
     internal void PresentPendingFrame()
     {
@@ -1608,6 +1644,8 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
 
         _inputContext?.Dispose();
         _inputContext = null;
+        _presenter?.Dispose();
+        _presenter = null;
         Xlib.XDestroyWindow(_display, window);
         Xlib.XFlush(_display);
         Closed();
@@ -1621,6 +1659,8 @@ internal sealed unsafe class X11Window : IPlatformWindow, IPlatformSurface
         }
 
         _closed = true;
+        _presenter?.Dispose();
+        _presenter = null;
         _connection.Unregister(this);
         lock (_frameLock)
         {

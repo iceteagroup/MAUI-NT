@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.MauiGraphics.Text;
 
@@ -27,11 +28,17 @@ public interface IMgWebView : IMgNativeView
 	/// <summary>The process that drew the page ended, by a fault or as the system needed its memory: the view shows nothing until a page is loaded again, on some systems in a new view.</summary>
 	event EventHandler? ProcessEnded;
 
+	/// <summary>The page asks for a permission; the host reads the answer when the arguments are complete.</summary>
+	event EventHandler<Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs>? PermissionRequested;
+
 	bool CanGoBack { get; }
 	bool CanGoForward { get; }
 
 	/// <summary>The browser's user agent; null before the engine knows it. Applies from the next page on.</summary>
 	string? UserAgent { get; set; }
+
+	/// <summary>The application's cookies (WebView.Cookies), kept the same as the engine's for the pages shown; null leaves the engine's alone.</summary>
+	CookieContainer? Cookies { get; set; }
 
 	void LoadUrl(string url);
 	void LoadHtml(string html, string? baseUrl);
@@ -64,6 +71,9 @@ public interface IMgHybridWebView : IMgNativeView
 
 	/// <summary>window.HybridWebView.InvokeDotNet: a request id and its JSON body; answer with <see cref="InvokeResult"/>.</summary>
 	event EventHandler<(string Id, string Body)>? InvokeDotNetRequested;
+
+	/// <summary>The page asks for a permission; the host reads the answer when the arguments are complete.</summary>
+	event EventHandler<Microsoft.Maui.Controls.WebViewPermissionRequestedEventArgs>? PermissionRequested;
 
 	/// <summary>Shows a page of the app's files; completes when it loaded or failed.</summary>
 	Task LoadAsync(string pageUrl);
@@ -188,6 +198,9 @@ public interface IMgNativeViews
 {
 	IMgWebView? CreateWebView();
 	IMgHybridWebView? CreateHybridWebView();
+
+	/// <summary>Why the last web view could not be made, for the view to show in its place; null when the host has nothing to say.</summary>
+	string? WebViewProblem => null;
 }
 
 /// <summary>

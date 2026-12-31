@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Threading;
 using MauiNt.Platform.Wayland.Native;
 using MauiNt.Platform.Windowing;
@@ -24,7 +26,7 @@ namespace MauiNt.Platform.Wayland;
 /// the toolkit asked for (so that popups, placed relative to it, land where the toolkit computed them), and a popup's is its owner's
 /// plus the offset the compositor configured.
 /// </remarks>
-internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
+internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformGpuSurface
 {
     private const int MaxBuffers = 6;
     private const int FrameCallbackTimeout = 100;
@@ -98,6 +100,9 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
 
     // The frame the renderer presented and the window's thread has not committed yet (frame lock).
     private WaylandBuffer? _pending;
+
+    // Shows the frames that the GPU holds: there are no buffers then (Present(Bitmap)).
+    private WindowPresenter? _presenter;
     private int _repositionToken;
 
     internal WaylandWindow(WaylandConnection connection, PlatformWindowOptions options, IPlatformWindowClient client)
@@ -603,6 +608,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
             seat.Captured = null;
         }
 
+        StopGpu();
         _connection.OnWindowUnmapped(this);
         _decorations?.Dispose();
         _decorations = null;
@@ -1448,6 +1454,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
             return;
         }
 
+        StopGpu();
         lock (_frameLock)
         {
             if (_closed || _connection.Shm is not { } shm)
@@ -1503,6 +1510,68 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
         else
         {
             _connection.Wake();
+        }
+    }
+
+    /// <inheritdoc/>
+    public PresentResult Present(Bitmap frame)
+    {
+        if (_closed || _surface is null || !_configured || Thread.CurrentThread != _connection.Thread)
+        {
+            return PresentResult.InMemory;
+        }
+
+        if (_viewport is null && (frame.Width % BufferScale != 0 || frame.Height % BufferScale != 0))
+        {
+            // Drawn before the scale changed, as in CommitPendingFrame.
+            return PresentResult.NotVisible;
+        }
+
+        if (_presenter is null)
+        {
+            DropBuffers();
+            _presenter = WindowPresenter.ForWaylandSurface(_connection.Display, _surface.Handle, opaque: !_transparent);
+        }
+
+        // The presenter commits the surface, with this state.
+        ApplyBufferSize(frame.Width, frame.Height);
+        _decorations?.Commit();
+        PresentResult result = _presenter.TryPresent(frame);
+        if (result == PresentResult.Shown)
+        {
+            _hasAttachedBuffer = true;
+            _connection.Flush();
+        }
+
+        return result;
+    }
+
+    // The buffers start again. The presenter may have bound the surface to another way of synchronizing them.
+    private void StopGpu()
+    {
+        _presenter?.Dispose();
+        _presenter = null;
+    }
+
+    private void DropBuffers()
+    {
+        _frameCallback?.Destroy(null);
+        _frameCallback = null;
+        lock (_frameLock)
+        {
+            _frameRequestedAt = -1;
+            _pending = null;
+            _damage.Clear();
+            foreach (WaylandBuffer buffer in _buffers)
+            {
+                // Those the compositor holds go when it releases them.
+                if (!buffer.Busy)
+                {
+                    buffer.Dispose();
+                }
+            }
+
+            _buffers.Clear();
         }
     }
 
@@ -1582,12 +1651,21 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
             }
         }
 
-        // The buffer's pixels cover the surface's logical size: a viewport scales them (fractional scales), else the
-        // integer buffer scale does.
+        ApplyBufferSize(buffer.Width, buffer.Height);
+        _frameCallback?.Destroy(null);
+        _frameCallback = _surface.Create(Op.SurfaceFrame, "wl_callback", [WlArgument.NewId], OnFrameDone);
+        _decorations?.Commit();
+        _surface.Send(Op.SurfaceCommit);
+    }
+
+    // The buffer's pixels cover the surface's logical size: a viewport scales them (fractional scales), else the
+    // integer buffer scale does.
+    private void ApplyBufferSize(int width, int height)
+    {
         if (_viewport is not null)
         {
-            int w = Math.Max(1, (int)Math.Round(buffer.Width / _scale)), h = Math.Max(1, (int)Math.Round(buffer.Height / _scale));
-            if (buffer.Width == _size.Width && buffer.Height == _size.Height)
+            int w = Math.Max(1, (int)Math.Round(width / _scale)), h = Math.Max(1, (int)Math.Round(height / _scale));
+            if (width == _size.Width && height == _size.Height)
             {
                 (w, h) = (_logicalWidth, _logicalHeight);
             }
@@ -1596,13 +1674,8 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow, IPlatformSurface
         }
         else
         {
-            _surface.Send(Op.SurfaceSetBufferScale, [WlArgument.Int(BufferScale)]);
+            _surface!.Send(Op.SurfaceSetBufferScale, [WlArgument.Int(BufferScale)]);
         }
-
-        _frameCallback?.Destroy(null);
-        _frameCallback = _surface.Create(Op.SurfaceFrame, "wl_callback", [WlArgument.NewId], OnFrameDone);
-        _decorations?.Commit();
-        _surface.Send(Op.SurfaceCommit);
     }
 
     /// <summary>Draws and commits changed decorations now (a hover, a press), with the content's state as it is.</summary>
