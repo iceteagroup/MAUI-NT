@@ -343,7 +343,7 @@ internal sealed partial class ChatBoxMessageList : MarkupControl
 		}
 
 		double small = SmallSize;
-		string time = message.Time.ToString(_chat.TimeFormat ?? "t", CultureInfo.CurrentCulture);
+		string time = _chat.FormatTime(message.Time);
 		row.TimeText = ModernText.Status(message.Status) is { } status ? time + ", " + status : time;
 		Size timeSize = ModernPaint.Measure(row.TimeText, FontFamily, small);
 		if (isOwn)
