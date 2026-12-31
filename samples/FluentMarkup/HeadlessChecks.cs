@@ -202,6 +202,10 @@ static class HeadlessChecks
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			TreeViewChecks.Run(app, Check);
 
+		TreeDataGridSourceChecks.Run(Check);
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			TreeDataGridChecks.Run(app, Check);
+
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			SingleDashChecks.Run(app, Check);
 

@@ -53,8 +53,8 @@ cat > "$work/$id.nuspec" <<XML
     <authors>Gianluca Pivato, Ice Tea Group</authors>
     <owners>IceTeaGroup</owners>
     <copyright>Copyright (c) Ice Tea Group LLC</copyright>
-    <description>The larger controls of business applications for MAUI-NT. TreeView: nodes in XAML or from items, loading on demand, check boxes, search, sorting, text editing, drag and drop, templates, keyboard, touch and screen readers, with 100,000 nodes and more. Drawn, themed, on Windows, Linux, macOS, Android, iOS and in the browser.</description>
-    <summary>Larger controls for MAUI-NT applications: a tree view.</summary>
+    <description>The larger controls of business applications for MAUI-NT. TreeView: nodes in XAML or from items, loading on demand, check boxes, search, sorting, text editing, drag and drop, templates, keyboard, touch and screen readers, with 100,000 nodes and more. TreeDataGrid: a tree with columns or a flat table, with sorting, filtering, editing and moving of rows. Drawn, themed, on Windows, Linux, macOS, Android, iOS and in the browser.</description>
+    <summary>Larger controls for MAUI-NT applications: a tree view and a tree with columns.</summary>
     <license type="expression">MIT</license>
     <projectUrl>https://github.com/iceteagroup/MAUI-NT</projectUrl>
     <repository type="git" url="https://github.com/iceteagroup/MAUI-NT" />

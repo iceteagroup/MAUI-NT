@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:suite="http://schemas.iceteagroup.com/maui-nt/suite"
+             xmlns:local="clr-namespace:SuiteGallery"
+             x:Class="SuiteGallery.TablePage"
+             x:DataType="local:Plan"
+             Title="Table">
+  <Grid Padding="20" RowSpacing="12" ColumnSpacing="8" RowDefinitions="Auto,*" ColumnDefinitions="260,Auto,Auto,*">
+    <SearchBar Text="{Binding Search}" Placeholder="Name or owner" />
+    <Button Grid.Column="1" Text="Expand all" Clicked="OnExpandAll" />
+    <Button Grid.Column="2" Text="Collapse all" Clicked="OnCollapseAll" />
+    <Label Grid.Column="3" Text="{Binding Current.Name}" HorizontalOptions="End" VerticalOptions="Center" />
+
+    <Border Grid.Row="1" Grid.ColumnSpan="4" Stroke="#60808080">
+      <suite:TreeDataGrid x:Name="Projects" AutomationId="Projects"
+                          ItemsSource="{Binding Projects}" ChildrenMemberPath="Items" IsExpandedMemberPath="IsOpen"
+                          Filter="{Binding Filter, Mode=OneWay}" SelectedItem="{Binding Current}" SelectionMode="Multiple"
+                          CanUserReorderRows="True" AllowTriStateSorting="True" EmptyText="No project has this name or owner."
+                          CellFormatting="OnFormatting">
+        <suite:TreeDataGridTextColumn Header="Project" Binding="{Binding Name, x:DataType=local:WorkItem}" Width="*" MinWidth="180" />
+        <suite:TreeDataGridTextColumn Header="Owner" Binding="{Binding Owner, x:DataType=local:WorkItem}" Width="140" />
+        <suite:TreeDataGridTextColumn Header="Start" Binding="{Binding Start, StringFormat='{0:d}', x:DataType=local:WorkItem}" Width="110" />
+        <suite:TreeDataGridTextColumn Header="Cost" Binding="{Binding Cost, StringFormat='{0:C0}', x:DataType=local:WorkItem}" Width="110" TextAlignment="End" />
+        <suite:TreeDataGridTemplateColumn Header="Progress" Width="130" SortMemberPath="Progress">
+          <DataTemplate x:DataType="local:WorkItem">
+            <ProgressBar Progress="{Binding Progress}" Margin="10,0" VerticalOptions="Center" />
+          </DataTemplate>
+          <suite:TreeDataGridTemplateColumn.CellEditingTemplate>
+            <DataTemplate x:DataType="local:WorkItem">
+              <Slider Value="{Binding Progress}" Margin="4,0" VerticalOptions="Center" />
+            </DataTemplate>
+          </suite:TreeDataGridTemplateColumn.CellEditingTemplate>
+        </suite:TreeDataGridTemplateColumn>
+        <suite:TreeDataGridCheckBoxColumn Header="Approved" Binding="{Binding Approved, x:DataType=local:WorkItem}" Width="100" />
+      </suite:TreeDataGrid>
+    </Border>
+  </Grid>
+</ContentPage>

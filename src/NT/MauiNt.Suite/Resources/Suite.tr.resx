@@ -12,4 +12,9 @@
   <data name="Edit" xml:space="preserve"><value>{0} metni</value></data>
   <data name="Moved" xml:space="preserve"><value>Taşındı: {0}</value></data>
   <data name="NoText" xml:space="preserve"><value>Metinsiz düğüm</value></data>
+  <data name="Grid_Empty" xml:space="preserve"><value>Boş hücre</value></data>
+  <data name="Grid_BadValue" xml:space="preserve"><value>'{0}' burada geçerli bir değer değil</value></data>
+  <data name="Grid_Moved" xml:space="preserve"><value>{0}. satıra taşındı</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>Artan düzende sıralandı</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>Azalan düzende sıralandı</value></data>
 </root>

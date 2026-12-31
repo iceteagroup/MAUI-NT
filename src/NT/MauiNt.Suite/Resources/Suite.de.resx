@@ -12,4 +12,9 @@
   <data name="Edit" xml:space="preserve"><value>Text von {0}</value></data>
   <data name="Moved" xml:space="preserve"><value>Verschoben nach {0}</value></data>
   <data name="NoText" xml:space="preserve"><value>Knoten ohne Text</value></data>
+  <data name="Grid_Empty" xml:space="preserve"><value>Leere Zelle</value></data>
+  <data name="Grid_BadValue" xml:space="preserve"><value>„{0}“ ist hier kein gültiger Wert</value></data>
+  <data name="Grid_Moved" xml:space="preserve"><value>In Zeile {0} verschoben</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>Aufsteigend sortiert</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>Absteigend sortiert</value></data>
 </root>

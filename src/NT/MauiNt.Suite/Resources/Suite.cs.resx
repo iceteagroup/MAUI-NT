@@ -12,4 +12,9 @@
   <data name="Edit" xml:space="preserve"><value>Text: {0}</value></data>
   <data name="Moved" xml:space="preserve"><value>Přesunuto do {0}</value></data>
   <data name="NoText" xml:space="preserve"><value>Uzel bez textu</value></data>
+  <data name="Grid_Empty" xml:space="preserve"><value>Prázdná buňka</value></data>
+  <data name="Grid_BadValue" xml:space="preserve"><value>Hodnotu „{0}“ zde nelze použít</value></data>
+  <data name="Grid_Moved" xml:space="preserve"><value>Přesunuto na řádek {0}</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>Seřazeno vzestupně</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>Seřazeno sestupně</value></data>
 </root>

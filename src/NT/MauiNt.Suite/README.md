@@ -11,6 +11,7 @@ same on Windows, Linux, macOS, Android, iOS and in the browser, and follow the t
 | Control | |
 |---|---|
 | `TreeView` | Nodes written in XAML or made from items, loaded on demand, with check boxes, search, sorting, text editing and moving by drag and drop. Made for 100,000 nodes and more |
+| `TreeDataGrid` | A tree with columns or a flat table: rows with children, text, check box and template columns, sorting, filtering, selection of rows or cells, editing, moving by drag and drop. Made for 100,000 rows and more |
 
 ## Install
 
