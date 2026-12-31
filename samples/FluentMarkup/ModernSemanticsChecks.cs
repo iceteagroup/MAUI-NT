@@ -67,8 +67,6 @@ static class ModernSemanticsChecks
 			app.DoEvents();
 		}
 
-		var command = OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl";
-
 		// Where the keyboard is, as a screen reader hears it.
 		string Focus() => MgAccessibility.Collect(root, new MgSemanticsOptions()).LastOrDefault(n => n.IsFocused)?.Label ?? "";
 
@@ -96,11 +94,11 @@ static class ModernSemanticsChecks
 		check("Down goes to the card below", Focus() == "Tests");
 		Press("Right");
 		check("Right goes to the next column", Focus() == "Plan");
-		Press("Home", command + "+Right");
+		Press("Home", CommandKey.Name + "+Right");
 		check("Ctrl+Right moves a card to the next column", card.Column == "doing" && Focus() == "Docs");
-		Press(command + "+Right", command + "+Right");
+		Press(CommandKey.Name + "+Right", CommandKey.Name + "+Right");
 		check("and stops at the last one", card.Column == "done" && Focus() == "Docs");
-		Press(command + "+Left");
+		Press(CommandKey.Name + "+Left");
 		check("Ctrl+Left moves it back", card.Column == "doing");
 
 		MgSemanticNode Node(string label) => MgAccessibility.Collect(root, new MgSemanticsOptions()).First(n => n.Label.StartsWith(label, StringComparison.Ordinal));
@@ -125,7 +123,7 @@ static class ModernSemanticsChecks
 		check("a screen reader offers to move a card", Node("Docs").CustomActions.Select(a => a.Label).SequenceEqual(["Move to To do", "Move to Done"]));
 		check("and moves it", MgAccessibility.PerformCustomAction(root, Node("Docs").Id, 1) && card.Column == "done" && said.Contains("Docs, Done"));
 
-		Press("Tab", command + "+Right");
+		Press("Tab", CommandKey.Name + "+Right");
 		check("Ctrl+Right moves a task a day later", task.Start == s_day.AddDays(1) && task.End == s_day.AddDays(3) && Focus().StartsWith("Design", StringComparison.Ordinal));
 		check("a screen reader moves it a week", MgAccessibility.PerformCustomAction(root, Node("Design").Id, 2) && task.Start == s_day.AddDays(-6));
 		Press("Down", "Enter");
