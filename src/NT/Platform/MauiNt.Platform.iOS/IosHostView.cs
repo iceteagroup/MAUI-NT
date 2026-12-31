@@ -26,6 +26,7 @@ public sealed class IosHostView : UIView
     private readonly ConcurrentBag<IntPtr> _buffers = new();
     private IosPlatform? _platform;
     private IosTextInputView? _textInput;
+    private IosAccessibility? _accessibility;
     private int _bufferBytes;
     private int _nextTouchId;
     private int _topLuminance = -1;
@@ -63,11 +64,16 @@ public sealed class IosHostView : UIView
         _platform = platform;
         _textInput = new IosTextInputView(this, platform) { Frame = new CGRect(0, 0, 1, 1), Alpha = 0.02f };
         AddSubview(_textInput);
+        _accessibility ??= new IosAccessibility(this, platform);
         _keyboardShow = UIKeyboard.Notifications.ObserveWillChangeFrame((s, e) => OnKeyboardFrame(e.FrameEnd));
         _keyboardHide = UIKeyboard.Notifications.ObserveWillHide((s, e) => OnKeyboardFrame(CGRect.Empty));
     }
 
     internal IosTextInputView? TextInput => _textInput;
+
+    /// <summary>Gets the accessibility elements of the windows' content (VoiceOver, UI tests).</summary>
+    [Export("accessibilityElements")]
+    public NSArray? ContentAccessibilityElements => NSArray.FromNSObjects(_accessibility?.Elements() ?? []);
 
     // The view is the first responder when no text box has the focus: it receives the hardware keyboard's keys.
 

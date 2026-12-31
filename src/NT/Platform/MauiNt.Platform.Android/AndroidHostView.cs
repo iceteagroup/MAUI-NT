@@ -29,6 +29,7 @@ public sealed class AndroidHostView : SurfaceView, ISurfaceHolderCallback
     private volatile bool _password;
     private int _barsLuminance = -1;
     private int _navigationBarBottom;
+    private AndroidAccessibility? _accessibility;
 
     /// <summary>Initializes a new instance of the <see cref="AndroidHostView"/> class.</summary>
     public AndroidHostView(Context context)
@@ -50,8 +51,15 @@ public sealed class AndroidHostView : SurfaceView, ISurfaceHolderCallback
     internal void Attach(AndroidPlatform platform)
     {
         _platform = platform;
+        _accessibility ??= new AndroidAccessibility(this, platform);
         RequestApplyInsets();
     }
+
+    /// <summary>Another view shows the windows now (the activity was created again).</summary>
+    internal void Detach() => _accessibility?.Detach();
+
+    /// <inheritdoc/>
+    public override AccessibilityNodeProvider? AccessibilityNodeProvider => _accessibility ?? base.AccessibilityNodeProvider;
 
     /// <summary>Gets whether the soft keyboard is wanted (a text box has the keyboard focus).</summary>
     public bool TextInputActive => _textInput;
@@ -345,6 +353,12 @@ public sealed class AndroidHostView : SurfaceView, ISurfaceHolderCallback
         if (e is not null && _platform is { } platform && PenInput.IsPen(e))
         {
             platform.Pen.OnMotion(e);
+            return true;
+        }
+
+        // Explore by touch.
+        if (e is not null && _accessibility?.OnHover(e) == true)
+        {
             return true;
         }
 

@@ -1,16 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
   <!--
-    MAUI NT's desktop accessibility (docs/ACCESSIBILITY.md): connects the drawn scene's semantics (MgSemanticsMonitor)
+    MAUI NT's accessibility (docs/ACCESSIBILITY.md): connects the drawn scene's semantics (MgSemanticsMonitor)
     to the system's screen readers. Linux: AT-SPI2, with the platform layer's own D-Bus client (no native dependency).
     Windows: UI Automation providers, as source-generated COM (trimming- and NativeAOT-safe).
-    The desktop backends load it by name (PlatformAccessibility.EnsureDesktopBridge).
+    macOS: NSAccessibility elements, through the macOS backend's Objective-C runtime (compiled in below).
+    Android and iOS: the tree that those backends give to TalkBack and VoiceOver.
+    The backends load it by name (PlatformAccessibility.EnsureDesktopBridge).
   -->
   <PropertyGroup>
     <AssemblyName>MauiNt.Accessibility</AssemblyName>
     <RootNamespace>MauiNt.Accessibility</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);MAUINT_ACCESSIBILITY</DefineConstants>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Platform\MauiNt.Platform.MacOS\Native\ObjC.cs" Link="MacOS\Native\ObjC.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MauiNt.Drawn\MauiNt.Drawn.csproj" />
     <ProjectReference Include="..\Platform\MauiNt.Platform\MauiNt.Platform.csproj" />

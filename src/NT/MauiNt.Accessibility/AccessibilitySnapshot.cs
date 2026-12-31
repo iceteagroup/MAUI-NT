@@ -79,12 +79,12 @@ internal sealed class AccessibleWindow : IDisposable
 
 	readonly Action _changed;
 
-	public AccessibleWindow(IWindow window, MgRoot root, Action changed)
+	public AccessibleWindow(IWindow window, MgRoot root, MgSemanticsOptions options, Action changed)
 	{
 		Id = "w" + (++s_nextId).ToString(CultureInfo.InvariantCulture);
 		Window = window;
 		Root = root;
-		Monitor = new MgSemanticsMonitor(root, MgSemanticsOptions.Flat with { Delay = TimeSpan.FromMilliseconds(80) });
+		Monitor = new MgSemanticsMonitor(root, options with { Delay = TimeSpan.FromMilliseconds(80) });
 		_changed = changed;
 		root.LayoutUpdated += OnSceneChanged;
 		root.FrameRendered += OnSceneChanged;
