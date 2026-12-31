@@ -79,7 +79,7 @@ internal abstract class AccessibilityBridge : IDisposable
 	/// Something the scenes don't report changed (a window, its title): the snapshot is stale, and with event listeners
 	/// a new one is taken soon.
 	/// </summary>
-	void ScheduleRebuild()
+	protected void ScheduleRebuild()
 	{
 		_stale = true;
 		if (_rebuildScheduled || !EventsWanted)

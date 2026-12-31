@@ -57,7 +57,8 @@ the same brotli download (about 14 MB). The build takes about 5 minutes;
 
 Mouse, wheel, keyboard and IME text input (through a hidden text field, so
 mobile keyboards open), touch with pan and fling, the theme system, dialogs,
-pickers and popups.
+pickers and popups, and screen readers through ARIA elements
+([ACCESSIBILITY.md](ACCESSIBILITY.md#browser-aria)).
 MAUI Essentials use the same managed implementations as the desktop (see
 [DEVICE.md](DEVICE.md)); features the browser sandbox does not allow report
 `FeatureNotSupportedException`. Browser-specific Essentials (Web clipboard,

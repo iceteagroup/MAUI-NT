@@ -58,6 +58,15 @@ public static class BrowserApplication
     /// </summary>
     public static string? ExitUrl { get; set; }
 
+    /// <summary>
+    /// Gets or sets when the page serves assistive technologies (screen readers) with ARIA elements over the drawn
+    /// windows: when the user turns it on (<see cref="BrowserAccessibilityMode.OnRequest"/>, the default), always or
+    /// never. Set it before <see cref="Run(Action)"/> or <see cref="RunAsync(Func{Task})"/>; the environment variable
+    /// <c>MAUINT_ACCESSIBILITY=0</c> (a page's <c>?env.MAUINT_ACCESSIBILITY=0</c>) and the AppContext switch
+    /// <c>MauiNt.Accessibility</c> turn it off, as on the desktop. docs/ACCESSIBILITY.md, "Browser".
+    /// </summary>
+    public static BrowserAccessibilityMode Accessibility { get; set; } = BrowserAccessibilityMode.OnRequest;
+
     private static bool? s_touchUserInterface = Environment.GetEnvironmentVariable("MAUINT_BROWSER_TOUCH_UI") switch
     {
         "1" => true,

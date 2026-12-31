@@ -23,7 +23,8 @@ public sealed class BrowserPlatform : IPlatform, IWindowingPlatform
 
     private const int EventPointer = 1, EventWheel = 2, EventLeave = 3, EventKey = 4, EventText = 5, EventComposition = 6,
         EventResize = 7, EventClipboard = 8, EventPageFocus = 9, EventVisibility = 10, EventWindowMove = 11, EventWindowClose = 12,
-        EventColorScheme = 13, EventTouch = 14, EventTouchUi = 15, EventWebView = 16, EventTextEdit = 17, EventTextSelect = 18, EventTextScroll = 19;
+        EventColorScheme = 13, EventTouch = 14, EventTouchUi = 15, EventWebView = 16, EventTextEdit = 17, EventTextSelect = 18, EventTextScroll = 19,
+        EventA11y = 20;
 
     private readonly List<BrowserWindow> _windows = new(); // bottom to top
     private readonly Queue<Action> _posted = new();
@@ -198,6 +199,8 @@ public sealed class BrowserPlatform : IPlatform, IWindowingPlatform
         MauiNt.Platform.Web.PageTextMirror.Register(MauiNt.Platform.Web.PageToolkit.Current, LocateTextMirror, BrowserInterop.SetTextMirror, () => BrowserApplication.IsTouchUserInterface);
         var window = new BrowserWindow(this, options, client, _nextId++);
         _windows.Add(window);
+        // ARIA: MAUI NT's bridge (MauiNt.Accessibility), once the user or the application turns accessibility on.
+        BrowserAccessibility.Instance.Start(this);
         return window;
     }
 
@@ -340,6 +343,9 @@ public sealed class BrowserPlatform : IPlatform, IWindowingPlatform
             case EventTextScroll: // x, y (CSS pixels)
                 MauiNt.Platform.Web.PageTextMirror.OnScroll(e[1], e[2]);
                 break;
+            case EventA11y: // accessibility: kind, on or window, node
+                BrowserAccessibility.Instance.OnEvent((int)e[1], (int)e[2], (int)e[3]);
+                break;
             case EventWebView: // a web view's iframe: view, kind, text, extra, ok, request (PageFrameWebEngine.OnEvent)
                 _web?.OnEvent((int)e[1], (int)e[2], Text(ref texts, (int)e[3]), Text(ref texts, (int)e[4]), (int)e[5] != 0, (int)e[6]);
                 break;
@@ -474,6 +480,9 @@ public sealed class BrowserPlatform : IPlatform, IWindowingPlatform
                 break;
         }
     }
+
+    /// <summary>The window of a window client, or null.</summary>
+    internal BrowserWindow? FindWindow(IPlatformWindowClient client) => _windows.Find(w => !w.IsDisposed && ReferenceEquals(w.Client, client));
 
     /// <summary>The page window of a window client and its CSS pixels per logical unit (<see cref="MauiNt.Platform.Web.PageTextMirror"/>).</summary>
     private bool LocateTextMirror(IPlatformWindowClient client, out int window, out double css)

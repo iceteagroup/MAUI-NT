@@ -10,7 +10,8 @@ bridge per system hands it to the screen readers.
 | Linux (X11, Wayland, SDL) | AT-SPI2 over D-Bus: Orca and every libatspi client. `src/NT/MauiNt.Accessibility/AtSpi` | works on X11 |
 | Windows | UI Automation: Narrator, NVDA, JAWS and UI test tools. `src/NT/MauiNt.Accessibility/UiAutomation` | `UiaCheck` passes on Windows 11, not yet heard with a screen reader |
 | macOS | NSAccessibility (VoiceOver) | not yet: the backend calls `PlatformAccessibility.MacOS`, nothing sets it |
-| Android, iOS, browser | TalkBack, VoiceOver, ARIA | not yet |
+| Browser | ARIA elements over the canvas of the page, on request: every screen reader the browser serves. `src/NT/MauiNt.Accessibility/Browser` | works in Chromium, not yet heard with a screen reader |
+| Android, iOS | TalkBack, VoiceOver | not yet |
 
 An application does nothing to get its system's bridge: `MauiNt` references `MauiNt.Accessibility`, and the desktop backends
 load it by name with their first window (`PlatformAccessibility.EnsureDesktopBridge`). A trimmed or Native AOT application
@@ -21,7 +22,7 @@ What an application should do is name what has no text: `SemanticProperties.Desc
 and check boxes, or `AutomationProperties.LabeledBy` with the label beside them. `MauiNt.Automation.AccessibilityAudit`
 finds the ones without (docs/TESTING.md).
 
-Both bridges are an `AccessibilityBridge`: the UI thread takes snapshots of the windows' trees, the system's threads answer
+The bridges are `AccessibilityBridge`s: the UI thread takes snapshots of the windows' trees, the system's threads answer
 from the latest and ask for a new one when the scene changed, actions and edits are queued to the UI thread, and events are
 the differences between two snapshots.
 
@@ -114,3 +115,45 @@ them. The second run covers them, except for the events, whose calls were read i
 - Text attributes other than read-only, and the Text pattern on labels.
 - Custom actions (swipe items). The day the keyboard is on in an open calendar, and the column of a time picker.
 - `SetSemanticFocus`: UI Automation has no request that moves a screen reader's cursor.
+
+## Browser: ARIA
+
+A page's window is a canvas. `AriaBridge` puts a transparent element with an ARIA role over each node, so that screen
+readers, the browser's own accessibility tree and test tools find a check box where a check box is drawn.
+
+- **Start**: a page cannot know whether a screen reader runs, and the trees cost time with every change, so by default the
+  elements are made on request. The first element of the page is a button that only assistive technologies find, "Turn on
+  accessibility"; the browser remembers the choice (`localStorage`). `BrowserApplication.Accessibility =
+  BrowserAccessibilityMode.Always` (before the application runs) turns it on from the start, `Never` leaves it out, as do
+  `MAUINT_ACCESSIBILITY=0` (`?env.MAUINT_ACCESSIBILITY=0`) and the AppContext switch. The bridge is loaded when it is
+  turned on for the first time.
+- **Elements**: `AriaMapping` maps the roles, with names, hints, values, states, headings, landmarks, and the place in a
+  set. A grid's cells get the rows ARIA wants around them. A list whose items can be selected is a `listbox`, unless its
+  items hold more than their text. `AriaDocument` sends only the elements that changed.
+- **Focus**: the element of the focused view (or the highlighted entry of an open menu or list) has the focus of the page,
+  so a screen reader follows the keyboard. The keys go to MAUI as before.
+- **Text fields**: the page's hidden text field lies over the focused Entry or Editor with its text, caret and selection
+  (what a phone uses for its selection handles, `PageTextMirror`). A password has a password field of its own; its text
+  never gets into the page.
+- **Actions**: a click of an assistive technology focuses the view and activates it; a focus moves MAUI's focus. The mouse
+  and the finger go to the canvas as before.
+- **Dialogs** are ARIA dialogs, and the page behind them is not in the tree. `SemanticScreenReader.Announce` and live
+  regions are spoken through two live regions of the page.
+
+### Checking it
+
+```
+dotnet publish samples/MauiNtGallery.Browser -c Release -p:GalleryAot=false
+node eng/NT/wasm/accessibility.js artifacts/bin/MauiNtGallery.Browser/Release/net10.0/publish/wwwroot
+```
+
+It reads what Chromium gives to assistive technologies and drives the gallery through it, with and without JavaScript
+Promise Integration (it needs Playwright).
+
+### Not yet
+
+- **Listening to it** with NVDA, JAWS, VoiceOver and TalkBack.
+- Items that aren't realized have no element. An element scrolled out of view is brought into view by a click or a focus,
+  not by reading it.
+- Custom actions (swipe items), the context menu, and `SetSemanticFocus`.
+- Applications shown through the remote backend have no elements in the page.
