@@ -14,6 +14,10 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The controls of IceTeaGroup.MAUI-NT.Suite, for TreeViewChecks.cs (docs/SUITE.md). -->
+    <ProjectReference Include="..\..\src\NT\MauiNt.Suite\MauiNt.Suite.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="MauiNt.Markup" />
     <Using Include="MauiNt.Markup.GridSize" Static="true" />
     <Using Include="MauiNt.Modern" />

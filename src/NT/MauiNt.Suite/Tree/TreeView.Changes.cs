@@ -39,6 +39,7 @@ public partial class TreeView
 	{
 		ArgumentNullException.ThrowIfNull(nodes);
 		var list = nodes.Where(n => n.TreeView == this).Distinct().ToList();
+		_current = _anchor = null;
 		Select(SelectionMode switch
 		{
 			SelectionMode.None => [],
@@ -108,7 +109,7 @@ public partial class TreeView
 			return;
 		var node = SelectedNode;
 		// A click takes the keyboard along, a selection in code too.
-		_current = null;
+		_current = _anchor = null;
 		Select(node is not null && node.TreeView == this && SelectionMode != SelectionMode.None ? [node] : []);
 	}
 
@@ -137,13 +138,15 @@ public partial class TreeView
 			}
 			return;
 		}
-		_current = null;
+		_current = _anchor = null;
 		Select(node is null || SelectionMode == SelectionMode.None ? [] : [node]);
 	}
 
 	/// <summary>The user picks a node: alone, in addition (Ctrl), or up to it (Shift).</summary>
 	internal void UserSelect(TreeNode node, bool toggle, bool extend)
 	{
+		if (extend)
+			_anchor ??= Current;
 		_current = node;
 		if (SelectionMode == SelectionMode.None || (!node.IsEnabled && !extend))
 		{

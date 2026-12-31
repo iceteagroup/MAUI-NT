@@ -99,8 +99,8 @@ public partial class TreeView
 					same.Enqueue(node);
 				}
 				var made = new List<TreeNode>();
-				foreach (var item in source ?? Array.Empty<object>())
-					made.Add(item is not null && before.TryGetValue(item, out var same) && same.TryDequeue(out var node) ? node : CreateNode(item));
+				foreach (var entry in source ?? Array.Empty<object>())
+					made.Add(entry is not null && before.TryGetValue(entry, out var same) && same.TryDequeue(out var node) ? node : CreateNode(entry));
 				if (made.Count > 0 || nodes.Count > 0)
 					nodes.ReplaceAll(made);
 			}
@@ -110,8 +110,9 @@ public partial class TreeView
 			nodes.Syncing = false;
 		}
 		// A node that was selected by its item before it was there.
-		if (SelectedItem is not null && SelectedNode is null)
-			OnSelectedItemChanged();
+		if (SelectedItem is { } item && SelectedNode is null && SelectionMode != SelectionMode.None
+			&& nodes.SelectMany(n => n.SelfAndDescendants(make: false)).FirstOrDefault(n => Equals(n.Item, item)) is { } wanted)
+			Select([wanted]);
 	}
 
 	bool TrySync(TreeNodeCollection nodes, IEnumerable? source, NotifyCollectionChangedEventArgs e)
@@ -408,7 +409,10 @@ public partial class TreeView
 			return;
 		}
 		node.Loaded = true;
-		if (items is not null)
+		if (items is not null && ItemsSource is null && items is IEnumerable<TreeNode> own and not INotifyCollectionChanged && !node.HasLoadedChildren)
+			// The application's own nodes: it can change them later.
+			node.Nodes.AddRange(own);
+		else if (items is not null)
 		{
 			node.SetSource(items);
 			node.Materialize();
@@ -423,13 +427,16 @@ public partial class TreeView
 		if (LoadChildren is null)
 			return;
 		node.Loading?.Cancel();
-		if (node.MadeNodes is { } nodes)
+		if (node.Loaded)
 		{
-			nodes.IsBound = false;
-			nodes.Clear();
+			if (node.MadeNodes is { } nodes)
+			{
+				nodes.IsBound = false;
+				nodes.Clear();
+			}
+			node.SetSource((IEnumerable?)node.GetValue(TreeNode.ChildrenSourceProperty));
+			node.Loaded = false;
 		}
-		node.SetSource(null);
-		node.Loaded = false;
 		node.LoadError = null;
 		InvalidateRows();
 	}

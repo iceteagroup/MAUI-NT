@@ -358,6 +358,7 @@ public sealed partial class TreeSurface
 
 	string _typed = "";
 	long _typedAt;
+	bool _typing;
 
 	protected override void OnKeyDown(MgKeyEventArgs e)
 	{
@@ -373,7 +374,11 @@ public sealed partial class TreeSurface
 			}
 			return;
 		}
+		_typing = false;
 		e.Handled = OnKey(e);
+		// Another key ends the word.
+		if (!_typing)
+			_typed = "";
 		if (!e.Handled)
 			return;
 		_byKeyboard = true;
@@ -474,6 +479,7 @@ public sealed partial class TreeSurface
 	{
 		if ((e.Modifiers & ~MgKeyModifiers.Shift) != MgKeyModifiers.None || StringInfo.ParseCombiningCharacters(e.Key).Length != 1 || char.IsControl(e.Key[0]))
 			return false;
+		_typing = true;
 		var now = Environment.TickCount64;
 		if (now - _typedAt >= 1000)
 			_typed = "";
