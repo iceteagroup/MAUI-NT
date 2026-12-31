@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
+  <!--
+    IceTeaGroup.MAUI-NT.Suite: the larger controls of business applications (a tree view), in a package of their own, so
+    that applications that do not use them do not carry them. It refers to MAUI NT, never the other way round
+    (eng/NT/sdk/pack-suite.sh). See README.md and docs/SUITE.md.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MauiNt.Suite</AssemblyName>
+    <RootNamespace>MauiNt.Suite</RootNamespace>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="Resources/*.resx" ManifestResourceName="$(RootNamespace).Resources.%(Filename)" GenerateSource="false" />
+    <EmbeddedResource Include="Resources/*.png" LogicalName="MauiNt.Suite.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MauiNt.Drawn\MauiNt.Drawn.csproj" />
+    <ProjectReference Include="..\MauiNt.Themes\MauiNt.Themes.csproj" />
+    <ProjectReference Include="..\MauiNt.Automation\MauiNt.Automation.csproj" />
+    <ProjectReference Include="..\MauiNt.Modern\MauiNt.Modern.csproj" />
+  </ItemGroup>
+</Project>
