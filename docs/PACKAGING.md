@@ -141,6 +141,11 @@ without `nuget-org` pushes nothing and leaves them as the run's artifact
   workflow `publish.yml`, environment `nuget`; the repository variable `NUGET_USER`
   is the nuget.org account that owns it.
 
+A release needs passing tests: run `eng/NT/test-release.sh` on Linux with everything committed and merge the record it writes
+(`eng/NT/release-tests.txt`) with the pull request. A run with `nuget-org` looks for the record of exactly this source and runs no
+tests itself, so any later change needs a new run. A manual run can go without in an emergency ("Publish without
+tests"); a tag can not. `--no-record` only runs the tests; `eng/NT/release-tests.sh` lists them.
+
 ## Trying it from a local folder
 
 ```xml
