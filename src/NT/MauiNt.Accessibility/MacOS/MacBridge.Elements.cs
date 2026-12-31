@@ -159,15 +159,16 @@ internal sealed unsafe partial class MacBridge
 	[UnmanagedCallersOnly]
 	static nint GetSubrole(nint self, nint sel) => With(self, (nint)0, (b, s, n) => StringOf(MacMapping.RoleOf(n).Subrole));
 
-	[DllImport("/System/Library/Frameworks/AppKit.framework/AppKit")]
-	static extern nint NSAccessibilityRoleDescription(nint role, nint subrole);
+	// (not a DllImport: this assembly is in iOS applications too, whose build links every framework that one names)
+	static readonly delegate* unmanaged<nint, nint, nint> s_roleDescription = (delegate* unmanaged<nint, nint, nint>)
+		NativeLibrary.GetExport(NativeLibrary.Load("/System/Library/Frameworks/AppKit.framework/AppKit"), "NSAccessibilityRoleDescription");
 
 	/// <summary>The role in the user's language, as AppKit says it.</summary>
 	[UnmanagedCallersOnly]
 	static nint GetRoleDescription(nint self, nint sel) => With(self, (nint)0, (b, s, n) =>
 	{
 		var (role, subrole) = MacMapping.RoleOf(n);
-		return NSAccessibilityRoleDescription(ObjC.NSString(role), StringOf(subrole));
+		return s_roleDescription(ObjC.NSString(role), StringOf(subrole));
 	});
 
 	[UnmanagedCallersOnly]

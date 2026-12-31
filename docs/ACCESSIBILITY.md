@@ -9,7 +9,7 @@ bridge per system hands it to the screen readers.
 |---|---|---|
 | Linux (X11, Wayland, SDL) | AT-SPI2 over D-Bus: Orca and every libatspi client. `src/NT/MauiNt.Accessibility/AtSpi` | works on X11 |
 | Windows | UI Automation: Narrator, NVDA, JAWS and UI test tools. `src/NT/MauiNt.Accessibility/UiAutomation` | `UiaCheck` passes on Windows 11, not yet heard with a screen reader |
-| macOS | NSAccessibility: VoiceOver and other clients of the accessibility API. `src/NT/MauiNt.Accessibility/MacOS` | builds, not yet run |
+| macOS | NSAccessibility: VoiceOver and other clients of the accessibility API. `src/NT/MauiNt.Accessibility/MacOS` | `AccessibilityCheck --mac` passes on macOS 27, not yet heard with a screen reader |
 | Android | A node provider: TalkBack, Switch Access and uiautomator. `src/NT/MauiNt.Accessibility/Mobile`, `AndroidAccessibility` in the backend | the tree is checked, not yet run on a device |
 | iOS | UIAccessibility: VoiceOver, Voice Control and XCUITest. `src/NT/MauiNt.Accessibility/Mobile`, `IosAccessibility` in the backend | the tree is checked, not yet run on a device |
 | Browser | ARIA | not yet |

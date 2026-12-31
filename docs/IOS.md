@@ -47,7 +47,6 @@ eng/NT/ios/compile-check.sh <the generated MauiNt.EntryPoint.g.cs for iOS> \
 
 ## Status
 
-* Type-checked on Linux (backend and gallery app code), not yet built or run on
-  macOS.
+* Type-checked on Linux (backend and gallery app code). The gallery builds on macOS and starts in the iPhone simulator.
 * VoiceOver reads and drives the drawn controls ([ACCESSIBILITY.md](ACCESSIBILITY.md)); not yet run on a device.
 * Not ported yet: multi-finger manipulations.
