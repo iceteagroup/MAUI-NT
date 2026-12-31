@@ -130,6 +130,7 @@ them. The second run covers them, except for the events, whose calls were read i
   user's language.
 - **Actions**: press, increment, decrement, show menu, cancel, scroll into view, custom actions (swipe items), and setting the
   focus, the selection, the expanded state, a number or a field's text.
+- **Alerts** are the system's own `NSAlert` unless `MAUINT_DIALOGS=Nt`, and have its accessibility.
 - **Text**: a field answers for characters, lines, ranges, the selection and the place of each on the screen, in UTF-16 units
   as AppKit counts them. A password is bullets.
 - **Notifications**: focus, values, titles, expanded, selected text and children, menus that open or close, layout changes,

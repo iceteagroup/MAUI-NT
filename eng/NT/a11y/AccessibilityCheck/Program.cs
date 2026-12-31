@@ -14,6 +14,8 @@ start.Environment["DOTNET_STARTUP_HOOKS"] = Path.Combine(AppContext.BaseDirector
 start.Environment["ACCESSIBILITYCHECK"] = args[0] == "--mac" ? "mac" : "mobile";
 if (args[0] != "--mac")
 	start.Environment["MAUINT_PLATFORM"] = "Headless";
+else
+	start.Environment["MAUINT_DIALOGS"] = "Nt"; // (the system's own alert has its own accessibility)
 using var process = Process.Start(start)!;
 if (!process.WaitForExit(90_000))
 {

@@ -82,6 +82,7 @@ internal static unsafe class MacCheck
 		OnUi(() => Print(View, 0));
 		Check(isUp && Find("AXHeading") == 0, "a dialog hides the page behind it");
 		var dialog = OnUi(() => All(View).FirstOrDefault(e => ObjC.SendBool(e, "isAccessibilityModal")));
+		ObjC.Retain(dialog); // (as a client does, so that no other element gets its address)
 		Check(dialog != 0 && Do(dialog, "accessibilityPerformCancel") && Until(() => answer.IsCompleted) && !answer.Result, "it is dismissed");
 		Check(Until(() => Find("AXHeading") != 0), "the page is back");
 		Check(Text(dialog, "accessibilityRole").Length == 0, "an element whose view is gone answers with nothing");
