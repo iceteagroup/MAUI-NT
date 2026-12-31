@@ -53,7 +53,7 @@ public sealed partial class TreeSurface
 	protected override void OnPreviewPointerPressed(MgPointerEventArgs e)
 	{
 		base.OnPreviewPointerPressed(e);
-		_tree.ContextNode = NodeAt(e.Position.Y);
+		_tree.ContextNode = NodeAt(e.GetPosition(this).Y);
 	}
 
 	protected override void OnPointerPressed(MgPointerEventArgs e)
@@ -599,7 +599,10 @@ public sealed partial class TreeSurface
 	{
 		if (action is not (MgSemanticAction.Expand or MgSemanticAction.Collapse) || !_tree.IsEnabled)
 			return false;
-		var part = SemanticParts().ElementAtOrDefault(index);
-		return part.Node is not null && _tree.UserExpand(part.Node, action == MgSemanticAction.Expand);
+		if (SemanticParts().ElementAtOrDefault(index).Node is not { } node)
+			return false;
+		// Answered also when the application keeps the node as it is: a tap instead would select or check it.
+		_tree.UserExpand(node, action == MgSemanticAction.Expand);
+		return true;
 	}
 }

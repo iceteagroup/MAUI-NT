@@ -143,6 +143,7 @@ static class TreeViewChecks
 		Click(app, tree, 0, 16);
 		check("a click on the arrow expands and doesn't select", Rows(tree) == "Animals .Birds .Cat .Dog Plants Stones" && tree.SelectedNode is null);
 		Click(app, tree, 2, 100);
+		check("and gives the tree the focus", tree.IsFocused);
 		check("a click selects", tree.SelectedNode?.Text == "Cat" && Equals(tree.SelectedItem, tree.SelectedNode) && events.SequenceEqual(["+Cat-"]));
 		Click(app, tree, 3, 100);
 		check("one at a time", Names(tree.SelectedNodes) == "Dog" && events[^1] == "+Dog-Cat");

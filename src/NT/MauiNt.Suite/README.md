@@ -10,7 +10,7 @@ same on Windows, Linux, macOS, Android, iOS and in the browser, and follow the t
 
 | Control | |
 |---|---|
-| `TreeView` | Nodes written in XAML or made from items, loaded on demand, with check boxes, search, sorting, text editing and moving by drag and drop. 100,000 nodes scroll as fast as 10 |
+| `TreeView` | Nodes written in XAML or made from items, loaded on demand, with check boxes, search, sorting, text editing and moving by drag and drop. Made for 100,000 nodes and more |
 
 ## Install
 

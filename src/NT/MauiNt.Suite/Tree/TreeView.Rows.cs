@@ -273,7 +273,6 @@ public partial class TreeView
 		// Back from a search the node that the user picked stays in view.
 		if (was is not null && IsRow(was))
 			Surface?.Reveal(was, false);
-		OnPropertyChanged(nameof(IsFiltering));
 	}
 
 	/// <summary>Asks <see cref="Filter"/> again.</summary>
