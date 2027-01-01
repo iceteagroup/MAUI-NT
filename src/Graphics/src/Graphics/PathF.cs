@@ -451,6 +451,12 @@ namespace Microsoft.Maui.Graphics
 		/// <returns>The current path.</returns>
 		public PathF InsertLineTo(PointF point, int index)
 		{
+			// The first line of an empty path starts it
+			if (OperationCount == 0)
+			{
+				return LineTo(point);
+			}
+
 			if (index == 0)
 			{
 				index = 1;
