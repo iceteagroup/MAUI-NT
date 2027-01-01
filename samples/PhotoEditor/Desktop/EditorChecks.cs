@@ -218,9 +218,10 @@ static class EditorChecks
 				return Math.Abs(pixel.R - pixel.G) < 24;
 			}
 			var glass = !Solid();
-			MgAccessibilitySettings.ReduceTransparency = true;
+			var settings = (HeadlessSystemSettings)PlatformServices.Current.SystemSettings;
+			settings.SetReduceTransparency(true);
 			var reduced = Solid();
-			MgAccessibilitySettings.ReduceTransparency = false;
+			settings.SetReduceTransparency(false);
 			MgAccessibilitySettings.IncreaseContrast = true;
 			var contrast = Solid();
 			MgAccessibilitySettings.IncreaseContrast = false;

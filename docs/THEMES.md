@@ -86,7 +86,8 @@ version.
   `MgGlass.SetMaterial(view, MgGlassMaterial.Bar)` (`Microsoft.Maui.Platform.MauiGraphics`) on a Border, a Button or a layout.
 * Text and symbols on the glass take their color from the dynamic resource `Nt.GlassForeground`, which each glass view sets
   for its content. `MgGlass.IsDark` is the same as a bindable property; `MgGlass.Appearance` fixes light or dark.
-* The surfaces are solid when `MgAccessibilitySettings.ReduceTransparency` or `IncreaseContrast` is set, and over a remote
+* The surfaces are solid when the user asks for it (macOS and iOS: Reduce transparency or Increase contrast, Windows:
+  transparency effects off, Windows and Linux: high contrast, a browser's `prefers-reduced-transparency`), and over a remote
   connection, where a picture that moves behind glass costs about twice the data. `MgGlass.PreferSolid` changes the latter.
 * Use it for what floats over the content, not for the content, and do not put glass on glass. The bars of `NavigationPage`,
   `TabbedPage` and `Shell` are beside the content, with nothing behind them, and stay solid.

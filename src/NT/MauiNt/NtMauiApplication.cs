@@ -134,14 +134,14 @@ internal abstract class NtMauiApplication : MgMauiApplication
 		try
 		{
 			ConfigureGraphics();
-			ApplyReduceMotion();
+			ApplyAccessibility();
 			// A picture that moves behind glass is sent again with the glass: twice the data of a solid bar.
 			MgGlass.PreferSolid = _platform.Name.Equals("Remote", StringComparison.OrdinalIgnoreCase);
 			StartMaui();
 			StartAutomation();
 			_platform.SystemSettings.Changed += (_, _) => _loop.Post(() =>
 			{
-				ApplyReduceMotion();
+				ApplyAccessibility();
 				SetSystemTheme(SystemTheme);
 			});
 			ScheduleSnapshot();
@@ -161,27 +161,29 @@ internal abstract class NtMauiApplication : MgMauiApplication
 		}
 	}
 
-	bool _systemReducesMotion;
+	bool _systemReducesMotion, _systemReducesTransparency;
 
 	/// <summary>
 	/// The system's animations switch (Windows' "Animation effects", Reduce motion elsewhere) for MAUI's animations and
-	/// the drawn transitions. Only a change is passed on, so what an application or the designer set stays.
+	/// the drawn transitions, and its transparency switch for glass: a high-contrast mode has solid
+	/// surfaces too. Only a change is passed on, so what an application or the designer set stays.
 	/// </summary>
-	void ApplyReduceMotion()
+	void ApplyAccessibility()
 	{
-		bool reduce;
+		bool reduce, solid;
 		try
 		{
 			reduce = _platform.SystemSettings.ReduceMotion;
+			solid = _platform.SystemSettings.ReduceTransparency || _platform.SystemSettings.HighContrast;
 		}
 		catch (Exception)
 		{
 			return;
 		}
-		if (reduce == _systemReducesMotion)
-			return;
-		_systemReducesMotion = reduce;
-		MgAccessibilitySettings.ReduceMotion = reduce;
+		if (reduce != _systemReducesMotion)
+			MgAccessibilitySettings.ReduceMotion = _systemReducesMotion = reduce;
+		if (solid != _systemReducesTransparency)
+			MgAccessibilitySettings.ReduceTransparency = _systemReducesTransparency = solid;
 	}
 
 	AppTheme SystemTheme
