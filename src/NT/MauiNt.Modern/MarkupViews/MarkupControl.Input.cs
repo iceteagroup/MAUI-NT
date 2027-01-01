@@ -520,7 +520,7 @@ public abstract partial class MarkupControl
 			_dragWord = (start, start + length);
 		}
 		else
-			_dragWord = e.ClickCount >= 3 ? ParagraphAt(hit.Text.Text, position) : (position, position);
+			_dragWord = e.ClickCount >= 3 ? ParagraphAt(hit.Text.CaretText, position) : (position, position);
 		if (!ReferenceEquals(anchorText, _anchorText))
 			SelectIn(anchorText, _dragWord.Start, 0);
 		_dragging = true;
@@ -599,7 +599,7 @@ public abstract partial class MarkupControl
 	{
 		if (_anchorText is not { } anchorText || _caretText is not { } text)
 			return;
-		var content = text.Text;
+		var content = text.CaretText;
 		var before = _caret;
 		var x = CaretBounds(text).X;
 		switch (key)
@@ -666,7 +666,7 @@ public abstract partial class MarkupControl
 	{
 		if (text.Length == 0)
 			return default;
-		var last = _caret >= text.Length || text.Text[_caret] == '\n';
+		var last = _caret >= text.Length || text.CaretText[_caret] == '\n';
 		var bounds = text.BoundsOf(last ? Math.Max(0, _caret - 1) : _caret, 1).FirstOrDefault();
 		return bounds.IsEmpty ? default : new Rect(last != IsRightToLeft ? bounds.Right : bounds.X, bounds.Y, 1, bounds.Height);
 	}

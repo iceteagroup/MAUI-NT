@@ -25,6 +25,7 @@ static class WindowChecks
 		StandardTitleBar(app, check);
 		Selection(app, check);
 		ChatSelection(app, check);
+		CodeColorsAndTags(app, check);
 		PageKeys(app, check);
 		AltShortcutInAField(app, check);
 		PageUnderOverlays(app, check);
@@ -318,6 +319,36 @@ static class WindowChecks
 		check("a drag on it selects and doesn't tap", tapped == 1 && Selected() == "A link");
 		app.Press("Escape");
 		check("Escape lets go", Selected() == "");
+	}
+
+	// The application colors code and shows its own tags in a text (docs/MODERN.md, "CodeHighlighter" and "TagHandlers").
+	static void CodeColorsAndTags(HeadlessApp app, Action<string, bool> check)
+	{
+		var (calls, made) = (new List<string>(), new List<MarkupBlock>());
+		var button = default(Button);
+		var view = new MarkdownView { Text = "Hi <mention id=\"5\">Ann</mention>, <pick id=\"7\"/> now\n\n```cs\nvar x;\n```", WidthRequest = 500, HeightRequest = 300, HorizontalOptions = LayoutOptions.Start };
+		view.CodeHighlighter = (language, code) =>
+		{
+			calls.Add(language + ":" + code);
+			return [new MarkupHighlight(0, 3, Colors.Red) { IsBold = true }];
+		};
+		view.TagHandlers["mention"] = tag => MarkupTagContent.FromText("@" + tag.Text + tag.Attributes["id"], "color: teal");
+		view.TagHandlers["pick"] = tag => MarkupTagContent.FromObject(tag.Attributes["id"]);
+		view.BlockTemplates["pick"] = block =>
+		{
+			made.Add(block);
+			return button = new Button { Text = (string?)block.Data, WidthRequest = 60, HeightRequest = 30, HorizontalOptions = LayoutOptions.Start };
+		};
+		app.Show(new ContentPage { Content = view });
+		app.DoEvents();
+		view.SelectAll();
+		check("a tag handler gives the text of a tag (" + view.SelectedText.ReplaceLineEndings("|") + ")", view.SelectedText.StartsWith("Hi @Ann5,  now") && view.SelectedText.Contains("var x;"));
+		check("the highlighter gets the language and the code", calls.Count > 0 && calls.All(c => c == "cs:var x;"));
+		check("a tag shows the control of its template, with the data of the handler", made.Count == 1 && button is { Text: "7" } && Math.Abs(button.Width - 60) < 1 && button.X > 40);
+		view.TagHandlers.Clear();
+		app.DoEvents();
+		view.SelectAll();
+		check("without a handler a tag is text", view.SelectedText.Contains("<mention id=\"5\">Ann</mention>"));
 	}
 
 	// A conversation is one text to whoever reads it: what is selected goes from one message into the next (docs/MODERN.md, "Selection").

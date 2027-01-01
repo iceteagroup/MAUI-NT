@@ -46,6 +46,9 @@ public abstract partial class MarkupControl : ContentView
 	/// <summary>Identifies the <see cref="StyleSheet"/> bindable property.</summary>
 	public static readonly BindableProperty StyleSheetProperty = Property<MarkupControl, string?>(nameof(StyleSheet), null);
 
+	/// <summary>Identifies the <see cref="CodeHighlighter"/> bindable property.</summary>
+	public static readonly BindableProperty CodeHighlighterProperty = Property<MarkupControl, Func<string, string, IEnumerable<MarkupHighlight>?>?>(nameof(CodeHighlighter), null);
+
 	/// <summary>Identifies the <see cref="TextColor"/> bindable property.</summary>
 	public static readonly BindableProperty TextColorProperty = Property<MarkupControl, Color?>(nameof(TextColor), null);
 
@@ -63,12 +66,17 @@ public abstract partial class MarkupControl : ContentView
 		_scroll.HandlerChanged += (_, _) => AttachScroll();
 		Content = _scroll;
 		BlockTemplates = new MarkupTemplateCollection();
-		BlockTemplates.CollectionChanged += (_, _) =>
-		{
-			foreach (var (text, _) in Texts)
-				text.ResetHosted();
-			UpdateView();
-		};
+		BlockTemplates.CollectionChanged += (_, _) => ResetTexts();
+		TagHandlers = new MarkupTagHandlerCollection();
+		TagHandlers.Changed += ResetTexts;
+	}
+
+	// What the application shows inside the texts changed: they are made again.
+	void ResetTexts()
+	{
+		foreach (var (text, _) in Texts)
+			text.ResetHosted();
+		UpdateView();
 	}
 
 	/// <summary>A bindable property whose changes lay out and draw the control again.</summary>
@@ -113,6 +121,20 @@ public abstract partial class MarkupControl : ContentView
 	/// </summary>
 	[Category("Appearance"), Description("Controls of the application shown inside the text, by the name of the block.")]
 	public MarkupTemplateCollection BlockTemplates { get; }
+
+	/// <summary>
+	/// Gets the functions that show tags of the application, in HTML and inside Markdown, by the name of the tag.
+	/// </summary>
+	[Browsable(false), Description("Functions that show tags of the application, by the name of the tag.")]
+	public MarkupTagHandlerCollection TagHandlers { get; }
+
+	/// <summary>
+	/// Gets or sets the function that colors code, or null. It receives the language (<c>cs</c> for <c>```cs</c>) and the
+	/// code of each code block, and returns the look of its parts, or null to leave the block as it is.
+	/// </summary>
+	/// <remarks>It is called again when the text or the theme changes, and for a block that is still growing.</remarks>
+	[Browsable(false), Description("The function that colors code blocks.")]
+	public Func<string, string, IEnumerable<MarkupHighlight>?>? CodeHighlighter { get => (Func<string, string, IEnumerable<MarkupHighlight>?>?)GetValue(CodeHighlighterProperty); set => SetValue(CodeHighlighterProperty, value); }
 
 	/// <summary>Gets or sets whether the user can select text. The default is true.</summary>
 	[Category("Behavior"), DefaultValue(true), Description("Whether the user can select and copy text.")]
@@ -223,6 +245,8 @@ public abstract partial class MarkupControl : ContentView
 		AccentColor = Fade(ThemeColor("Markdown.Accent", "#4946EE", "#8B8EF9", "Accent")),
 		SelectionColor = SelectionBackground,
 		StyleSheet = StyleSheet,
+		CodeHighlighter = CodeHighlighter,
+		TagHandlers = TagHandlers,
 		RightToLeft = IsRightToLeft,
 		ObjectNames = BlockTemplates.Names,
 	};
