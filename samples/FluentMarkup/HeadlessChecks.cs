@@ -228,6 +228,9 @@ static class HeadlessChecks
 			DashChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			CanvasResetChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			ChatBoxTimeFormatChecks.Run(app, Check);
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
