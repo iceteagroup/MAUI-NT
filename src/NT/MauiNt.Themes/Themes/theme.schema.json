@@ -2256,6 +2256,18 @@
               "pattern": "^\\s*-?(\\d+(\\.\\d*)?|\\.\\d+)(\\s*,\\s*-?(\\d+(\\.\\d*)?|\\.\\d+)){0,3}\\s*$"
             }
           ]
+        },
+        "Glass": {
+          "type": "number",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1: toolbars, panels and buttons that float over the content are of glass; 0 or unset: solid."
+        },
+        "GlassCornerRadius": {
+          "type": "number",
+          "minimum": 0
         }
       },
       "description": "Fonts, the type scale (pixels), corner radii, the focus ring, sizes and paddings."

@@ -40,6 +40,9 @@ public sealed record MgTheme
 	/// <summary>The corners of a menu and of a field's list.</summary>
 	public float PopupCornerRadius { get; init; } = 8;
 
+	/// <summary>Views that float over the content are of glass (<see cref="MgGlass"/>), not solid.</summary>
+	public bool Glass { get; init; }
+
 	/// <summary>Opacity of a disabled control.</summary>
 	public float DisabledOpacity { get; init; } = 0.38f;
 

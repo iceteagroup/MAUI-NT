@@ -5,6 +5,7 @@ using MauiNt.Platform;
 using MauiNt.Platform.Headless;
 using MauiNt.Platform.Windowing;
 using MauiNt.Testing;
+using Microsoft.Maui.Platform.MauiGraphics;
 using TinyClips.Core.Capture;
 using TinyClips.Core.Editing;
 using TinyClips.Photo;
@@ -57,6 +58,20 @@ static class EditorChecks
 			var at = canvas.Locate(x, y);
 			screen.Tap(at.X, at.Y);
 			app.DoEvents();
+		}
+		Border Bar(string button)
+		{
+			Element at = app.Find(button);
+			while (at is not Border border || MgGlass.GetMaterial(border) == MgGlassMaterial.None) at = at.Parent;
+			return (Border)at;
+		}
+		static PhotoScene Plain(System.Drawing.Color color)
+		{
+			using var picture = new System.Drawing.Bitmap(2400, 2400);
+			using (var g = System.Drawing.Graphics.FromImage(picture)) g.Clear(color);
+			using var file = new MemoryStream();
+			picture.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+			return PhotoScene.Open(PhotoAsset.Decode(file.ToArray()));
 		}
 		AnnotationSnapshot Last() => page.Scene.Layers[^1].Mark;
 
@@ -174,6 +189,65 @@ static class EditorChecks
 			var deleted = page.Scene.Layers.Length == 3;
 			app.Press("Ctrl+Z");
 			return copied && deleted && page.Scene.Layers.Length == 4;
+		});
+		check("The symbols on a glass bar are light over a dark picture, and dark over a bright one", () =>
+		{
+			var dock = Bar("Arrow");
+			bool Shows(bool dark)
+			{
+				var (color, edge) = dark ? (System.Drawing.Color.FromArgb(18, 22, 40), Colors.White) : (System.Drawing.Color.FromArgb(246, 246, 240), Colors.Black);
+				Reset(Plain(color));
+				canvas.ActualSize();
+				app.WaitUntil(() => { app.Screenshot(); return MgGlass.GetIsDark(dock) == dark; }, TimeSpan.FromSeconds(5));
+				return Equals(dock.Resources[MgGlass.ForegroundResource], edge);
+			}
+			return Shows(true) && Shows(false) && Shows(true);
+		});
+		check("With reduced transparency or increased contrast, and on request, the bars are solid", () =>
+		{
+			Reset(Plain(System.Drawing.Color.FromArgb(200, 30, 40)));
+			canvas.ActualSize();
+			var dock = Bar("Arrow");
+			// Beside the symbols of the bar at the bottom: red shines through glass, and not through a surface.
+			bool Solid()
+			{
+				app.DoEvents();
+				using var picture = new System.Drawing.Bitmap(new MemoryStream(app.Screenshot()));
+				var scale = picture.Width / page.Width;
+				var pixel = picture.GetPixel((int)((dock.X + dock.Width / 2) * scale), (int)((dock.Y + 4) * scale));
+				return Math.Abs(pixel.R - pixel.G) < 24;
+			}
+			var glass = !Solid();
+			MgAccessibilitySettings.ReduceTransparency = true;
+			var reduced = Solid();
+			MgAccessibilitySettings.ReduceTransparency = false;
+			MgAccessibilitySettings.IncreaseContrast = true;
+			var contrast = Solid();
+			MgAccessibilitySettings.IncreaseContrast = false;
+			MgGlass.PreferSolid = true;
+			var asked = Solid();
+			MgGlass.PreferSolid = false;
+			return glass && reduced && contrast && asked && !Solid();
+		});
+		check("A glass bar that fades shows the picture through it", () =>
+		{
+			Reset(Plain(System.Drawing.Color.FromArgb(200, 30, 40)));
+			canvas.ActualSize();
+			var dock = Bar("Arrow");
+			double Green(double opacity)
+			{
+				dock.Opacity = opacity;
+				app.DoEvents();
+				using var picture = new System.Drawing.Bitmap(new MemoryStream(app.Screenshot()));
+				var scale = picture.Width / page.Width;
+				return picture.GetPixel((int)((dock.X + dock.Width / 2) * scale), (int)((dock.Y + 6) * scale)).G;
+			}
+			app.WaitUntil(() => { app.Screenshot(); return MgGlass.GetIsDark(dock); }, TimeSpan.FromSeconds(5));
+			MgGlass.SetAppearance(dock, MgGlassAppearance.Light);
+			var (whole, half, none) = (Green(1), Green(.5), Green(0));
+			dock.Opacity = 1;
+			MgGlass.SetAppearance(dock, MgGlassAppearance.Automatic);
+			return whole > none + 20 && Math.Abs(half - (whole + none) / 2) < 6;
 		});
 		check("Every tool opens, with its panel", () =>
 		{

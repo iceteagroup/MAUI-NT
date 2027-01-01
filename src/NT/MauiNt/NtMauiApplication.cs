@@ -135,6 +135,8 @@ internal abstract class NtMauiApplication : MgMauiApplication
 		{
 			ConfigureGraphics();
 			ApplyReduceMotion();
+			// A picture that moves behind glass is sent again with the glass: twice the data of a solid bar.
+			MgGlass.PreferSolid = _platform.Name.Equals("Remote", StringComparison.OrdinalIgnoreCase);
 			StartMaui();
 			StartAutomation();
 			_platform.SystemSettings.Changed += (_, _) => _loop.Post(() =>

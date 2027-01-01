@@ -130,13 +130,16 @@ public class MgButtonView : MgView, IMgTextBaseline
 		var shape = MgPaints.RoundRect(bounds, radius);
 		var opacity = IsEffectivelyEnabled ? 1 : theme.DisabledOpacity;
 
-		var fill = new RenderPaint { IsAntialias = true };
-		if (HasCustomBackground)
-			MgPaints.Apply(fill, Background, bounds);
-		else
-			fill.Color = theme.Primary;
-		fill.Color = fill.Color.WithOpacity(opacity);
-		canvas.DrawRoundRect(shape, fill);
+		if (!DrawGlass(canvas, radius))
+		{
+			var fill = new RenderPaint { IsAntialias = true };
+			if (HasCustomBackground)
+				MgPaints.Apply(fill, Background, bounds);
+			else
+				fill.Color = theme.Primary;
+			fill.Color = fill.Color.WithOpacity(opacity);
+			canvas.DrawRoundRect(shape, fill);
+		}
 
 		// State layer: a translucent wash of the foreground color, as Material does.
 		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;

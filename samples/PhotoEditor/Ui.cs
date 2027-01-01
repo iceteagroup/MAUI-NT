@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Platform.MauiGraphics;
 using TinyClips.Core.Editing;
 using ShapePath = Microsoft.Maui.Controls.Shapes.Path;
 
@@ -127,6 +128,9 @@ sealed class IconButton : Grid
 	readonly Button _button;
 	readonly bool _primary;
 
+	/// <summary>The color of the symbol on the glass, which changes with the picture behind it.</summary>
+	static readonly BindableProperty InkProperty = BindableProperty.Create("Ink", typeof(Color), typeof(IconButton), Ui.Ink, propertyChanged: (b, _, _) => ((IconButton)b).Paint());
+
 	public IconButton(string icon, string name, Action action, bool primary = false)
 	{
 		_primary = primary;
@@ -138,7 +142,8 @@ sealed class IconButton : Grid
 		Add(_back);
 		Add(_icon);
 		Add(_button);
-		IsSelected = false;
+		SetDynamicResource(InkProperty, MgGlass.ForegroundResource);
+		Paint();
 	}
 
 	public bool IsSelected
@@ -147,9 +152,15 @@ sealed class IconButton : Grid
 		set
 		{
 			field = value;
-			_back.BackgroundColor = value || _primary ? Ui.Accent : Colors.Transparent;
-			_icon.Stroke = new SolidColorBrush(value || _primary ? Colors.White : Ui.Ink);
+			Paint();
 		}
+	}
+
+	void Paint()
+	{
+		var filled = IsSelected || _primary;
+		_back.BackgroundColor = filled ? Ui.Accent : Colors.Transparent;
+		_icon.Stroke = new SolidColorBrush(filled ? Colors.White : (Color)GetValue(InkProperty));
 	}
 
 	public bool IsAvailable

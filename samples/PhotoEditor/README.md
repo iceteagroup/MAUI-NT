@@ -25,8 +25,8 @@ dotnet publish samples/PhotoEditor.Browser -c Release                        # d
 ## How it draws
 
 `PhotoCanvas` is a `GraphicsView`. It draws the whole view with System.Drawing.Managed into a bitmap of the screen's own pixels, and hands
-that to MAUI's canvas: the background and the photo (kept until they change), the marks, the selection, and the frosted glass under the
-toolbars, which is the picture itself, blurred. The export runs the same renderer at the picture's full size.
+that to MAUI's canvas: the background and the photo (kept until they change), the marks and the selection. The toolbars
+are glass over it (`MgGlass`, [docs/THEMES.md](../../docs/THEMES.md#glass)): their symbols turn light over a dark part of the picture. The export runs the same renderer at the picture's full size.
 
 Redaction is applied to the pixels before anything else reads them: a magnifier, a blur or a scaled export never sees what a mask hides
 (`Desktop/EngineChecks.cs` holds that down).

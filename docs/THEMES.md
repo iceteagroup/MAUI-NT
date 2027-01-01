@@ -59,13 +59,37 @@ resources and styles always win. It contains:
 * Keyed styles: `AccentButtonStyle`, `SubtleButtonStyle`, `OutlineButtonStyle`, `DangerButtonStyle`;
   `DisplayTextStyle`, `TitleLargeTextStyle`, `TitleTextStyle`, `SubtitleTextStyle`, `LeadTextStyle`, `BodyTextStyle`,
   `BodyStrongTextStyle`, `CaptionTextStyle`, `MutedTextStyle`, `LinkTextStyle`, `MonospaceTextStyle`; `CardStyle`,
-  `SurfaceStyle` (Border) and `DividerStyle` (BoxView). Use them with `{DynamicResource}` so a family switch at run time
+  `SurfaceStyle` (Border) and `DividerStyle` (BoxView); `GlassBarStyle`, `GlassSheetStyle` (Border) and
+  `GlassButtonStyle` (Button), see [Glass](#glass). Use them with `{DynamicResource}` so a family switch at run time
   restyles the page.
 
 It also sets the drawn controls' own tokens (`MgTheme.Light` / `MgTheme.Dark`), so text-field boxes, pickers, menus,
 tabs, focus rings and the modern controls (`MauiNt.Modern`) match.
 
 ![The sample in six themes](images/themes.png)
+
+## Glass
+
+Toolbars, buttons and panels that float over the content can be of glass, as in iOS 26: it blurs what is behind it, bends
+it at the edge, and has a lit rim and a shadow. The metric `"Glass": 1` of a theme turns it on (the iOS theme has it), and
+`GlassCornerRadius` sets the corners. In a theme without it the same views are solid surfaces, so a page needs no second
+version.
+
+```xml
+<Border Style="{DynamicResource GlassBarStyle}" HorizontalOptions="Center" VerticalOptions="End">
+    <Label Text="Edit" TextColor="{DynamicResource Nt.GlassForeground}" />
+</Border>
+```
+
+* `GlassBarStyle` and `GlassButtonStyle` adapt: the glass turns dark over something dark and light over something bright.
+  `GlassSheetStyle` is thicker, for panels with text, and light or dark with the theme. In code:
+  `MgGlass.SetMaterial(view, MgGlassMaterial.Bar)` (`Microsoft.Maui.Platform.MauiGraphics`) on a Border, a Button or a layout.
+* Text and symbols on the glass take their color from the dynamic resource `Nt.GlassForeground`, which each glass view sets
+  for its content. `MgGlass.IsDark` is the same as a bindable property; `MgGlass.Appearance` fixes light or dark.
+* The surfaces are solid when `MgAccessibilitySettings.ReduceTransparency` or `IncreaseContrast` is set, and over a remote
+  connection, where a picture that moves behind glass costs about twice the data. `MgGlass.PreferSolid` changes the latter.
+* Use it for what floats over the content, not for the content, and do not put glass on glass. The bars of `NavigationPage`,
+  `TabbedPage` and `Shell` are beside the content, with nothing behind them, and stay solid.
 
 ## Theme builder
 

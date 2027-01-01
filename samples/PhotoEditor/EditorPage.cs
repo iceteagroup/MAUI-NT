@@ -3,6 +3,8 @@
 // Parts are ported from Tiny Clips, Copyright (c) 2026 James Montemagno, MIT (samples/PhotoEditor.Engine/TinyClips/LICENSE).
 
 using System.ComponentModel;
+using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Platform.MauiGraphics;
 using TinyClips.Core.Capture;
 using TinyClips.Core.Editing;
 using TinyClips.Photo;
@@ -20,7 +22,6 @@ sealed partial class EditorPage : ContentPage
 	static readonly EditTool[] PhoneTools = [EditTool.Select, EditTool.Crop, EditTool.Arrow, EditTool.Pen, EditTool.Text, EditTool.Redact, EditTool.Magnify];
 
 	readonly Grid _overlay = new() { SafeAreaEdges = SafeAreaEdges.All, InputTransparent = true, CascadeInputTransparent = false };
-	readonly List<(View View, double Radius)> _floats = [];
 	readonly Dictionary<EditTool, IconButton> _toolButtons = [];
 	readonly Dictionary<EditTool, AnnotationSnapshot> _templates = [];
 	readonly IconButton _undo, _redo, _background, _export;
@@ -31,7 +32,7 @@ sealed partial class EditorPage : ContentPage
 	PhotoScene? _staged;
 	IDispatcherTimer? _settle;
 	Side _side;
-	bool _wide, _busy, _glassQueued;
+	bool _wide, _busy, _clearanceQueued;
 
 	internal PhotoCanvas Canvas { get; }
 
@@ -74,13 +75,16 @@ sealed partial class EditorPage : ContentPage
 
 	// ── Layout ────────────────────────────────────────────────────────────
 
-	/// <summary>Puts a view over the canvas, which draws the glass behind it.</summary>
-	View Float(View view, LayoutOptions horizontal, LayoutOptions vertical, Thickness margin, double radius = 20, double padding = 3)
+	/// <summary>Puts a view over the canvas, on glass: a bar that follows the picture behind it, or a panel.</summary>
+	View Float(View view, LayoutOptions horizontal, LayoutOptions vertical, Thickness margin, double radius = 23, double padding = 3, MgGlassMaterial material = MgGlassMaterial.Bar)
 	{
-		var host = new Grid { Padding = padding, Margin = margin, HorizontalOptions = horizontal, VerticalOptions = vertical };
-		host.Add(view);
+		var host = new Border
+		{
+			Content = view, Padding = padding, Margin = margin, HorizontalOptions = horizontal, VerticalOptions = vertical,
+			StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = radius },
+		};
+		MgGlass.SetMaterial(host, material);
 		host.PropertyChanged += Moved;
-		_floats.Add((host, radius));
 		_overlay.Add(host);
 		return host;
 	}
@@ -90,28 +94,22 @@ sealed partial class EditorPage : ContentPage
 		if (view is not { } old) return;
 		view = null;
 		old.PropertyChanged -= Moved;
-		_floats.RemoveAll(f => f.View == old);
 		_overlay.Remove(old);
-		QueueGlass();
+		QueueClearance();
 	}
 
 	void Moved(object? sender, PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName is nameof(X) or nameof(Y) or nameof(Width) or nameof(Height) or nameof(IsVisible)) QueueGlass();
+		if (e.PropertyName is nameof(X) or nameof(Y) or nameof(Width) or nameof(Height) or nameof(IsVisible)) QueueClearance();
 	}
 
-	void QueueGlass()
+	void QueueClearance()
 	{
-		if (_glassQueued) return;
-		_glassQueued = true;
+		if (_clearanceQueued) return;
+		_clearanceQueued = true;
 		Dispatcher.Dispatch(() =>
 		{
-			_glassQueued = false;
-			var panes = new List<GlassPane>();
-			foreach (var (view, radius) in _floats)
-				if (view is { IsVisible: true, Width: > 0, Height: > 0 })
-					panes.Add(new(new(view.X + _overlay.X, view.Y + _overlay.Y, view.Width, view.Height), radius));
-			if (!panes.SequenceEqual(Canvas.Glass)) Canvas.Glass = panes;
+			_clearanceQueued = false;
 			Canvas.Insets = Clearance();
 		});
 	}
@@ -143,7 +141,7 @@ sealed partial class EditorPage : ContentPage
 		}
 		else if (_panel is { } panel) PlacePanel(panel);
 		PlaceBars();
-		QueueGlass();
+		QueueClearance();
 	}
 
 	/// <summary>The bottom bars move over for a panel at the right, or it ends above them.</summary>
@@ -182,6 +180,7 @@ sealed partial class EditorPage : ContentPage
 		{
 			var button = Ui.Button(text, action, id: id);
 			button.BackgroundColor = Colors.Transparent;
+			button.SetDynamicResource(Button.TextColorProperty, MgGlass.ForegroundResource);
 			button.VerticalOptions = LayoutOptions.Center;
 			button.FontAttributes = FontAttributes.Bold;
 			return button;
@@ -250,7 +249,7 @@ sealed partial class EditorPage : ContentPage
 		BuildContext();
 		if (_panel is not null && !_wide) _dock.IsVisible = false;
 		PlaceBars();
-		QueueGlass();
+		QueueClearance();
 	}
 
 	void Toggle(Side side)

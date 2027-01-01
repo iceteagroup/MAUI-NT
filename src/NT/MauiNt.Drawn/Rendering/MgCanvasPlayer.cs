@@ -101,6 +101,9 @@ public sealed class MgCanvasPlayer
 			case PictureOp picture:
 				DrawPicture(picture.Picture);
 				break;
+			case GlassOp glass:
+				DrawGlass(glass);
+				break;
 			case GlyphsOp glyphs:
 				DrawGlyphs(glyphs);
 				break;
@@ -214,6 +217,24 @@ public sealed class MgCanvasPlayer
 		_canvas.Alpha = 1;
 		_canvas.FillColor = color.ToMauiColor();
 		_canvas.FillRectangle(-Huge, -Huge, 2 * Huge, 2 * Huge);
+		_canvas.RestoreState();
+	}
+
+	void DrawGlass(GlassOp op)
+	{
+		var b = op.Bounds;
+		if (_platform is not null && _platform.DrawGlass(_canvas, b, op.Radius, op.Look, op.Measured is not null, out var brightness))
+		{
+			if (brightness is { } value)
+				op.Measured?.Invoke(value);
+			return;
+		}
+		_canvas.SaveState();
+		_canvas.BlendMode = BlendMode.Normal;
+		_canvas.Antialias = true;
+		_canvas.Alpha = _alpha * 0.94f;
+		_canvas.FillColor = op.Look.Darkness > 0.5f ? Color.FromRgb(44, 44, 48) : Color.FromRgb(249, 249, 251);
+		_canvas.FillRoundedRectangle(b.Left, b.Top, b.Width, b.Height, op.Radius);
 		_canvas.RestoreState();
 	}
 

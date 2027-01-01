@@ -235,6 +235,86 @@ public sealed class SdmPlatformCanvas : IMgPlatformCanvas
 		}
 	}
 
+	static GlassStyle StyleOf(in MgGlassLook look)
+	{
+		var style = GlassStyle.Light;
+		if (look.Sheet)
+			style.BlurRadius = 12;
+		var light = look.Sheet ? System.Drawing.Color.FromArgb(188, 250, 251, 255) : style.Tint;
+		var dark = look.Sheet ? System.Drawing.Color.FromArgb(178, 36, 38, 46) : GlassStyle.Dark.Tint;
+		var t = Math.Clamp(look.Darkness, 0, 1);
+		int Mix(int a, int b) => (int)MathF.Round(a + (b - a) * t);
+		style.Tint = System.Drawing.Color.FromArgb(Mix(light.A, dark.A), Mix(light.R, dark.R), Mix(light.G, dark.G), Mix(light.B, dark.B));
+		return style;
+	}
+
+	public bool DrawGlass(ICanvas canvas, RenderRect bounds, float radius, in MgGlassLook look, bool measure, out float? brightness)
+	{
+		brightness = null;
+		if (canvas is not SdmCanvas sdm)
+			return false;
+		var style = StyleOf(look);
+		var pane = new RectangleF(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+		if (_layers.Count > 0 && sdm.Target is { } target)
+		{
+			DrawGlassInLayer(sdm.Graphics, target, pane, radius, style, measure, out brightness);
+			return true;
+		}
+		if (measure)
+			brightness = ImageEffects.MeasureBrightness(sdm.Graphics, pane);
+		ImageEffects.DrawGlass(sdm.Graphics, pane, radius, style);
+		return true;
+	}
+
+	/// <summary>
+	/// Glass in a layer (a bar that fades in): the layer is empty, so the glass is made over a copy of what is under it, and
+	/// its shape cut out of that.
+	/// </summary>
+	void DrawGlassInLayer(GdiGraphics graphics, Bitmap target, RectangleF pane, float radius, GlassStyle style, bool measure, out float? brightness)
+	{
+		brightness = null;
+		var corners = new[] { pane.Location, new PointF(pane.Right, pane.Bottom) };
+		using var transform = graphics.Transform;
+		transform.TransformPoints(corners);
+		var origin = _layers.Peek().Device.Location;
+		var area = Rectangle.Ceiling(RectangleF.FromLTRB(Math.Min(corners[0].X, corners[1].X) + origin.X, Math.Min(corners[0].Y, corners[1].Y) + origin.Y,
+			Math.Max(corners[0].X, corners[1].X) + origin.X, Math.Max(corners[0].Y, corners[1].Y) + origin.Y));
+		var reach = (int)Math.Ceiling(style.Margin * Math.Max(1, Math.Abs(transform.Elements[0])));
+		area.Inflate(reach, reach);
+		area.Intersect(new Rectangle(Point.Empty, target.Size));
+		if (area.Width <= 0 || area.Height <= 0)
+			return;
+
+		// The picture with the layers so far, and the glass on it.
+		using var behind = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb);
+		using var scene = SdmGraphics.CreateGraphics(behind);
+		scene.InterpolationMode = InterpolationMode.NearestNeighbor;
+		scene.DrawImageUnscaled(target, -area.X, -area.Y);
+		foreach (var layer in _layers.Reverse())
+			scene.DrawImageUnscaled(layer.Bitmap, layer.Device.X - area.X, layer.Device.Y - area.Y);
+		using var local = transform.Clone();
+		local.Translate(origin.X - area.X, origin.Y - area.Y, MatrixOrder.Append);
+		scene.Transform = local;
+		if (measure)
+			brightness = ImageEffects.MeasureBrightness(scene, pane);
+		ImageEffects.DrawGlass(scene, pane, radius, style);
+		scene.Flush();
+
+		using var shape = new GraphicsPath();
+		if (radius > 0)
+			shape.AddRoundedRectangle(pane, new System.Drawing.SizeF(2 * radius, 2 * radius));
+		else
+			shape.AddRectangle(pane);
+		ImageEffects.DropShadow(graphics, shape, style.ShadowColor, style.ShadowRadius, style.ShadowOffset);
+		using var cut = new TextureBrush(behind, WrapMode.Clamp);
+		cut.TranslateTransform(area.X - origin.X, area.Y - origin.Y);
+		shape.Transform(transform);
+		var state = graphics.Save();
+		graphics.ResetTransform();
+		graphics.FillPath(cut, shape);
+		graphics.Restore(state);
+	}
+
 	public Microsoft.Maui.Graphics.IImage? CreateImage(RenderBitmap bitmap) => new SdmImage(bitmap);
 
 	/// <summary><see cref="MgGraphics.Rasterizer"/>: the same player into an SDM bitmap (snapshots, offscreen renders).</summary>
@@ -242,7 +322,7 @@ public sealed class SdmPlatformCanvas : IMgPlatformCanvas
 	{
 		using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
 		using (var graphics = SdmGraphics.CreateGraphics(bitmap))
-			new MgCanvasPlayer(new SdmCanvas(graphics) { TargetSize = new System.Drawing.Size(width, height) }, MgGraphics.Platform).Play(picture);
+			new MgCanvasPlayer(new SdmCanvas(graphics) { Target = bitmap, TargetSize = new System.Drawing.Size(width, height) }, MgGraphics.Platform).Play(picture);
 		return SdmGraphics.ToRenderBitmap(bitmap);
 	}
 }
@@ -437,7 +517,7 @@ public sealed class SdmRenderer : IDisposable
 			picture = recorder.EndRecording();
 		}
 		using (var graphics = SdmGraphics.CreateGraphics(Bitmap))
-			new MgCanvasPlayer(new SdmCanvas(graphics) { TargetSize = new System.Drawing.Size(width, height) }, MgGraphics.Platform).Play(picture);
+			new MgCanvasPlayer(new SdmCanvas(graphics) { Target = Bitmap, TargetSize = new System.Drawing.Size(width, height) }, MgGraphics.Platform).Play(picture);
 		_valid = true;
 		LastFrameMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 		return Bitmap;

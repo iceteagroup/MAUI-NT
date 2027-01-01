@@ -40,6 +40,16 @@ public interface IMgPlatformCanvas
 	/// </summary>
 	bool BeginLayer(ICanvas canvas, RenderRect? bounds, float opacity, RenderBlendMode blendMode, RenderDropShadowFilter? shadow);
 
+	/// <summary>
+	/// Draws a piece of glass over what is drawn so far, and returns the brightness behind it when
+	/// <paramref name="measure"/> asks for it. False when the platform can't; the player then fills the shape.
+	/// </summary>
+	bool DrawGlass(ICanvas canvas, RenderRect bounds, float radius, in MgGlassLook look, bool measure, out float? brightness)
+	{
+		brightness = null;
+		return false;
+	}
+
 	/// <summary>Composites the group <see cref="BeginLayer"/> started.</summary>
 	void EndLayer(ICanvas canvas);
 
@@ -68,6 +78,17 @@ public interface IMgPlatformCanvas
 
 	/// <summary>A platform image for premultiplied RGBA pixels, drawn with <see cref="ICanvas.DrawImage"/>; null when it can't.</summary>
 	Microsoft.Maui.Graphics.IImage? CreateImage(RenderBitmap bitmap);
+}
+
+/// <summary>How a piece of glass looks, for <see cref="IMgPlatformCanvas.DrawGlass"/>.</summary>
+public readonly record struct MgGlassLook
+{
+	/// <summary>Thicker glass, for panels with text.</summary>
+	public bool Sheet { get; init; }
+
+	/// <summary>From 0, light glass under dark symbols, to 1, dark glass under light ones.</summary>
+	public float Darkness { get; init; }
+
 }
 
 /// <summary>One glyph run for <see cref="IMgPlatformCanvas.DrawGlyphs"/>.</summary>
