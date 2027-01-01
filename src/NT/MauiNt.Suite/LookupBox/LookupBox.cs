@@ -485,6 +485,8 @@ public partial class LookupBox : View, IAutomationActions, IAutomationData
 		{
 			if (!_box.TryGetTarget(out var box))
 				End();
+			else if (box.Dispatcher.IsDispatchRequired)
+				box.Dispatcher.Dispatch(() => box.TakeList(_property));
 			else if (!box._syncing)
 				box.TakeList(_property);
 		}

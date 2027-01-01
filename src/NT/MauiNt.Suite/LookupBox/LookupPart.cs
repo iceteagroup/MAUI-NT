@@ -108,8 +108,11 @@ sealed class LookupPainter(LookupBox owner)
 		// (nobody reads more on a line, and measuring has its price)
 		var cut = text.Length > 300 ? text[..300] : text;
 		return _texts.TryGetValue(cut, out var known) ? known
-			: _texts[cut] = new TextLayout(cut.ReplaceLineEndings(" "), style, new TextLayoutOptions { MaxLines = 1, LineBreakMode = LineBreakMode.NoWrap, IsRightToLeft = IsRightToLeft });
+			: _texts[cut] = new TextLayout(Isolated(cut.ReplaceLineEndings(" ")), style, new TextLayoutOptions { MaxLines = 1, LineBreakMode = LineBreakMode.NoWrap, IsRightToLeft = IsRightToLeft });
 	}
+
+	/// <summary>A text has the direction of its first letter: from right to left, the quotes of "Add 'Max'" would be at the wrong ends.</summary>
+	string Isolated(string text) => IsRightToLeft ? "\u2068" + text + "\u2069" : text;
 
 	bool _rightToLeft;
 
@@ -168,7 +171,7 @@ sealed class LookupPainter(LookupBox owner)
 				break;
 		}
 		if (fill is not null)
-			canvas.DrawRoundRect(MgPaints.RoundRect(all, 5), TreeDataGridSurface.Fill(fill, fill.Alpha * opacity));
+			canvas.DrawRoundRect(MgPaints.RoundRect(all, 5), TreeDataGridSurface.Fill(fill, opacity));
 		if (current)
 			canvas.DrawRoundRect(MgPaints.RoundRect(all.Inflate(-0.75, -0.75), 4.5), TreeDataGridSurface.Stroke(accent, 1.5, opacity));
 		var middle = all.Center;

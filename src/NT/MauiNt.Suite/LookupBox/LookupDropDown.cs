@@ -205,7 +205,7 @@ sealed class LookupDropDown : MgOverlay
 			canvas.RestoreToCount(save);
 			canvas.DrawRect(new Rect(line.X, line.Y, line.Width, 1).ToRenderRect(), TreeDataGridSurface.Flat(TreeDataGridSurface.Mix(ink, back, 0.12)));
 		}
-		canvas.DrawRoundRect(MgPaints.RoundRect(_card.Inflate(-0.5, -0.5), radius), new RenderPaint { IsAntialias = true, Style = RenderPaintStyle.Stroke, StrokeWidth = 1, Color = theme.Outline.WithOpacity(0.7) });
+		canvas.DrawRoundRect(MgPaints.RoundRect(_card.Inflate(-0.5, -0.5), radius), new RenderPaint { IsAntialias = true, Style = RenderPaintStyle.Stroke, StrokeWidth = 1, StrokeJoin = RenderStrokeJoin.Round, Color = theme.Outline.WithOpacity(0.7) });
 		foreach (var part in _parts)
 			_field.Painter.Draw(canvas, part, _hot?.Kind == part.Kind, false, 1);
 	}

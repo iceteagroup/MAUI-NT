@@ -768,6 +768,16 @@ static class LookupBoxChecks
 		desk.Box.MaxTokenLines = 9;
 		Pump();
 		Equal(6, desk.Tokens.Length);
+		// What is written gets a line of its own when it has no room.
+		desk.Box.SelectedItems = desk.Items.Take(1).ToList();
+		Pump();
+		var high = desk.Box.Height;
+		desk.Type("a text that is longer than all of the field");
+		True(desk.Box.Height > high, "no room for the text");
+		desk.Key("Escape");
+		Equal(high, desk.Box.Height);
+		desk.Box.SelectedItems = desk.Items.ToList();
+		Pump();
 		// An open list goes with the field.
 		desk.Key("F4");
 		var top = desk.Nodes.First(n => n.Role == MgSemanticRole.Grid).Bounds.Y;
@@ -1026,6 +1036,25 @@ static class LookupBoxChecks
 		True(desk.Box.IsDropDownOpen);
 		desk.Click("Close", MgPointerDevice.Touch);
 		True(!desk.Box.IsDropDownOpen);
+		CloseWindows();
+
+		// A page that begins to scroll on the field doesn't open it.
+		desk = new Desk();
+		desk.Panel.HeightRequest = 3000;
+		var scroll = new ScrollView { Content = desk.Panel };
+		Host(scroll);
+		foreach (var x in new[] { 60.0, 270 })
+		{
+			desk.Mouse(new Point(x, 30), true, MgPointerDevice.Touch);
+			for (var i = 1; i <= 5; i++)
+				desk.Mouse(new Point(x, 30 - (i * 5)), device: MgPointerDevice.Touch);
+			desk.Mouse(new Point(x, 5), false, MgPointerDevice.Touch);
+			True(scroll.ScrollY > 5 && !desk.Box.IsDropDownOpen, $"at {x}: scrolled by {scroll.ScrollY}, open: {desk.Box.IsDropDownOpen}");
+			settled = DateTime.UtcNow.AddMilliseconds(500);
+			s_app.WaitUntil(() => DateTime.UtcNow > settled);
+			_ = scroll.ScrollToAsync(0, 0, false);
+			Pump();
+		}
 	}
 
 	static void ScreenReaders()
@@ -1109,6 +1138,14 @@ static class LookupBoxChecks
 		Task.Run(() => desk.Items.RemoveAt(0)).Wait();
 		Pump();
 		Equal("2 3 4 5 6 9", desk.Rows);
+		// Also the list of a view model with what is selected.
+		ObservableCollection<object> chosen = [2];
+		desk.Box.SelectionMode = LookupSelectionMode.Multiple;
+		desk.Box.SelectedValues = chosen;
+		Pump();
+		Task.Run(() => chosen.Add(5)).Wait();
+		Pump();
+		Equal(("2 5", "Ben Jones, Eve Brown"), (desk.Values, desk.Box.Text));
 	}
 
 	/// <summary>An item that comes while the list is open isn't offered as a new one.</summary>

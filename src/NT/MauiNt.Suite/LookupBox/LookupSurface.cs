@@ -22,6 +22,7 @@ public sealed class LookupSurface : MgTextBoxView
 	const double TextInset = 12;
 	const double UsualWidth = 160;
 	const double Slop = 8;
+	const double Caret = 12;
 
 	/// <summary>The places of everything for a width.</summary>
 	sealed record FieldLayout(double Width, List<LookupPart> Parts, int Tokens, int Lines, double TextStart, double TextEnd);
@@ -267,7 +268,9 @@ public sealed class LookupSurface : MgTextBoxView
 					shown++;
 					x += wanted + Gap;
 				}
-				if (x > 0 && room - x < write && line < most - 1)
+				// (what is written gets a line of its own only when it needs it)
+				var needed = _owner.CanWrite ? _owner.Written.Length == 0 ? Caret : Math.Min(room, _painter.WidthOf(LookupPartKind.Summary, _owner.Written) + Caret) : 0;
+				if (x > 0 && room - x < needed && line < most - 1)
 					(x, line) = (0, line + 1);
 			}
 			else
