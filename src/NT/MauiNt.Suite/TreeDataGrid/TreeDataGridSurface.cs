@@ -20,7 +20,7 @@ public sealed partial class TreeDataGridSurface : MgScrollView
 	const double MaximumNaturalHeight = 800;
 	const double CellPadding = 8;
 	const double ExpanderWidth = 22;
-	const double BoxSize = 18;
+	internal const double BoxSize = 18;
 	const double IconSize = 18;
 
 	readonly TreeDataGrid _grid;
@@ -288,7 +288,37 @@ public sealed partial class TreeDataGridSurface : MgScrollView
 	}
 
 	/// <summary>What a cell needs beside its content: the levels and the arrow.</summary>
-	double IndentOf(TreeDataGridRow row, TreeDataGridColumn column) => Rows.IsHierarchical && column.Definition == Controller.ExpanderColumn ? (row.Level * _grid.Indent) + ExpanderWidth + 2 : 0;
+	double IndentOf(TreeDataGridRow row, TreeDataGridColumn column)
+		=> (HasExpander(column) ? (row.Level * _grid.Indent) + ExpanderWidth + 2 : 0) + (HasRowCheck(column) ? BoxSize + (Rows.IsHierarchical ? 2 : CellPadding) : 0);
+
+	bool HasExpander(TreeDataGridColumn column) => Rows.IsHierarchical && column.Definition == Controller.ExpanderColumn;
+
+	/// <summary>Whether the check boxes of the rows are in a column.</summary>
+	bool HasRowCheck(TreeDataGridColumn column) => _grid.HasRowChecks && (Rows.IsHierarchical ? HasExpander(column) : column == Columns[0]);
+
+	/// <summary>The size at which some rows, from the first on, and all columns are in view without scrolling.</summary>
+	internal Size SizeFor(int rows)
+	{
+		var all = _grid.Rows;
+		double sum = 0;
+		foreach (var column in Columns)
+		{
+			var definition = column.Definition;
+			var wanted = definition.MinWidth;
+			if (column.Width is { IsAuto: false, IsStar: false })
+				wanted = Math.Max(wanted, column.Width.Value);
+			else
+			{
+				if (_grid.HeadersVisible)
+					wanted = Math.Max(wanted, MeasureHeader(column));
+				// (texts of some more, as the user will scroll)
+				for (var i = 0; i < all.Count && i < (column is TreeDataGridTextColumn ? 60 : rows); i++)
+					wanted = Math.Max(wanted, MeasureCell(all[i], column));
+			}
+			sum += Math.Ceiling(Math.Min(wanted, definition.MaxWidth));
+		}
+		return new Size(sum + (rows < all.Count ? 12 : 0), ActualHeaderHeight + (Math.Max(1, rows) * DefaultRowHeight));
+	}
 
 	double MeasureCell(TreeDataGridRow row, TreeDataGridColumn column)
 	{

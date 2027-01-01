@@ -823,7 +823,31 @@ public partial class TreeDataGrid : View, ITreeDataGridView, IAutomationActions,
 		InvalidateMeasure();
 	}
 
-	void Redraw() => Surface?.Redraw();
+	internal void Redraw() => Surface?.Redraw();
+
+	// ── What a grid that is the list of another control does differently ─
+
+	/// <summary>Whether the focus stays in another control, for which the grid looks as if it had it.</summary>
+	internal virtual bool LeavesFocus => false;
+
+	/// <summary>Whether each row begins with a check box that isn't a value of its item.</summary>
+	internal virtual bool HasRowChecks => false;
+
+	internal virtual bool IsRowChecked(TreeDataGridRow row) => false;
+
+	/// <summary>Whether the user can take a row. Others are pale.</summary>
+	internal virtual bool IsRowUsable(TreeDataGridRow row) => true;
+
+	/// <summary>A row was clicked, not its arrow.</summary>
+	internal virtual void OnRowClicked(TreeDataGridRow row)
+	{
+	}
+
+	/// <summary>The color behind the rows, null for that of the theme.</summary>
+	internal virtual Color? OwnBack => null;
+
+	/// <summary>The parts of a text that get another background.</summary>
+	internal virtual IEnumerable<(int Start, int Length)> MarksOf(TreeDataGridColumn column, string text) => [];
 
 	/// <inheritdoc/>
 	protected override void OnPropertyChanged(string? propertyName = null)
