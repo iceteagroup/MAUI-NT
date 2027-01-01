@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="$(MauiRootDirectory)eng/NT/MauiUsings.props" />
   <!--
-    IceTeaGroup.MAUI-NT.Suite: the larger controls of business applications (a tree view, a tree with columns), in a package of their own, so
+    IceTeaGroup.MAUI-NT.Suite: the larger controls of business applications (a tree view, a tree with columns, a lookup field), in a package of their own, so
     that applications that do not use them do not carry them. It refers to MAUI NT, never the other way round
     (eng/NT/sdk/pack-suite.sh). See README.md and docs/SUITE.md.
   -->

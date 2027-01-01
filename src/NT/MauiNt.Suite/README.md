@@ -12,6 +12,7 @@ same on Windows, Linux, macOS, Android, iOS and in the browser, and follow the t
 |---|---|
 | `TreeView` | Nodes written in XAML or made from items, loaded on demand, with check boxes, search, sorting, text editing and moving by drag and drop. Made for 100,000 nodes and more |
 | `TreeDataGrid` | A tree with columns or a flat table: rows with children, text, check box and template columns, sorting, filtering, selection of rows or cells, editing, moving by drag and drop. Made for 100,000 rows and more |
+| `LookupBox` | A field that takes one or several items of a list with columns or of a tree: search while writing, tokens, check boxes, items from a server, new items. Made for 100,000 items and more |
 
 ## Install
 

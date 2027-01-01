@@ -26,13 +26,13 @@ public sealed partial class TreeDataGridSurface
 	sealed class Palette
 	{
 		readonly TreeDataGrid _grid;
-		internal readonly Color Back, Text, Muted, Line, Header, HeaderText, HeaderHover, Alternating, Hover, Selected, SelectedText, Accent, Error;
+		internal readonly Color Back, Text, Muted, Line, Header, HeaderText, HeaderHover, Alternating, Hover, Selected, SelectedText, Accent, Error, CheckBack, CheckBorder;
 
 		internal Palette(TreeDataGrid grid)
 		{
 			_grid = grid;
 			var dark = ModernTheme.IsDark;
-			Back = grid.BackgroundColor is { Alpha: >= 1 } own ? own : Get("Back", "#FFFFFF", "#1E222A", "ViewBackground");
+			Back = grid.BackgroundColor is { Alpha: >= 1 } own ? own : grid.OwnBack ?? Get("Back", "#FFFFFF", "#1E222A", "ViewBackground");
 			Text = grid.TextColor ?? Get("Text", "#14213A", "#E6EAF2", "ViewForeground");
 			Muted = Get("Muted", "#5D6A85", "#A3AEC6", "MutedForeground");
 			Accent = Get("Accent", "#4F46E5", "#7C75FF", "Accent");
@@ -47,6 +47,8 @@ public sealed partial class TreeDataGridSurface
 			var selected = Get("SelectedText", "#1D1B5E", "#EDEEFF", "OnAccentSoft");
 			SelectedText = Contrast(selected, Mix(Selected, Back, Selected.Alpha)) >= 4.5 ? selected : Text;
 			Error = Get("Error", "#C4162C", "#FB7185", "Danger");
+			CheckBack = Get("CheckBack", "#FFFFFF", "#1E222A", "CheckBackground");
+			CheckBorder = Get("CheckBorder", "#8390A8", "#8D99AE", "CheckBorder");
 		}
 
 		Color? Find(string name) => ModernTheme.Find(_grid, "TreeDataGrid." + name);
@@ -56,7 +58,7 @@ public sealed partial class TreeDataGridSurface
 
 	Palette? _palette;
 
-	static Color Mix(Color over, Color under, double part)
+	internal static Color Mix(Color over, Color under, double part)
 	{
 		var (a, b) = ((float)part, 1 - (float)part);
 		return new Color((over.Red * a) + (under.Red * b), (over.Green * a) + (under.Green * b), (over.Blue * a) + (under.Blue * b), 1);
@@ -71,12 +73,12 @@ public sealed partial class TreeDataGridSurface
 		return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
 	}
 
-	static RenderPaint Fill(Color color, double opacity = 1) => new() { IsAntialias = true, Color = color.ToRender().WithOpacity(opacity) };
+	internal static RenderPaint Fill(Color color, double opacity = 1) => new() { IsAntialias = true, Color = color.ToRender().WithOpacity(opacity) };
 
 	/// <summary>For what lies on whole pixels beside others: without soft edges.</summary>
-	static RenderPaint Flat(Color color) => new() { Color = color.ToRender() };
+	internal static RenderPaint Flat(Color color) => new() { Color = color.ToRender() };
 
-	static RenderPaint Stroke(Color color, double width, double opacity = 1) => new()
+	internal static RenderPaint Stroke(Color color, double width, double opacity = 1) => new()
 	{
 		IsAntialias = true,
 		Style = RenderPaintStyle.Stroke,
@@ -86,7 +88,7 @@ public sealed partial class TreeDataGridSurface
 		StrokeJoin = RenderStrokeJoin.Round,
 	};
 
-	static void Polyline(MgCanvas canvas, RenderPaint paint, params ReadOnlySpan<Point> points)
+	internal static void Polyline(MgCanvas canvas, RenderPaint paint, params ReadOnlySpan<Point> points)
 	{
 		var path = new RenderPath();
 		path.MoveTo((float)points[0].X, (float)points[0].Y);
@@ -95,7 +97,7 @@ public sealed partial class TreeDataGridSurface
 		canvas.DrawPath(path, paint);
 	}
 
-	static void Chevron(MgCanvas canvas, RenderPaint paint, Point center, double size, bool down)
+	internal static void Chevron(MgCanvas canvas, RenderPaint paint, Point center, double size, bool down)
 		=> Polyline(canvas, paint, new Point(center.X - size, center.Y + (down ? -size / 2 : size / 2)), new Point(center.X, center.Y + (down ? size / 2 : -size / 2)), new Point(center.X + size, center.Y + (down ? -size / 2 : size / 2)));
 
 	// ── Texts ─
@@ -138,12 +140,32 @@ public sealed partial class TreeDataGridSurface
 
 	TextLayout HeaderTextOf(TreeDataGridColumn column, double width) => LayoutOf((null, column), new TextKey(column.Definition.HeaderText, width, FontAttributes.Bold, false, true));
 
+	/// <summary>Where a text begins at its side of a place.</summary>
+	double LeftOf(TextLayout layout, Rect place, TreeDataGridTextAlignment alignment)
+	{
+		var room = place.Width - layout.Size.Width;
+		var start = room <= 0 ? 0 : alignment switch { TreeDataGridTextAlignment.Center => room / 2, TreeDataGridTextAlignment.End => room, _ => 0 };
+		return IsRightToLeft ? place.Right - start - layout.Size.Width : place.X + start;
+	}
+
+	/// <summary>What was searched for, behind its text. Only in texts of one line.</summary>
+	void DrawMarks(MgCanvas canvas, TextLayout layout, TreeDataGridColumn column, string text, Rect place)
+	{
+		if (column.Definition.WrapsText)
+			return;
+		foreach (var (start, length) in _grid.MarksOf(column, text))
+		{
+			var (x, y) = (LeftOf(layout, place, column.TextAlignment), place.Y + ((place.Height - 1 - layout.Size.Height) / 2));
+			foreach (var mark in layout.SelectionRects(start, start + length, (float)layout.Size.Width))
+				canvas.DrawRoundRect(MgPaints.RoundRect(Rect.Intersect(mark.Offset(x, y), place), 2), Fill(_palette!.Accent, 0.28));
+		}
+	}
+
 	/// <summary>Draws a text at its side of a place.</summary>
 	void DrawText(MgCanvas canvas, TextLayout layout, Rect place, TreeDataGridTextAlignment alignment, Color color, double opacity, bool atTop = false)
 	{
 		var room = place.Width - layout.Size.Width;
-		var start = room <= 0 ? 0 : alignment switch { TreeDataGridTextAlignment.Center => room / 2, TreeDataGridTextAlignment.End => room, _ => 0 };
-		var x = IsRightToLeft ? place.Right - start - layout.Size.Width : place.X + start;
+		var x = LeftOf(layout, place, alignment);
 		var y = atTop ? place.Y : place.Y + ((place.Height - layout.Size.Height) / 2);
 		var clips = room < -0.5;
 		var save = clips ? canvas.Save() : 0;
@@ -202,7 +224,7 @@ public sealed partial class TreeDataGridSurface
 		var bounds = RowBounds(index);
 		// Whole pixels: rows meet without a seam, whatever the scroll offset is.
 		bounds = Rect.FromLTRB(bounds.X, Snap(bounds.Y), bounds.Right, Snap(bounds.Bottom));
-		var active = IsFocused || _editor is not null;
+		var active = IsFocused || _editor is not null || _grid.LeavesFocus;
 		var rowSelected = _grid.ShowSelectionHighlight && row.IsSelected && _grid.SelectionUnit == TreeDataGridSelectionUnit.Row;
 		var back = _grid.AlternatingRows && index % 2 == 1 ? colors.Alternating : colors.Back;
 		if (_hot.Row == row && _grid.IsEnabled && _dragged is null)
@@ -260,7 +282,7 @@ public sealed partial class TreeDataGridSurface
 		if (fill != back || ((ITreeDataGridViewColumn)column).IsFrozen)
 			canvas.DrawRect(cell.ToRenderRect(), Flat(fill));
 		var text = e.TextColor ?? column.TextColor ?? (definition.HasCells ? isSelected ? colors.SelectedText : colors.Text : colors.Muted);
-		var usable = _grid.IsEnabled && definition.IsEnabledFor(row.Item);
+		var usable = _grid.IsEnabled && definition.IsEnabledFor(row.Item) && _grid.IsRowUsable(row);
 		var opacity = usable ? 1 : 0.45;
 
 		if (Rows.IsHierarchical && definition == Controller.ExpanderColumn && row.HasChildren)
@@ -280,6 +302,11 @@ public sealed partial class TreeDataGridSurface
 		}
 
 		var content = ContentOf(row, column, cell);
+		if (HasRowCheck(column) && content.Width > 0)
+		{
+			var box = new Rect(Math.Round(IsRightToLeft ? content.Right : content.X - BoxSize), Math.Round(cell.Y + ((Math.Min(cell.Height, DefaultRowHeight) - BoxSize) / 2)), BoxSize, BoxSize);
+			DrawBox(canvas, box, _grid.IsRowChecked(row), _hot.Row == row, opacity, (colors.CheckBack, colors.CheckBorder, colors.Accent));
+		}
 		TreeDataGridCellPaintingEventArgs? painting = null;
 		if (_grid.PaintsCells)
 		{
@@ -312,6 +339,7 @@ public sealed partial class TreeDataGridSurface
 		if (place.Width <= 1 || e.Text.Length == 0)
 			return;
 		var layout = TextOf(row, column, e, place.Width);
+		DrawMarks(canvas, layout, column, e.Text, place);
 		if (column.Definition.WrapsText)
 			DrawText(canvas, layout, new Rect(place.X, place.Y + ((Math.Min(place.Height, DefaultRowHeight) - LineHeight) / 2), place.Width, place.Height), column.TextAlignment, color, opacity, atTop: true);
 		else
@@ -327,11 +355,19 @@ public sealed partial class TreeDataGridSurface
 		// One that the user can't change is only a mark.
 		if (_grid.IsReadOnly || column.Definition.IsReadOnly)
 			opacity *= 0.7;
+		var hot = _hot is { Area: TreeDataGridHitTestArea.CheckBox } && _hot.Row == row && _hot.Column == column;
+		DrawBox(canvas, bounds, value, hot, opacity, (colors.CheckBack, colors.CheckBorder, colors.Accent));
+	}
+
+	/// <summary>The colors of check boxes outside the grid that look as those in it.</summary>
+	internal static (Color Back, Color Border, Color Accent) CheckColorsOf(TreeDataGrid grid) => new Palette(grid) is var colors ? (colors.CheckBack, colors.CheckBorder, colors.Accent) : default;
+
+	internal static void DrawBox(MgCanvas canvas, Rect bounds, bool? value, bool hot, double opacity, (Color Back, Color Border, Color Accent) colors)
+	{
 		if (value == false)
 		{
-			var hot = _hot is { Area: TreeDataGridHitTestArea.CheckBox } && _hot.Row == row && _hot.Column == column;
-			canvas.DrawRoundRect(MgPaints.RoundRect(bounds, 4), Fill(colors.Get("CheckBack", "#FFFFFF", "#1E222A", "CheckBackground"), opacity));
-			canvas.DrawRoundRect(MgPaints.RoundRect(bounds.Inflate(-0.5, -0.5), 4), Stroke(hot ? colors.Accent : colors.Get("CheckBorder", "#8390A8", "#8D99AE", "CheckBorder"), 1, opacity));
+			canvas.DrawRoundRect(MgPaints.RoundRect(bounds, 4), Fill(colors.Back, opacity));
+			canvas.DrawRoundRect(MgPaints.RoundRect(bounds.Inflate(-0.5, -0.5), 4), Stroke(hot ? colors.Accent : colors.Border, 1, opacity));
 			return;
 		}
 		canvas.DrawRoundRect(MgPaints.RoundRect(bounds, 4), Fill(colors.Accent, opacity));

@@ -257,7 +257,7 @@ public sealed partial class TreeDataGridSurface
 				Controller.ClickHeader(hit.Column.Definition, press.Keys);
 			return;
 		}
-		if (press.Hit.Row is not { IsInSource: true } row || hit.Row != row || hit.Column != press.Hit.Column)
+		if (press.Hit.Row is not { IsInSource: true } row || hit.Row != row || (hit.Column != press.Hit.Column && !_grid.LeavesFocus))
 			return;
 		// A long press that the application takes isn't a tap as well.
 		if (press.Finger && Environment.TickCount64 - press.Time >= MgContextFlyouts.LongPressDelay.TotalMilliseconds && _grid.GestureRecognizers.Any(r => r is LongPressGestureRecognizer))
@@ -278,6 +278,7 @@ public sealed partial class TreeDataGridSurface
 		}
 		if (!press.IsPassive)
 			Controller.Click(row, press.Hit.Column?.Definition, press.Keys, press.Clicks, press.WasSelected, onBox);
+		_grid.OnRowClicked(row);
 		Invalidate();
 	}
 
@@ -599,13 +600,13 @@ public sealed partial class TreeDataGridSurface
 			var check = box ? definition.GetValue(row) as bool? : null;
 			items.Add(new MgVirtualSemantic(box ? MgSemanticRole.CheckBox : MgSemanticRole.Cell, string.IsNullOrWhiteSpace(text) ? SuiteText.Get("Grid_Empty") : text, bounds, _grid.SelectionMode == TreeDataGridSelectionMode.None ? null : Rows.IsCellSelected(row, definition))
 			{
-				Enabled = _grid.IsEnabled && definition.IsEnabledFor(row.Item),
-				Checked = box ? check == true : null,
+				Enabled = _grid.IsEnabled && definition.IsEnabledFor(row.Item) && _grid.IsRowUsable(row),
+				Checked = box ? check == true : HasRowCheck(column) ? _grid.IsRowChecked(row) : null,
 				Expanded = expander && row.HasChildren ? row.ShowsChildren : null,
 				CollectionItem = new MgSemanticCollectionItem(row.Index, _rows.Count, row.Index, columns.IndexOf(column)),
 				Value = box ? check is null ? SuiteText.Get("PartlyChecked") : null : expander ? SuiteText.Format("Level", row.Level + 1) : null,
 				Hint = box ? NameOf(row) : header.Length > 0 ? header : null,
-				IsFocused = IsFocused && Controller.Current == row && (_grid.SelectionUnit == TreeDataGridSelectionUnit.Cell || _showsColumn ? Controller.CurrentColumn == definition : definition == (Controller.ExpanderColumn ?? columns.FirstOrDefault(c => c.Definition.HasCells)?.Definition)),
+				IsFocused = (IsFocused || _grid.LeavesFocus) && Controller.Current == row && (_grid.SelectionUnit == TreeDataGridSelectionUnit.Cell || _showsColumn ? Controller.CurrentColumn == definition : definition == (Controller.ExpanderColumn ?? columns.FirstOrDefault(c => c.Definition.HasCells)?.Definition)),
 			});
 		}
 	}
