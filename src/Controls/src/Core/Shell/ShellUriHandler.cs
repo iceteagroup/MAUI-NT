@@ -162,11 +162,12 @@ namespace Microsoft.Maui.Controls
 
 		public static Uri ConvertToStandardFormat(string routeScheme, string routeHost, string route, Uri request)
 		{
+			// Only the first question mark starts the query, later ones belong to it
 			string[] pathAndQuery;
 			if (request.IsAbsoluteUri)
-				pathAndQuery = $"{request.Host}/{request.PathAndQuery}".Split('?');
+				pathAndQuery = $"{request.Host}/{request.PathAndQuery}".Split(new[] { '?' }, 2);
 			else
-				pathAndQuery = request.OriginalString.Split('?');
+				pathAndQuery = request.OriginalString.Split(new[] { '?' }, 2);
 
 			string query = null;
 			if (pathAndQuery.Length > 1)
