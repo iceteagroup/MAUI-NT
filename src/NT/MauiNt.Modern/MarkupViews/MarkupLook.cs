@@ -37,6 +37,12 @@ internal sealed record MarkupLook
 
 	internal string? StyleSheet { get; init; }
 
+	/// <summary>The function that colors code, or null.</summary>
+	internal Func<string, string, IEnumerable<MarkupHighlight>?>? CodeHighlighter { get; init; }
+
+	/// <summary>The functions that show tags: the same collection for all looks of a control, which makes its texts again when it changes.</summary>
+	internal MarkupTagHandlerCollection? TagHandlers { get; init; }
+
 	internal bool RightToLeft { get; init; }
 
 	/// <summary>The names of the fenced blocks shown by a template, joined (part of the equality).</summary>
@@ -60,6 +66,16 @@ internal sealed record MarkupLook
 		};
 		foreach (var name in ObjectNames.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 			style.ObjectNames.Add(name);
+		if (CodeHighlighter is { } highlighter)
+		{
+			style.CodeHighlighter = (language, code) => highlighter(language, code)?.Select(h => h.ToSdm())!;
+		}
+
+		foreach ((string name, Func<MarkupTag, MarkupTagContent?> handler) in TagHandlers!)
+		{
+			style.TagHandlers[name] = tag => handler(new MarkupTag(tag.Name, tag.Attributes, tag.Text))?.ToSdm()!;
+		}
+
 		return style;
 	}
 
@@ -72,7 +88,7 @@ internal sealed record MarkupLook
 		return string.Create(CultureInfo.InvariantCulture, $"th {{ background-color: rgba({r},{g},{b},{TableHeaderColor.Alpha:0.###}) }}\n{own}");
 	}
 
-	static SD.Color ToSdm(Color color)
+	internal static SD.Color ToSdm(Color color)
 	{
 		color.ToRgba(out var r, out var g, out var b, out var a);
 		return SD.Color.FromArgb(a, r, g, b);

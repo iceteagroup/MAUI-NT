@@ -132,6 +132,9 @@ public partial class ChatBox : ContentView
 	/// <summary>Identifies the <see cref="StyleSheet"/> bindable property.</summary>
 	public static readonly BindableProperty StyleSheetProperty = Register<string?>(nameof(StyleSheet), null, c => c._list.StyleSheet = c.StyleSheet);
 
+	/// <summary>Identifies the <see cref="CodeHighlighter"/> bindable property.</summary>
+	public static readonly BindableProperty CodeHighlighterProperty = Register<Func<string, string, IEnumerable<MarkupHighlight>?>?>(nameof(CodeHighlighter), null, c => c._list.CodeHighlighter = c.CodeHighlighter);
+
 	/// <summary>Identifies the <see cref="TextColor"/> bindable property.</summary>
 	public static readonly BindableProperty TextColorProperty = Register<Color?>(nameof(TextColor), null, c => c.OnLookChanged());
 
@@ -272,6 +275,14 @@ public partial class ChatBox : ContentView
 	/// <summary>Gets the controls shown for fenced blocks of Markdown messages, by the name of the block.</summary>
 	[Category("Appearance"), Description("Controls of the application inside the text of messages, by the name of the block.")]
 	public MarkupTemplateCollection BlockTemplates => _list.BlockTemplates;
+
+	/// <summary>Gets the functions that show tags of the application in messages (see <see cref="MarkupControl.TagHandlers"/>).</summary>
+	[Browsable(false)]
+	public MarkupTagHandlerCollection TagHandlers => _list.TagHandlers;
+
+	/// <summary>Gets or sets the function that colors the code in messages, or null (see <see cref="MarkupControl.CodeHighlighter"/>).</summary>
+	[Browsable(false)]
+	public Func<string, string, IEnumerable<MarkupHighlight>?>? CodeHighlighter { get => (Func<string, string, IEnumerable<MarkupHighlight>?>?)GetValue(CodeHighlighterProperty); set => SetValue(CodeHighlighterProperty, value); }
 
 	/// <summary>Gets the controls shown for message parts, by the type of the part.</summary>
 	[Category("Appearance"), Description("Controls of the application for the parts of messages, by the type of the part.")]
