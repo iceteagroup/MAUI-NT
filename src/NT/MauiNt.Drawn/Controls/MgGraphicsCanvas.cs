@@ -94,6 +94,7 @@ sealed class MgStringSizeService : IStringSizeService
 public sealed class MgGraphicsCanvas : AbstractCanvas<MgGraphicsCanvasState>
 {
 	MgCanvas? _canvas;
+	int _saves;	// the calls of SaveState that _canvas still has to take back
 
 	public MgGraphicsCanvas() : base(new MgGraphicsCanvasStateService(), new MgStringSizeService())
 	{
@@ -106,6 +107,7 @@ public sealed class MgGraphicsCanvas : AbstractCanvas<MgGraphicsCanvasState>
 		set
 		{
 			_canvas = value;
+			_saves = 0;
 			ResetState();
 		}
 	}
@@ -116,12 +118,22 @@ public sealed class MgGraphicsCanvas : AbstractCanvas<MgGraphicsCanvasState>
 	{
 		base.SaveState();
 		_canvas?.Save();
+		_saves++;
 	}
 
 	public override bool RestoreState()
 	{
 		_canvas?.Restore();
+		if (_saves > 0)
+			_saves--;
 		return base.RestoreState();
+	}
+
+	public override void ResetState()
+	{
+		for (; _saves > 0; _saves--)
+			_canvas?.Restore();
+		base.ResetState();
 	}
 
 	// ── State setters ─────────────────────────────────────────────────────
