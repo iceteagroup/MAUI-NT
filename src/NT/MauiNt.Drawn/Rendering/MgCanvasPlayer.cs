@@ -489,7 +489,8 @@ public sealed class MgCanvasPlayer
 		_canvas.ClipPath(outside, WindingMode.EvenOdd);
 		_canvas.Alpha = _alpha;
 		SetDeviceShadow(ToDevice(new RenderDropShadowFilter(dx, dy, blur / 2, blur / 2, color, true)));
-		_canvas.FillColor = Colors.Black;
+		// A shadow is that of the shape, whatever its color. The clip has no soft edge: a black shape would leave dots at round corners.
+		_canvas.FillColor = Colors.Transparent;
 		_canvas.FillPath(path, winding);
 		_canvas.RestoreState();
 	}
