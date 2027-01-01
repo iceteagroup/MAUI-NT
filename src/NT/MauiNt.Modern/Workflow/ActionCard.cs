@@ -118,6 +118,9 @@ public partial class ActionCard : ModernView
 	/// <summary>Raised when <see cref="IsSelected"/> changed.</summary>
 	public event EventHandler? SelectedChanged;
 
+	// Where the action buttons are drawn, also the disabled ones, which are no parts.
+	readonly List<RectF> _buttons = new();
+
 	const float Pad = 16, IconSize = 40, ButtonHeight = 32;
 
 	float TextLeft => Pad + (string.IsNullOrEmpty(Icon) ? 0 : IconSize + 12);
@@ -137,6 +140,7 @@ public partial class ActionCard : ModernView
 	protected override void Draw(ICanvas canvas, RectF bounds)
 	{
 		ClearParts();
+		_buttons.Clear();
 		var card = new RectF(bounds.X + 1, bounds.Y + 1, bounds.Width - 2, bounds.Height - (IsRaised ? 6 : 2));
 		var accent = ModernTones.Strong(this, "ActionCard", ModernTone.Primary);
 		if (IsRaised)
@@ -195,6 +199,7 @@ public partial class ActionCard : ModernView
 			var width = MeasureText(action.Text, 13, FontWeights.SemiBold).Width + 28;
 			var button = new RectF(bx, y, width, ButtonHeight);
 			var part = $"action:{i}";
+			_buttons.Add(button);
 			if (action.Enabled)
 				SetPart(part, button);
 			var hot = HoverPart == part && action.Enabled;

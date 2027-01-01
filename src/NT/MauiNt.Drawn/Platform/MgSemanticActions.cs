@@ -52,16 +52,12 @@ public static class MgSemanticActions
 	}
 
 	public static bool SetValue(MgSemanticNode node, double value)
-		=> node.Enabled && node.Source is { } view && view.SemanticSetValue(value);
+		=> node.Enabled && node.Source is { } view && (node.VirtualIndex >= 0 ? view.OnVirtualSemanticSetValue(node.VirtualIndex, value) : view.SemanticSetValue(value));
 
 	/// <summary>One step up (or down, with a negative <paramref name="steps"/>): the range's step, else a twentieth of it.</summary>
 	public static bool Adjust(MgSemanticNode node, int steps)
 	{
-		if (node.Range is not { } range)
-			return false;
-		var step = range.Step > 0 ? range.Step : (range.Maximum - range.Minimum) / 20;
-		var target = Math.Clamp(range.Current + steps * step, Math.Min(range.Minimum, range.Maximum), Math.Max(range.Minimum, range.Maximum));
-		return !target.Equals(range.Current) && SetValue(node, target);
+		return node.Range is { } range && MgAccessibility.Stepped(range, steps) is { } target && SetValue(node, target);
 	}
 
 	public static bool SetText(MgSemanticNode node, string text)

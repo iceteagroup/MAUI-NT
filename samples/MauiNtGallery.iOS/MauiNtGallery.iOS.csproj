@@ -36,4 +36,9 @@
     <ProjectReference Include="$(MauiSrcDirectory)NT\Platform\MauiNt.Platform.iOS\MauiNt.Platform.iOS.csproj" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(HarfBuzzSharpVersion)" />
   </ItemGroup>
+
+  <!-- -p:AccessibilityCheck=true: the application checks its accessibility elements and ends (docs/ACCESSIBILITY.md). -->
+  <ItemGroup Condition="'$(AccessibilityCheck)' == 'true'">
+    <Compile Include="../../eng/NT/a11y/AccessibilityCheck/iOS/IosCheck.cs;../../eng/NT/a11y/AccessibilityCheck/TestPage.cs" LinkBase="AccessibilityCheck" />
+  </ItemGroup>
 </Project>

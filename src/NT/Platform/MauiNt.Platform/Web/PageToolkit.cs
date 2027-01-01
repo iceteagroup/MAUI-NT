@@ -150,6 +150,7 @@ public static class PageTextMirror
     private static Locate? s_locate;
     private static Send? s_send;
     private static Func<bool>? s_touch;
+    private static bool s_always;
     private static bool s_shown;
     private static int s_window;
     private static int s_ack;
@@ -157,6 +158,23 @@ public static class PageTextMirror
     private static string? s_text;
     private static string? s_font;
     private static string s_fieldText = string.Empty;
+
+    /// <summary>
+    /// Gets or sets whether the field is there on every device: assistive technologies read the text and the caret of
+    /// the focused text field from it (the browser backend's accessibility).
+    /// </summary>
+    public static bool Always
+    {
+        get => s_always;
+        set
+        {
+            if (s_always != value)
+            {
+                s_always = value;
+                Update();
+            }
+        }
+    }
 
     /// <summary>Follows the toolkit's focused text field (UI thread); <paramref name="touch"/>: whether the page is a phone or tablet now.</summary>
     public static void Register(IPageToolkit? toolkit, Locate locate, Send send, Func<bool> touch)
@@ -197,7 +215,7 @@ public static class PageTextMirror
             return;
         }
 
-        if (NativeUI.TextSelection != NativeUIMode.Native || s_touch?.Invoke() != true
+        if ((!s_always && (NativeUI.TextSelection != NativeUIMode.Native || s_touch?.Invoke() != true))
             || mirror.FocusedTextField is not { } focused || !s_locate!(focused.Client, out int window, out double css))
         {
             Hide();

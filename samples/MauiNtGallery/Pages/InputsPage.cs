@@ -36,6 +36,8 @@ public sealed class InputsPage : ContentView
 
 		var quantity = new NumericUpDown { AutomationId = "Quantity", Minimum = 1, Maximum = 99, Value = 3, WidthRequest = 200 };
 		var price = new NumericUpDown { AutomationId = "Price", Minimum = 0, Maximum = 10000, Increment = 0.5, DecimalPlaces = 2, Value = 24.5, Format = "0.00 €", WidthRequest = 200 };
+		SemanticProperties.SetDescription(quantity, "Quantity");
+		SemanticProperties.SetDescription(price, "Price");
 		quantity.ValueChanged += (_, e) => status.Text = $"Quantity {e.NewValue}, total {e.NewValue * price.Value:0.00} €.";
 		price.ValueChanged += (_, e) => status.Text = $"Price {e.NewValue:0.00} €, total {e.NewValue * quantity.Value:0.00} €.";
 

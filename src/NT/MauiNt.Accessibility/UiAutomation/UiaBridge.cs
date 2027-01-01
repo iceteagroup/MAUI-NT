@@ -59,7 +59,7 @@ internal sealed class UiaBridge(MgMauiApplication application, IDispatcher dispa
 		}
 
 		var snapshot = Current();
-		if (OpenWindows.FirstOrDefault(w => ReferenceEquals(w.Root.Host, client)) is not { } window || snapshot.Get(window.Id) is null)
+		if (WindowOf(client) is not { } window || snapshot.Get(window.Id) is null)
 			return 0;
 		return UiaNative.UiaReturnRawElementProvider(hwnd, wParam, lParam, _providers.GetOrAdd(window.Id, id => new UiaWindow(this, id, hwnd)));
 	}

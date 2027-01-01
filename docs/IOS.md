@@ -47,7 +47,7 @@ eng/NT/ios/compile-check.sh <the generated MauiNt.EntryPoint.g.cs for iOS> \
 
 ## Status
 
-* Type-checked on Linux (backend and gallery app code), not yet built or run on
-  macOS.
-* Not ported yet: the VoiceOver bridge (to be
-  rebuilt on MAUI NT's automation tree) and multi-finger manipulations.
+* Type-checked on Linux (backend and gallery app code). The gallery builds on macOS and starts in the iPhone simulator.
+* The drawn controls are there for VoiceOver ([ACCESSIBILITY.md](ACCESSIBILITY.md)), checked in the simulator, not yet
+  heard.
+* Not ported yet: multi-finger manipulations.

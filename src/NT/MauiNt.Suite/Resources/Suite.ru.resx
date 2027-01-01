@@ -12,4 +12,9 @@
   <data name="Edit" xml:space="preserve"><value>Текст: {0}</value></data>
   <data name="Moved" xml:space="preserve"><value>Перемещено: {0}</value></data>
   <data name="NoText" xml:space="preserve"><value>Узел без текста</value></data>
+  <data name="Grid_Empty" xml:space="preserve"><value>Пустая ячейка</value></data>
+  <data name="Grid_BadValue" xml:space="preserve"><value>«{0}» здесь не является допустимым значением</value></data>
+  <data name="Grid_Moved" xml:space="preserve"><value>Перемещено в строку {0}</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>Отсортировано по возрастанию</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>Отсортировано по убыванию</value></data>
 </root>

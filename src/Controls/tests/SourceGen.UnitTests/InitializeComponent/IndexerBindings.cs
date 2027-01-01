@@ -308,6 +308,56 @@ public class TestViewModel
 	}
 
 	[Fact]
+	public void BindingToEnumIndexerWatchesTheNameOfTheMember()
+	{
+		// dotnet/maui#42780: a source raises PropertyChanged with "Item[Child]"
+		var xaml =
+"""
+<?xml version="1.0" encoding="UTF-8"?>
+<ContentPage
+	xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+	xmlns:test="clr-namespace:Test"
+	x:Class="Test.TestPage"
+	x:DataType="test:Node">
+	<Label Text="{Binding [Child]}"/>
+</ContentPage>
+""";
+
+		var code =
+"""
+#nullable enable
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Controls.Xaml;
+
+namespace Test;
+
+[XamlProcessing(XamlInflator.SourceGen)]
+public partial class TestPage : ContentPage
+{
+	public TestPage()
+	{
+		InitializeComponent();
+	}
+}
+
+public enum Key { Root, Child }
+
+public class Node
+{
+	public string this[Key key] => "";
+}
+""";
+
+		var (result, generated) = RunGenerator(xaml, code);
+
+		Assert.Empty(result.Diagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+		Assert.NotNull(generated);
+		Assert.Contains("[global::Test.Key.Child]", generated, StringComparison.Ordinal);
+		Assert.Contains("\"Item[Child]\"", generated, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public void BindingToArrayElement()
 	{
 		// Test binding to array element - arrays don't have named indexers

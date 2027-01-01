@@ -188,6 +188,10 @@ public partial class DiffViewer : ModernView, IAutomationData
 		return text.ToString();
 	}
 
+	static string ChangesText(int changes) => changes == 1 ? "1 change" : $"{changes} changes";
+
+	string ToggleText(int unchanged) => ShowUnchanged ? "Hide unchanged" : $"Show {unchanged} unchanged";
+
 	float RowHeight => Mode == DiffViewerMode.Inline ? Row * 2 + 4 : Row;
 
 	protected override Size MeasureContent(double widthConstraint, double heightConstraint)
@@ -213,7 +217,7 @@ public partial class DiffViewer : ModernView, IAutomationData
 
 		// The header: the caption, the count, the toggle.
 		DrawText(canvas, Caption, bounds.X, bounds.Y, 15, text, FontWeights.SemiBold, height: 28);
-		var count = changes == 1 ? "1 change" : $"{changes} changes";
+		var count = ChangesText(changes);
 		var x = bounds.X + (string.IsNullOrEmpty(Caption) ? 0 : MeasureText(Caption, 15, FontWeights.SemiBold).Width + 12);
 		var pill = new RectF(x, bounds.Y + 4, MeasureText(count, 12, FontWeights.SemiBold).Width + 16, 20);
 		canvas.FillColor = ModernTones.Soft(this, "Diff", changes > 0 ? ModernTone.Warning : ModernTone.Success);
@@ -222,7 +226,7 @@ public partial class DiffViewer : ModernView, IAutomationData
 		var unchanged = all.Count - changes;
 		if (unchanged > 0)
 		{
-			var toggle = ShowUnchanged ? "Hide unchanged" : $"Show {unchanged} unchanged";
+			var toggle = ToggleText(unchanged);
 			var tw = MeasureText(toggle, 13, FontWeights.Medium).Width + 4;
 			var t = new RectF(bounds.Right - tw, bounds.Y, tw, 28);
 			SetPart("toggle", t);

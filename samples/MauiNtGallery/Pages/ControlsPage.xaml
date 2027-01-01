@@ -24,19 +24,19 @@
     <Editor Placeholder="Notes" HeightRequest="90" />
     <Label Text="Selection" Style="{DynamicResource SubtitleTextStyle}" />
     <HorizontalStackLayout Spacing="24">
-      <HorizontalStackLayout Spacing="6"><CheckBox IsChecked="True" /><Label Text="Checked" VerticalOptions="Center" /></HorizontalStackLayout>
-      <HorizontalStackLayout Spacing="6"><CheckBox /><Label Text="Unchecked" VerticalOptions="Center" /></HorizontalStackLayout>
-      <Switch IsToggled="True" />
-      <Switch />
+      <HorizontalStackLayout Spacing="6"><CheckBox IsChecked="True" SemanticProperties.Description="Checked" /><Label Text="Checked" VerticalOptions="Center" /></HorizontalStackLayout>
+      <HorizontalStackLayout Spacing="6"><CheckBox SemanticProperties.Description="Unchecked" /><Label Text="Unchecked" VerticalOptions="Center" /></HorizontalStackLayout>
+      <Switch IsToggled="True" SemanticProperties.Description="Switched on" />
+      <Switch SemanticProperties.Description="Switched off" />
       <RadioButton Content="One" GroupName="g" IsChecked="True" />
       <RadioButton Content="Two" GroupName="g" />
     </HorizontalStackLayout>
     <Label Text="Ranges" Style="{DynamicResource SubtitleTextStyle}" />
-    <Slider Value="0.4" />
-    <ProgressBar Progress="0.65" />
+    <Slider Value="0.4" SemanticProperties.Description="Slider" />
+    <ProgressBar Progress="0.65" SemanticProperties.Description="Progress" />
     <HorizontalStackLayout Spacing="16">
       <ActivityIndicator IsRunning="True" />
-      <Stepper Value="3" />
+      <Stepper Value="3" SemanticProperties.Description="Stepper" />
     </HorizontalStackLayout>
     <Label Text="Dialogs" Style="{DynamicResource SubtitleTextStyle}" />
     <HorizontalStackLayout Spacing="8">

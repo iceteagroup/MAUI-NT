@@ -271,7 +271,16 @@ internal class PathParser
 		// The constant of an enum value is only its number
 		if (_context.SemanticModel.GetTypeInfo(indexExpression).Type is { TypeKind: TypeKind.Enum } enumType)
 		{
-			indexValue = new EnumIndex($"({enumType.CreateTypeDescription(_enabledNullable).GlobalName})({indexValue})");
+			var member = _context.SemanticModel.GetSymbolInfo(indexExpression).Symbol as IFieldSymbol;
+			if (!SymbolEqualityComparer.Default.Equals(member?.ContainingType, enumType))
+			{
+				// A constant or a cast: the member with the same value, if there is one
+				member = enumType.GetMembers().OfType<IFieldSymbol>().FirstOrDefault(f => f.HasConstantValue && indexValue.Equals(f.ConstantValue));
+			}
+
+			indexValue = new EnumIndex(
+				$"({enumType.CreateTypeDescription(_enabledNullable).GlobalName})({indexValue})",
+				member?.Name ?? System.FormattableString.Invariant($"{indexValue}"));
 		}
 
 		var name = elementAccessSymbol.GetIndexerName();

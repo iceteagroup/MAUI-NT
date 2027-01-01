@@ -70,6 +70,39 @@ public class ConstantIndexTests
 		Assert.Contains($"[{literal}]", code, StringComparison.Ordinal);
 	}
 
+	// dotnet/maui#42780: a source raises PropertyChanged with the name of the enum member
+	[Theory]
+	[InlineData("Key.B", "Item[B]")]
+	[InlineData("Key.Negative", "Item[Negative]")]
+	[InlineData("Key.SameAsB", "Item[SameAsB]")]
+	[InlineData("Constants.Key", "Item[B]")]
+	[InlineData("(Key)1", "Item[B]")]
+	[InlineData("(Key)7", "Item[7]")]
+	public void TheWatchedPropertyHasTheNameOfTheEnumMember(string key, string propertyName)
+	{
+		var result = SourceGenHelpers.Run($$"""
+            using Microsoft.Maui.Controls;
+            using MyNamespace;
+            var label = new Label();
+            label.SetBinding(Label.TextProperty, static (Source source) => source[{{key}}]);
+
+            namespace MyNamespace
+            {
+                public enum Key { A, B, Negative = -1, SameAsB = 1 }
+
+                public static class Constants { public const Key Key = MyNamespace.Key.B; }
+
+                public class Source
+                {
+                    public string this[Key key] => "";
+                }
+            }
+            """);
+
+		AssertExtensions.AssertNoDiagnostics(result);
+		Assert.Contains($"\"{propertyName}\"", SourceGenHelpers.GetGeneratedBindingSource(result), StringComparison.Ordinal);
+	}
+
 	[Theory]
 	[InlineData("char", "'a'", "source['a'] = value;")]
 	[InlineData("Key", "Key.B", "source[(global::MyNamespace.Key)(1)] = value;")]

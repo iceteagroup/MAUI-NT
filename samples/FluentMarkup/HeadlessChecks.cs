@@ -202,6 +202,10 @@ static class HeadlessChecks
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			TreeViewChecks.Run(app, Check);
 
+		TreeDataGridSourceChecks.Run(Check);
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			TreeDataGridChecks.Run(app, Check);
+
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			SingleDashChecks.Run(app, Check);
 
@@ -228,6 +232,9 @@ static class HeadlessChecks
 
 		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
 			ItemBindingContextChecks.Run(app, Check);
+
+		using (var app = HeadlessApp.Start(Program.CreateMauiApp))
+			ModernSemanticsChecks.Run(app, Check);
 
 		Console.WriteLine(failed == 0 ? "Headless checks: OK" : $"Headless checks: {failed} FAILED");
 		return failed == 0 ? 0 : 1;

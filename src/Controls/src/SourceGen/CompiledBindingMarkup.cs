@@ -507,7 +507,7 @@ internal struct CompiledBindingMarkup
 								.FirstOrDefault(f => f.IsStatic && f.Name == indexArg);
 							if (enumMember != null)
 							{
-								index = new EnumIndex($"{enumType.ToFQDisplayString()}.{indexArg}");
+								index = new EnumIndex($"{enumType.ToFQDisplayString()}.{indexArg}", indexArg);
 							}
 							else
 							{

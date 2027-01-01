@@ -42,6 +42,30 @@ static class PhoneWebChecks
 		check("a request to another origin is refused", new[] { "https://example.com/", "app://other/", "" }.All(source => prompts.Receive("mauint-request:c." + Ask, source, alias, out content) && content.Request is null));
 		check("what is no request is refused", new[] { "", "{}", "[1]", "{\"url\":1}", "{\"url\":\"https://0.0.0.1.app.localhost/x\",\"headers\":[[]]}" }.All(text => prompts.Receive("mauint-request:d." + text, Page, alias, out content) && content.Request is null));
 		prompts.Answer("b", new PlatformWebResponse { StatusCode = 201 });
+		ScriptChecks(check);
 		check("an answer is given once", prompts.TakeAnswer("b", out var answer) && answer?.StatusCode == 201 && !prompts.TakeAnswer("b", out _));
+	}
+
+	// dotnet/maui#42701: a script that declares the same let or const again runs in a block
+	static void ScriptChecks(Action<string, bool> check)
+	{
+		const string Script = "let a = 1; // one\nlet b = 2;\na + b // sum";
+		var ran = new List<string>();
+		// Answers what the page would: the result of the script, whether it is still marked as not run, and of the block
+		string Evaluate(string script, string first, string isMarked)
+		{
+			ran.Clear();
+			return NativeWebScripts.EvaluateAsync(script, s =>
+			{
+				ran.Add(s);
+				return Task.FromResult(s[0] == '{' ? "3" : s.EndsWith("=0", StringComparison.Ordinal) ? "0" : s.Contains("===0", StringComparison.Ordinal) ? isMarked : first);
+			}).GetAwaiter().GetResult();
+		}
+
+		check("a script that declares let runs once", Evaluate(Script, "3", "true") == "3" && ran.Count == 2 && ran[1].EndsWith(Script, StringComparison.Ordinal));
+		check("a script that didn't start runs in a block", Evaluate(Script, "null", "true") == "3" && ran.Count == 4 && ran[3] == "{" + Script + "\n}");
+		check("a script that ran and has no result isn't run again", Evaluate(Script, "null", "false") == "null" && ran.Count == 3);
+		check("other scripts stay as they are", new[] { "var a = 1; a", "outlet", "'use strict'; let a = 1;", "/* x */ // y\n \"use strict\"; const a = 1;" }
+			.All(s => Evaluate(s, "null", "true") == "null" && ran.SequenceEqual([s])));
 	}
 }

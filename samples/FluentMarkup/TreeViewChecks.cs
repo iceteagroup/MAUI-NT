@@ -166,9 +166,9 @@ static class TreeViewChecks
 		app.DoEvents();
 		// Animals .Birds ..Eagle ..Owl .Cat .Dog Plants Stones
 		Click(app, tree, 1, 200);
-		Click(app, tree, 4, 100, MgKeyModifiers.Control);
+		Click(app, tree, 4, 100, CommandKey.Modifier);
 		check("Ctrl adds", Names(tree.SelectedNodes) == "Birds Cat" && tree.SelectedNode?.Text == "Cat");
-		Click(app, tree, 1, 100, MgKeyModifiers.Control);
+		Click(app, tree, 1, 100, CommandKey.Modifier);
 		check("Ctrl takes away", Names(tree.SelectedNodes) == "Cat");
 		Click(app, tree, 4, 100);
 		Click(app, tree, 6, 100, MgKeyModifiers.Shift);
@@ -215,9 +215,9 @@ static class TreeViewChecks
 		tree.SelectionMode = SelectionMode.Multiple;
 		Press("Home", "Shift+Down", "Shift+Down");
 		check("Shift extends", Names(tree.SelectedNodes) == "Animals Birds Cat");
-		Press("Ctrl+Down", "Ctrl+Down", "Space");
+		Press(CommandKey.Name + "+Down", CommandKey.Name + "+Down", "Space");
 		check("Ctrl moves without selecting, Space adds", Names(tree.SelectedNodes) == "Animals Birds Cat Plants");
-		Press("Ctrl+A");
+		Press(CommandKey.Name + "+A");
 		check("Ctrl+A selects all that show", tree.SelectedNodes.Count == 6);
 		tree.CheckBoxes = true;
 		Press("Home", "Space");

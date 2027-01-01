@@ -346,7 +346,7 @@ static class CalendarChecks
 		app.Press("Home");
 		app.Press("Space");
 		check("PageDown and Home go to the first of the next month", calendar.SelectedDate == new DateTime(2026, 4, 1) && calendar.DisplayDate.Month == 4);
-		app.Press("Ctrl+PageUp");
+		app.Press(CommandKey.Name + "+PageUp");
 		app.Press("End");
 		app.Press("Enter");
 		check("Ctrl+PageUp goes a year back, End to the last day", calendar.SelectedDate == new DateTime(2025, 4, 30));
@@ -382,7 +382,7 @@ static class CalendarChecks
 		app.Screenshot();
 		calendar.SelectedDate = DateTime.MinValue;
 		app.Press("PageUp");
-		app.Press("Ctrl+PageUp");
+		app.Press(CommandKey.Name + "+PageUp");
 		app.Press("Up");
 		app.Screenshot();
 		check("the first and the last day there are don't fail", calendar.DisplayDate.Year == 1);
@@ -399,7 +399,7 @@ static class CalendarChecks
 		Click(app, calendar, "February 2024");
 		check("a year and a month go back to the days", calendar.DisplayMode == CalendarMode.Month && calendar.DisplayDate is { Year: 2024, Month: 2 });
 		calendar.Focus();
-		app.Press("Ctrl+Up");
+		app.Press(CommandKey.Name + "+Up");
 		app.Press("Right");
 		app.Press("Enter");
 		check("the same with the keyboard", calendar.DisplayMode == CalendarMode.Month && calendar.DisplayDate is { Year: 2024, Month: 3 });

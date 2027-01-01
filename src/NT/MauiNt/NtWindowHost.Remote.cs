@@ -145,6 +145,9 @@ internal sealed partial class NtWindowHost
 
 		bool Away => host._remote is not null;
 
+		// (while the scene is away, a screen reader finds nothing of it in the computer's window)
+		public object Content => Away ? this : host;
+
 		public void OnResized(PixelSize size, double scale)
 		{
 			if (Away)

@@ -30,7 +30,7 @@ Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/package
 | How the drawn MAUI is put together | [DRAWN.md](docs/DRAWN.md) |
 | Themes and the theme builder | [THEMES.md](docs/THEMES.md) |
 | Modern controls | [MODERN.md](docs/MODERN.md) |
-| Suite controls, in a package of their own: a tree view | [SUITE.md](docs/SUITE.md) |
+| Suite controls, in a package of their own: a tree view, a tree with columns | [SUITE.md](docs/SUITE.md) |
 | Fluent markup: pages written as C# expressions, without XAML | [MARKUP.md](docs/MARKUP.md) |
 | Visual inheritance: XAML pages and views that derive from XAML classes | [VISUAL-INHERITANCE.md](docs/VISUAL-INHERITANCE.md) |
 | Accessibility: screen readers | [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
@@ -60,7 +60,7 @@ samples/HelloMauiNt on Linux (X11): a XAML page with MAUI's own controls, drawn 
 | `src/NT/MauiNt.Themes` | The theme system: Fluent, Material, Bootstrap, Breeze, Aero2, iOS and Android themes, light and dark, and the theme builder's model. |
 | `src/NT/MauiNt.Modern` | The modern controls: charts, gauges, KPIs, Kanban, Gantt, scheduler, org chart, map, query builder, command palette...; and the fluent markup layer (`Markup/`, namespace `MauiNt.Markup`, [docs/MARKUP.md](docs/MARKUP.md)) |
 | `src/NT/MauiNt.Suite` | `IceTeaGroup.MAUI-NT.Suite`: the larger controls of business applications ([docs/SUITE.md](docs/SUITE.md)) |
-| `src/NT/MauiNt.Accessibility` | The bridge from the drawn scene to the system's screen readers: AT-SPI2 on Linux, UI Automation on Windows ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)). |
+| `src/NT/MauiNt.Accessibility` | The bridge from the drawn scene to the system's screen readers: AT-SPI2 on Linux, UI Automation on Windows, NSAccessibility on macOS, ARIA in the browser, and the tree that the Android and iOS backends give to TalkBack and VoiceOver ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)). |
 | `src/NT/MauiNt.Automation` | The automation API the controls publish (actions and data) for MCP, scripts and UI tests. |
 | `src/NT/MauiNt.Runner` | `maui-nt`: runs, scripts, tests and screenshots applications, serves the remote backend and the MCP server. |
 | `src/NT/Platform` | The NT platform layer: X11, Wayland, Windows, macOS, SDL, headless, remote (browser), WebAssembly, Android and iOS backends. |

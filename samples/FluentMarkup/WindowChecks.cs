@@ -290,7 +290,7 @@ static class WindowChecks
 		Thread.Sleep(600); // (the next press is not the third of a triple click)
 		app.DoubleClick(first);
 		check("a double click selects a word", Selected().Trim() is "kettle" or "is");
-		app.Press("Ctrl+A");
+		app.Press(CommandKey.Name + "+A");
 		check("Ctrl+A selects the scope", Selected() == "The kettle is on.\nTwo styles\nA link");
 		app.DoEvents();
 		// (the last pixels of the span, over its yellow: no letter reaches them)
@@ -299,9 +299,9 @@ static class WindowChecks
 		var frame = native.GetFrame()!.Value;
 		var pixel = frame.Pixels.AsSpan((atY * frame.Width + atX) * 4, 4).ToArray();
 		check("the selection is seen over a span's own background (" + string.Join(",", pixel) + ")", pixel[2] < 250 && pixel[1] < 250);
-		app.Press("Ctrl+C");
+		app.Press(CommandKey.Name + "+C");
 		app.Click(field);
-		app.Press("Ctrl+V");
+		app.Press(CommandKey.Name + "+V");
 		check("Ctrl+C copies it", field.Text == "The kettle is on.\nTwo styles\nA link");
 		check("a press elsewhere lets go", Selected() == "");
 		Thread.Sleep(600);
@@ -362,18 +362,18 @@ static class WindowChecks
 		Thread.Sleep(600);
 		Drag((60, tea), (17, kettle));
 		check("and upwards: " + chat.SelectedText, chat.SelectedText.StartsWith("The kettle is hot.\nPour") && !chat.SelectedText.EndsWith("tea."));
-		app.Press("Ctrl+A");
+		app.Press(CommandKey.Name + "+A");
 		check("Ctrl+A selects the conversation: " + chat.SelectedText, chat.SelectedText == "Is it on\nThe kettle is hot.\nPour the tea.");
-		app.Press("Ctrl+C");
+		app.Press(CommandKey.Name + "+C");
 		app.Click(field);
-		app.Press("Ctrl+V");
+		app.Press(CommandKey.Name + "+V");
 		check("Ctrl+C copies it, and a text box pastes it: " + field.Text, field.Text == "Is it on\nThe kettle is hot.\nPour the tea.");
 		chat.Messages[^1].AppendText(" Now.");
 		app.DoEvents();
 		check("a message that is written on keeps the selection", chat.SelectedText == "Is it on\nThe kettle is hot.\nPour the tea.");
 		Thread.Sleep(600);
 		Drag((17, kettle), (17, kettle));
-		app.Press("Ctrl+A");
+		app.Press(CommandKey.Name + "+A");
 		app.Press("Escape");
 		check("Escape lets go of all of it", chat.SelectedText == "");
 
@@ -388,17 +388,17 @@ static class WindowChecks
 		app.Press("Shift+ArrowLeft");
 		check("and back: " + chat.SelectedText, chat.SelectedText == "The kettle is hot.");
 
-		app.Press("Ctrl+A");
+		app.Press(CommandKey.Name + "+A");
 		chat.Messages.Remove(question);
 		app.DoEvents();
 		check("a message that is removed leaves the selection: " + chat.SelectedText, !chat.SelectedText.Contains("Is it on"));
-		app.Press("Ctrl+A");
+		app.Press(CommandKey.Name + "+A");
 		answer.Text = "Cold.";
 		app.DoEvents();
 		// (the text is read when it is drawn next)
 		((MauiNt.Platform.Windowing.IPlatformWindowClient)native.Client).RenderNow();
 		check("another text in a message lets go: " + chat.SelectedText, chat.SelectedText == "");
-		app.Press("Ctrl+A");
+		app.Press(CommandKey.Name + "+A");
 		check("and all is selected again: " + chat.SelectedText, chat.SelectedText == "Cold.\nPour the tea. Now.");
 
 		chat.MaxMessageWidth = 300;
