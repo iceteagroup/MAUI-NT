@@ -1,0 +1,63 @@
+<Project>
+  <!--
+    The photo editor (samples/PhotoEditor) in a web page (docs/WASM.md).
+
+      dotnet publish samples/PhotoEditor.Browser -c Release
+      node eng/NT/wasm/serve.js artifacts/bin/PhotoEditor.Browser/Release/net10.0/browser-wasm/publish/wwwroot 8080
+
+    HarfBuzz (text shaping) is native code: the wasm-tools workload links it into dotnet.native.wasm.
+  -->
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.WebAssembly" />
+
+  <PropertyGroup>
+    <RootNamespace>PhotoEditor</RootNamespace>
+    <AssemblyName>PhotoEditor.Browser</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmBuildNative>true</WasmBuildNative>
+    <HarfBuzzSharpVersion Condition="'$(HarfBuzzSharpVersion)' == ''">15.0.0.100</HarfBuzzSharpVersion>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">false</PublishTrimmed>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <CompressionIncludePatterns>$(CompressionIncludePatterns);**/*.ttf</CompressionIncludePatterns>
+    <NoWarn>$(NoWarn);CA1416;IL2026;IL2104;IL3000;NU1701;WASM0001</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    A Release publish compiles the hot assemblies ahead of time (MauiNt.Platform.Browser.targets, MauiNtAotAssemblies):
+    scrolling and typing take about half the time of the interpreter's, for the same download with brotli (about
+    14 MB, TrimMode partial). -p:PhotoEditorAot=false publishes for the interpreter.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(PhotoEditorAot)' != 'false'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>$(_MauiDotNetTfm)</TargetFramework>
+  </PropertyGroup>
+
+  <Import Project="../MauiNt.Sample.props" />
+
+  <ItemGroup>
+    <!-- The editor as the desktop has it, without its entry point and checks (the MAUI NT SDK generates the entry point). -->
+    <Compile Include="../PhotoEditor/*.cs" LinkBase="Editor" />
+    <ProjectReference Include="../PhotoEditor.Engine/PhotoEditor.Engine.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)NT\Platform\MauiNt.Platform.Browser\MauiNt.Platform.Browser.csproj" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="$(HarfBuzzSharpVersion)" />
+    <!-- The gallery's fonts and their licences: a page has no fonts of the system. -->
+    <Content Include="../MauiNtGallery.Browser/wwwroot/fonts/*" Link="wwwroot/fonts/%(Filename)%(Extension)" />
+    <MauiNtBrowserFont Include="fonts/DejaVuSans.ttf;fonts/DejaVuSans-Bold.ttf;fonts/LiberationSans-Regular.ttf" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk.WebAssembly" />
+  <Import Project="$(MauiSrcDirectory)NT/Platform/MauiNt.Platform.Browser/build/MauiNt.Platform.Browser.targets" />
+  <!-- Drawing the picture is this sample's hot path: compiled ahead of time with MAUI NT's own. -->
+  <PropertyGroup Condition="'$(MauiNtAotAssemblies)' != '' And '$(MauiNtAotAssemblies)' != '*'">
+    <MauiNtAotAssemblies>$(MauiNtAotAssemblies);PhotoEditor.Engine;PhotoEditor.Browser</MauiNtAotAssemblies>
+  </PropertyGroup>
+</Project>

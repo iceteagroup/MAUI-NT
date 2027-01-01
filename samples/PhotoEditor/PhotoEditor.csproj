@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A photo editor: crop, arrows, shapes, text, callouts, steps, magnifiers, a spotlight, redaction, backgrounds and export, on MAUI NT and
+    System.Drawing.Managed (README.md). One application for Windows, Linux, macOS, Android, iOS, the browser and the remote backend;
+    PhotoEditor.Android, PhotoEditor.iOS and PhotoEditor.Browser compile these sources, without Desktop/.
+
+      dotnet build samples/PhotoEditor && dotnet artifacts/bin/PhotoEditor/Debug/net10.0/PhotoEditor.dll [a picture]
+      dotnet artifacts/bin/PhotoEditor/Debug/net10.0/PhotoEditor.dll ++check     (two dashes) runs the checks of Desktop/, headless
+  -->
+  <PropertyGroup>
+    <MauiNtGenerateEntryPoint>false</MauiNtGenerateEntryPoint>
+    <RootNamespace>PhotoEditor</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\PhotoEditor.Engine\PhotoEditor.Engine.csproj" />
+  </ItemGroup>
+</Project>

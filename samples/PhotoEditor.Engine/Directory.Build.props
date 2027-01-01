@@ -1,0 +1,12 @@
+<Project>
+  <!-- A plain library: the repository's settings, without those of the samples (../Directory.Build.props), which are MAUI applications. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../../'))" />
+  <PropertyGroup>
+    <TargetFrameworks>$(_MauiDotNetTfms)</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591;CA1416;NU1603;NU1605</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -64,7 +64,7 @@ samples/HelloMauiNt on Linux (X11): a XAML page with MAUI's own controls, drawn 
 | `src/NT/MauiNt.Automation` | The automation API the controls publish (actions and data) for MCP, scripts and UI tests. |
 | `src/NT/MauiNt.Runner` | `maui-nt`: runs, scripts, tests and screenshots applications, serves the remote backend and the MCP server. |
 | `src/NT/Platform` | The NT platform layer: X11, Wayland, Windows, macOS, SDL, headless, remote (browser), WebAssembly, Android and iOS backends. |
-| `samples` | MAUI NT applications: the gallery (every control under every theme) on desktop, browser, Android and iOS; the theme builder; HelloMauiNt; FluentMarkup (a page written in fluent markup, no XAML); AnimatedDialog (a pairing dialog animated with MAUI's own animation API). |
+| `samples` | MAUI NT applications: the gallery (every control under every theme) on desktop, browser, Android and iOS; the theme builder; HelloMauiNt; FluentMarkup (a page written in fluent markup, no XAML); AnimatedDialog (a pairing dialog animated with MAUI's own animation API); [PhotoEditor](samples/PhotoEditor/README.md) (crop, mark up, redact and frame a photo, drawn with System.Drawing.Managed) on desktop, browser, Android and iOS. |
 | `eng/NT` | MAUI NT build files and tools. |
 | `docs` | MAUI NT documentation. |
 
