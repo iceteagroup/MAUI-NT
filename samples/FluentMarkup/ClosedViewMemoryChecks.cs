@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using MauiNt.Testing;
+using Microsoft.Maui.Platform.MauiGraphics;
 
 namespace FluentMarkup;
 
@@ -14,6 +15,9 @@ static class ClosedViewMemoryChecks
 		Check("a view drawn by its own code (MeterBar)", () => new MeterBar());
 		Check("a markup view (MarkdownView)", () => new MarkdownView { Text = "**Text**" });
 		Check("a chat box", () => new ChatBox());
+		Check("a tree view", () => new MauiNt.Suite.TreeView { ItemsSource = new[] { "one", "two" } });
+		Check("a tree grid", Table);
+		TextSize();
 
 		void Check(string name, Func<View> create)
 		{
@@ -29,6 +33,33 @@ static class ClosedViewMemoryChecks
 			}
 			check($"closing a window frees {name}", closed.Count(r => r.IsAlive) <= 1);
 		}
+
+		void TextSize()
+		{
+			var grid = Table();
+			var window = app.Show(new ContentPage { Content = grid });
+			app.Screenshot(window);
+			var before = grid.GetRowBounds(grid.Rows[1]).Height;
+			try
+			{
+				MgAccessibilitySettings.TextScale = 3;
+				app.Screenshot(window);
+				check("the rows of a tree grid follow the text size of the system", grid.GetRowBounds(grid.Rows[1]).Height > before + 10);
+			}
+			finally
+			{
+				MgAccessibilitySettings.TextScale = 1;
+			}
+			app.Application.CloseWindow(window);
+			app.DoEvents();
+		}
+	}
+
+	static MauiNt.Suite.TreeDataGrid Table()
+	{
+		var grid = new MauiNt.Suite.TreeDataGrid { ItemsSource = new[] { "one", "two" } };
+		grid.Columns.AddText("Text", ".");
+		return grid;
 	}
 
 	// Its own frame: no local keeps the view alive. Its own HeadlessApp: one holds the windows it showed until it is disposed.

@@ -77,23 +77,18 @@ public sealed partial class TreeDataGridSurface : MgScrollView
 		DropAllViews();
 	}
 
-	// (only while it is in a window: a grid that was taken out isn't told that it is gone)
 	protected override void OnAttached()
 	{
 		base.OnAttached();
-		MgAccessibilitySettings.Changed += SettingsChanged;
 		ForgetSizes(null);
 	}
 
 	protected override void OnDetached()
 	{
-		MgAccessibilitySettings.Changed -= SettingsChanged;
 		HideToolTip();
 		CancelDrag();
 		base.OnDetached();
 	}
-
-	void SettingsChanged(object? sender, EventArgs e) => ForgetSizes(null);
 
 	// ── Sizes ─
 
@@ -170,6 +165,7 @@ public sealed partial class TreeDataGridSurface : MgScrollView
 		DropHeaders();
 	}
 
+	// (the text size of the system comes here too; a static event would hold the grid of a closed window)
 	protected override void OnThemeChanged()
 	{
 		base.OnThemeChanged();
