@@ -403,7 +403,7 @@ static class TreeDataGridChecks
 		desk.Click(desk.Header(0), MgKeyModifiers.Shift);
 		Equal("Apples Berries Citrus", desk.Names);
 		Same("Done, Name", desk.Grid.ActualSource.SortDescriptions.Select(d => d.SortMemberPath));
-		desk.Click(desk.Header(0), MgKeyModifiers.Control);
+		desk.Click(desk.Header(0), CommandKey.Modifier);
 		True(!desk.Grid.ActualSource.IsSorted);
 		Same("Size 1, Size 1, Size 0, Done 1, Name 2,  0", events);
 
@@ -416,10 +416,10 @@ static class TreeDataGridChecks
 	{
 		var desk = new Desk().Open();
 		desk.Tap(desk.At("Berries"));
-		desk.Key("Ctrl+Right", "F3");
+		desk.Key(CommandKey.Name + "+Right", "F3");
 		Equal("Apples Citrus Berries", desk.Names);
 		var width = desk.Grid.Columns[1].ActualWidth;
-		desk.Key("Ctrl+=", "Ctrl+=", "Ctrl+-");
+		desk.Key(CommandKey.Name + "+=", CommandKey.Name + "+=", CommandKey.Name + "+-");
 		Equal(width + 10, desk.Grid.Columns[1].ActualWidth);
 	}
 
@@ -447,14 +447,14 @@ static class TreeDataGridChecks
 		desk.Tap(desk.At("Raspberry"));
 		desk.Tap(desk.At("Garden"), MgKeyModifiers.Shift);
 		Equal("Raspberry Blueberry Wild Garden", desk.Selected);
-		desk.Tap(desk.At("Wild"), MgKeyModifiers.Control);
-		desk.Tap(desk.At("Citrus"), MgKeyModifiers.Control);
+		desk.Tap(desk.At("Wild"), CommandKey.Modifier);
+		desk.Tap(desk.At("Citrus"), CommandKey.Modifier);
 		Equal("Raspberry Blueberry Garden Citrus", desk.Selected);
 		desk.Tap(desk.At("Garden"));
 		Equal("Garden", desk.Selected);
 		desk.Key("Shift+Down", "Shift+Down");
 		Equal("Garden Currant Apples", desk.Selected);
-		desk.Key("Ctrl+A");
+		desk.Key(CommandKey.Name + "+A");
 		Equal(desk.Grid.Rows.Count, desk.Grid.SelectedRows.Count);
 		desk.Tap(desk.At("Cox"), button: MgPointerButtons.Secondary);
 		Equal(desk.Grid.Rows.Count, desk.Grid.SelectedRows.Count);
@@ -473,7 +473,7 @@ static class TreeDataGridChecks
 		desk.Open();
 		desk.Drag(desk.At("Berries"), desk.At("Apples", 1));
 		Equal(4, desk.Grid.SelectedCells.Count);
-		desk.Key("Ctrl+C");
+		desk.Key(CommandKey.Name + "+C");
 		var copied = Clipboard.Default.GetTextAsync();
 		s_app.WaitUntil(() => copied.IsCompleted);
 		Equal("Berries\t30|Apples\t10", copied.Result?.TrimEnd().ReplaceLineEndings("|"));
@@ -783,7 +783,7 @@ static class TreeDataGridChecks
 			desk.Click(frozen.Center);
 			Equal("Apples", desk.Selected);
 			True(desk.Cell("Apples", 2).IsEmpty);
-			var next = rtl ? "Ctrl+Left" : "Ctrl+Right";
+			var next = rtl ? CommandKey.Name + "+Left" : CommandKey.Name + "+Right";
 			desk.Key(next, next);
 			Equal(60.0, desk.Cell("Apples", 2).Width);
 			Equal(frozen, desk.Cell("Apples"));
@@ -1114,7 +1114,7 @@ static class TreeDataGridChecks
 				desk.Items[1].Done = true;
 				Pump();
 				desk.Click(desk.At("Apples"));
-				desk.Click(desk.At("Wild"), MgKeyModifiers.Control);
+				desk.Click(desk.At("Wild"), CommandKey.Modifier);
 				desk.Grid.BeginEdit(desk.Row("Citrus"), desk.Grid.Columns[1]);
 				desk.Editor.Text = "ten";
 				True(!desk.Grid.CommitEdit());
@@ -1166,8 +1166,8 @@ static class TreeDataGridChecks
 		grid.FlowDirection = seed == 3 ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 		desk.Open(380, 260);
 		string[] keys = ["Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "F2", "F3", "Enter", "Escape", "Tab", "Space", "a", "OemPlus", "-", "Multiply"];
-		string[] with = ["", "", "Shift+", "Ctrl+", "Alt+"];
-		MgKeyModifiers[] held = [MgKeyModifiers.None, MgKeyModifiers.None, MgKeyModifiers.Shift, MgKeyModifiers.Control, MgKeyModifiers.Alt];
+		string[] with = ["", "", "Shift+", CommandKey.Name + "+", "Alt+"];
+		MgKeyModifiers[] held = [MgKeyModifiers.None, MgKeyModifiers.None, MgKeyModifiers.Shift, CommandKey.Modifier, MgKeyModifiers.Alt];
 		for (var i = 0; i < steps; i++)
 		{
 			var p = Anywhere();

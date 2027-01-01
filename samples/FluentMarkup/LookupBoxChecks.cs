@@ -324,7 +324,7 @@ static class LookupBoxChecks
 		desk.Key("Down", "Down", "Down", "Up", "Enter");
 		True(!desk.Box.IsDropDownOpen);
 		Equal<object?>(2, desk.Box.SelectedValue);
-		desk.Key("F4", "Ctrl+End");
+		desk.Key("F4", CommandKey.Name + "+End");
 		Equal("Joanna Gray", desk.Current);
 		desk.Key("Escape");
 		True(!desk.Box.IsDropDownOpen);
@@ -579,7 +579,7 @@ static class LookupBoxChecks
 			desk.Panel.Insert(0, box);
 			Host(desk.Panel);
 			box.Focus();
-			desk.Key("Down", "Down", "Enter", "Ctrl+a", "F6", "Left", "Backspace", "Delete");
+			desk.Key("Down", "Down", "Enter", CommandKey.Name + "+a", "F6", "Left", "Backspace", "Delete");
 			var root = ((MgView)box.Handler!.PlatformView!).Root!;
 			foreach (var c in "x;y")
 				root.OnTextInput(c.ToString());
@@ -604,7 +604,7 @@ static class LookupBoxChecks
 		desk.Key("F4");
 		Equal(("Bobby", "1 4 5 6"), (desk.Current, desk.Rows));
 		True(desk.Nodes.First(n => n.Role == MgSemanticRole.Grid).Bounds.Height >= 6 * 20, "there is no room for the rows that are closed");
-		desk.Key("Ctrl+Home", "Right", "Right");
+		desk.Key(CommandKey.Name + "+Home", "Right", "Right");
 		Equal("Ann", desk.Current);
 		desk.Key("Left", "Left");
 		Equal("1 4 5 6", desk.Rows);
@@ -614,7 +614,7 @@ static class LookupBoxChecks
 		Equal<object?>(3, desk.Box.SelectedValue);
 		// With check boxes the arrow opens, the rest of the row takes.
 		desk.Box.SelectionMode = LookupSelectionMode.Multiple;
-		desk.Key("F4", "Ctrl+Home", "Right");
+		desk.Key("F4", CommandKey.Name + "+Home", "Right");
 		desk.ClickRow("Ann");
 		Equal("3 2", desk.Values);
 	}
@@ -717,11 +717,11 @@ static class LookupBoxChecks
 		desk.Click("Select all");
 		desk.Click("Select all");
 		Equal("5", desk.Values);
-		desk.Key("Escape", "F4", "Ctrl+a");
+		desk.Key("Escape", "F4", CommandKey.Name + "+a");
 		Equal("5 1 2 3 4 6", desk.Values);
 
 		// Only the selected ones, and all again.
-		desk.Key("Ctrl+a");
+		desk.Key(CommandKey.Name + "+a");
 		Equal("", desk.Values);
 		desk.ClickRow("Chloé Martin");
 		desk.ClickRow("Joanna Gray");
@@ -1161,7 +1161,7 @@ static class LookupBoxChecks
 		desk.Items.Add(new Person(77, "Zoe", "Oslo"));
 		Pump();
 		True(!desk.Has("Add 'Zoe'"));
-		desk.Key("Ctrl+Enter");
+		desk.Key(CommandKey.Name + "+Enter");
 		Equal((0, "77"), (asked, desk.Values));
 
 		// So is one that has this name now.
@@ -1216,7 +1216,7 @@ static class LookupBoxChecks
 			desk.Box.ItemsSource = items;
 			desk.Open();
 			desk.Type("smith");
-			desk.Key("Ctrl+a", "Enter");
+			desk.Key(CommandKey.Name + "+a", "Enter");
 			desk.Panel.Remove(desk.Box);
 			Pump();
 			return new WeakReference(desk.Box);
@@ -1298,7 +1298,7 @@ static class LookupBoxChecks
 			e.Item = made;
 		};
 		desk.Open();
-		string[] keys = ["Down", "Up", "Enter", "Escape", "F4", "Backspace", "Delete", "Left", "Right", "Home", "End", "PageDown", "Tab", "F6", "Ctrl+a", "Ctrl+Enter", "Shift+Left", "Ctrl+z"];
+		string[] keys = ["Down", "Up", "Enter", "Escape", "F4", "Backspace", "Delete", "Left", "Right", "Home", "End", "PageDown", "Tab", "F6", CommandKey.Name + "+a", CommandKey.Name + "+Enter", "Shift+Left", CommandKey.Name + "+z"];
 		string[] texts = ["a", "s", "smith", "jo", " ", "é", ";", "xx", "1", "Eve Brown"];
 		for (var step = 0; step < steps; step++)
 		{
@@ -1377,7 +1377,7 @@ static class LookupBoxChecks
 		long[] times =
 		[
 			Time(() => desk.Key("F4")), Time(() => desk.Type("9")), Time(() => desk.Type("9")), Time(() => desk.Type(" city 12")),
-			Time(() => desk.Rewrite("")), Time(() => { desk.Key("Delete"); desk.Key("Ctrl+a"); }), Time(() => desk.ClickRow(many[1].Name)), Time(() => desk.Box.SelectedValue = 99_999),
+			Time(() => desk.Rewrite("")), Time(() => { desk.Key("Delete"); desk.Key(CommandKey.Name + "+a"); }), Time(() => desk.ClickRow(many[1].Name)), Time(() => desk.Box.SelectedValue = 99_999),
 		];
 		Equal("99999", desk.Values);
 		Console.WriteLine("LookupBox, 100,000 items, ms (open, first letter, second, 8 letters, no search, all, one of them, value): " + string.Join(", ", times));
