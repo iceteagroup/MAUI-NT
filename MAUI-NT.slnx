@@ -77,6 +77,8 @@
     <Project Path="samples/HelloMauiNt/HelloMauiNt.csproj" />
     <Project Path="samples/MauiNtGallery/MauiNtGallery.csproj" />
     <Project Path="samples/MauiNtThemeBuilder/MauiNtThemeBuilder.csproj" />
+    <Project Path="samples/PhotoEditor.Engine/PhotoEditor.Engine.csproj" />
+    <Project Path="samples/PhotoEditor/PhotoEditor.csproj" />
     <Project Path="samples/SuiteGallery/SuiteGallery.csproj" />
   </Folder>
 </Solution>

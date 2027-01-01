@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The engine of samples/PhotoEditor: the edits, their history and the picture, without a user interface. The geometry and the
+    scene are Tiny Clips' sources (TinyClips/, MIT: TinyClips/LICENSE, TinyClips/README.md); what Tiny Clips draws with SkiaSharp
+    and HarfBuzz is drawn here with System.Drawing.Managed (Rendering/).
+  -->
+  <PropertyGroup>
+    <RootNamespace>PhotoEditor.Engine</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <!-- The NT packages float to their newest version, as in src/NT. -->
+    <SystemDrawingNtVersion Condition="'$(SystemDrawingNtVersion)' == ''">*-*</SystemDrawingNtVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="IceTeaGroup.SystemDrawing-NT" Version="$(SystemDrawingNtVersion)" />
+    <InternalsVisibleTo Include="PhotoEditor" />
+    <InternalsVisibleTo Include="PhotoEditor.Browser" />
+    <InternalsVisibleTo Include="PhotoEditor.Android" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="TinyClips.Core.Capture" />
+    <Using Include="TinyClips.Core.Editing" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The photo editor (samples/PhotoEditor) on Android (docs/ANDROID.md).
+
+      dotnet build samples/PhotoEditor.Android -c Debug
+      adb install -r artifacts/bin/PhotoEditor.Android/Debug/net10.0-android/com.icetea.mauint.photoeditor-Signed.apk
+  -->
+  <PropertyGroup>
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>$(_MauiDotNetTfm)-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <RootNamespace>PhotoEditor</RootNamespace>
+    <AssemblyName>PhotoEditor.Android</AssemblyName>
+    <ApplicationId>com.icetea.mauint.photoeditor</ApplicationId>
+    <ApplicationTitle>Photo editor</ApplicationTitle>
+    <MauiNtAndroidTheme>@style/MauiNtTheme</MauiNtAndroidTheme>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <HarfBuzzSharpVersion Condition="'$(HarfBuzzSharpVersion)' == ''">15.0.0.100</HarfBuzzSharpVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- A self-contained APK in every configuration (installable with adb install, no fast deployment). -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1416;XA1006;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <Import Project="../MauiNt.Sample.props" />
+
+  <ItemGroup>
+    <!-- The editor as the desktop has it, without its entry point and checks (the MAUI NT SDK generates the entry point). -->
+    <Compile Include="../PhotoEditor/*.cs" LinkBase="Editor" />
+    <ProjectReference Include="../PhotoEditor.Engine/PhotoEditor.Engine.csproj" />
+    <ProjectReference Include="$(MauiSrcDirectory)NT\Platform\MauiNt.Platform.Android\MauiNt.Platform.Android.csproj" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="$(HarfBuzzSharpVersion)" />
+  </ItemGroup>
+</Project>
