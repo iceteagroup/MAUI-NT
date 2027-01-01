@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:suite="http://schemas.iceteagroup.com/maui-nt/suite"
+             xmlns:local="clr-namespace:SuiteGallery"
+             x:Class="SuiteGallery.LookupPage"
+             x:DataType="local:Staffing"
+             Title="Lookup">
+  <ContentPage.Resources>
+    <Style TargetType="Label">
+      <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+  </ContentPage.Resources>
+  <ScrollView>
+    <Grid Padding="20" RowSpacing="14" ColumnSpacing="16" MaximumWidthRequest="560" HorizontalOptions="Fill"
+          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*">
+
+      <!-- One item, found by its name or its city. -->
+      <Label Text="Manager" />
+      <suite:LookupBox Grid.Column="1" AutomationId="Manager" SemanticProperties.Description="Manager"
+                       ItemsSource="{Binding People}" DisplayMemberPath="Name" ValueMemberPath="Id" SelectedValue="{Binding ManagerId}"
+                       PlaceholderText="Name or city" ShowClearButton="True" DropDownResizable="True">
+        <suite:TreeDataGridTextColumn Header="Name" Binding="{Binding Name, x:DataType=local:Person}" Width="*" />
+        <suite:TreeDataGridTextColumn Header="City" Binding="{Binding City, x:DataType=local:Person}" Width="120" />
+        <suite:TreeDataGridTextColumn Header="Phone" Binding="{Binding Phone, x:DataType=local:Person}" Width="90" TextAlignment="End" />
+      </suite:LookupBox>
+
+      <!-- Several, as tokens. -->
+      <Label Grid.Row="1" Text="Team" />
+      <suite:LookupBox Grid.Row="1" Grid.Column="1" AutomationId="Team" SemanticProperties.Description="Team"
+                       ItemsSource="{Binding People}" DisplayMemberPath="Name" SelectionMode="Multiple" SelectedItems="{Binding Team}" MaxTokenLines="3">
+        <suite:TreeDataGridTextColumn Header="Name" Binding="{Binding Name, x:DataType=local:Person}" Width="*" />
+        <suite:TreeDataGridTextColumn Header="City" Binding="{Binding City, x:DataType=local:Person}" Width="120" />
+      </suite:LookupBox>
+
+      <!-- A tree. -->
+      <Label Grid.Row="2" Text="Department" />
+      <suite:LookupBox Grid.Row="2" Grid.Column="1" AutomationId="Department" SemanticProperties.Description="Department"
+                       ItemsSource="{Binding Departments}" ChildrenMemberPath="Parts" DisplayMemberPath="Name" SelectedItem="{Binding Department}" />
+
+      <!-- What the user writes becomes an item. -->
+      <Label Grid.Row="3" Text="Labels" />
+      <suite:LookupBox Grid.Row="3" Grid.Column="1" AutomationId="Labels" SemanticProperties.Description="Labels"
+                       ItemsSource="{Binding Labels}" SelectionMode="Multiple" AllowNewItems="True" NewItemRequested="OnNewLabel"
+                       PlaceholderText="Write a label and press Enter" />
+
+      <!-- The items come from a server while the user writes. -->
+      <Label Grid.Row="4" Text="Customer" />
+      <suite:LookupBox Grid.Row="4" Grid.Column="1" AutomationId="Customer" SemanticProperties.Description="Customer"
+                       SearchProvider="{Binding FindCustomers}" PlaceholderText="Two letters of the name" />
+
+      <Label Grid.Row="5" Grid.Column="1" Text="{Binding ManagerId, StringFormat='The number of the manager is {0}.'}" />
+    </Grid>
+  </ScrollView>
+</ContentPage>

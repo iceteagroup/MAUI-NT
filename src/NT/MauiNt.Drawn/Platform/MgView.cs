@@ -1014,7 +1014,7 @@ public class MgView
 	/// A press on this node or in it leaves the focus where it is, and Tab passes it over: a list of suggestions, picked
 	/// from while the user types.
 	/// </summary>
-	internal bool KeepsFocus { get; set; }
+	public bool KeepsFocus { get; set; }
 
 	/// <summary>True when the node reacts to the pointer (a control, or a view with gesture recognizers).</summary>
 	public bool HandlesInput { get; set; }
