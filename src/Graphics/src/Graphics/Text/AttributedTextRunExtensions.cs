@@ -159,18 +159,14 @@ namespace Microsoft.Maui.Graphics.Text
 			for (int i = 0; i < runs.Count; i++)
 			{
 				var run = runs[i];
-				var end = run.GetEnd();
+				// As long, because the end of a run can be larger than an int
+				var end = Math.Min((long)run.Start + run.Length, textLength);
+				var start = Math.Max(run.Start, 0);
 
-				if (run.Start < 0 || end > textLength)
-				{
-					var start = Math.Max(run.Start, 0);
-					var maxLength = textLength - start;
-					var length = Math.Min(run.Length, maxLength);
-					if (length > 0)
-						runs[i] = new AttributedTextRun(start, length, run.Attributes);
-					else
-						runs.RemoveAt(i--);
-				}
+				if (end <= start)
+					runs.RemoveAt(i--);
+				else if (start != run.Start || end - start != run.Length)
+					runs[i] = new AttributedTextRun(start, (int)(end - start), run.Attributes);
 			}
 
 			runs.Sort(AttributedTextRunComparer.Instance);
