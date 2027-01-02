@@ -29,6 +29,8 @@
     <!-- HarfBuzz text shaping, font tables and metrics; the native library comes with the package. -->
     <PackageReference Include="HarfBuzzSharp" Version="$(HarfBuzzSharpVersion)" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="$(HarfBuzzSharpVersion)" />
+    <!-- The styles that draw the materials (Materials/): applications derive their own. -->
+    <PackageReference Include="IceTeaGroup.SystemDrawing-NT" Version="$(SystemDrawingNtVersion)" />
     <!-- Path unions (SVG clip paths). Pure managed. -->
     <PackageReference Include="Clipper2" Version="$(Clipper2Version)" />
     <None Include="buildTransitive\Platform.Maui.Graphics.props" Pack="true" PackagePath="build;buildTransitive" />

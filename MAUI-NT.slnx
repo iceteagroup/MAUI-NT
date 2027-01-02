@@ -73,6 +73,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/AnimatedDialog/AnimatedDialog.csproj" />
     <Project Path="samples/CaptionTabs/CaptionTabs.csproj" />
+    <Project Path="samples/CustomMaterials/CustomMaterials.csproj" />
     <Project Path="samples/FluentMarkup/FluentMarkup.csproj" />
     <Project Path="samples/HelloMauiNt/HelloMauiNt.csproj" />
     <Project Path="samples/MauiNtGallery/MauiNtGallery.csproj" />

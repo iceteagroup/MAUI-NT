@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing.Imaging;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 
@@ -70,14 +71,14 @@ sealed class MgMaterialSurface
 		if (!IsActive)
 			_isDark = MgTheme.EffectiveTheme == AppTheme.Dark;
 		else if (Material is OpaqueMaterial)
-			_isDark = MgGraphics.Platform?.ResolveMaterial(Look(0)).IsDark ?? false;
+			_isDark = Look(0).Surface is { IsDark: true };
 		else if (Material is BackdropMaterial { Appearance: not MaterialAppearance.Automatic and var appearance })
 			_isDark = appearance == MaterialAppearance.Dark;
 		else if (!FollowsPicture)
 			_isDark = MgTheme.EffectiveTheme == AppTheme.Dark;
 		_darkness = _isDark ? 1 : 0;
 		_fading = false;
-		Reach = Math.Max(30, 3 * Look(0).Blur + 6);
+		Reach = Math.Max(30, Math.Ceiling(Look(0).Margin) + 4);
 		Apply();
 	}
 
@@ -184,7 +185,7 @@ sealed class MgMaterialSurface
 		return Measured;
 	}
 
-	bool IsDarkOver(float brightness) => MgGraphics.Platform?.IsDarkOver(brightness, _isDark, ((BackdropMaterial)Material).OwnTint) ?? _isDark;
+	bool IsDarkOver(float brightness) => GlassStyle.IsDarkOver(brightness, _isDark, ((BackdropMaterial)Material).OwnTint?.ToDrawing() ?? default);
 
 	void Measured(float brightness)
 	{

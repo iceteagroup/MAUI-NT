@@ -18,6 +18,10 @@
     <ProjectReference Include="..\..\src\NT\MauiNt.Suite\MauiNt.Suite.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Materials from outside the library, for MaterialChecks.cs. -->
+    <Compile Include="../CustomMaterials/Br*.cs;../CustomMaterials/Ri*.cs" LinkBase="CustomMaterials" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="MauiNt.Markup" />
     <Using Include="MauiNt.Markup.GridSize" Static="true" />
     <Using Include="MauiNt.Modern" />

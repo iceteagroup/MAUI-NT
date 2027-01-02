@@ -7,6 +7,8 @@ namespace Microsoft.Maui.Platform.MauiGraphics;
 public static class MauiGraphicsConversions
 {
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	public static System.Drawing.Color ToDrawing(this RenderColor c) => System.Drawing.Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue);
+
 	public static Color ToMauiColor(this RenderColor c) => new(c.Red / 255f, c.Green / 255f, c.Blue / 255f, c.Alpha / 255f);
 
 	public static Color ToMauiColor(this RenderColor c, float opacity) => new(c.Red / 255f, c.Green / 255f, c.Blue / 255f, c.Alpha / 255f * opacity);
