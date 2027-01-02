@@ -81,7 +81,8 @@ page needs no second version.
 ```
 
 The theme's materials are the resources `Nt.BarMaterial` (bars and buttons) and `Nt.PanelMaterial`, its corners
-`Nt.MaterialCornerRadius`: the metrics `BarMaterial`, `PanelMaterial` (`None`, `Glass`, `FrostedGlass`, `Acrylic`, `Metal`)
+`Nt.MaterialCornerRadius`: the metrics `BarMaterial`, `PanelMaterial` (`None`, `Glass`, `FrostedGlass`, `Acrylic`, `Metal`, `Wood` and
+the other names of [MATERIALS.md](MATERIALS.md))
 and `MaterialCornerRadius` of a theme. An application can set the materials in its own resources:
 
 ```xml

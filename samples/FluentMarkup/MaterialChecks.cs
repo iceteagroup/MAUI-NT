@@ -6,7 +6,7 @@ using Microsoft.Maui.Platform.MauiGraphics;
 
 namespace FluentMarkup;
 
-/// <summary>Glass, acrylic and metal on any view (docs/MATERIALS.md), and the floating styles of the themes.</summary>
+/// <summary>Glass, metal, wood and the others on any view (docs/MATERIALS.md), and the floating styles of the themes.</summary>
 static class MaterialChecks
 {
 	public static void Run(HeadlessApp app, Action<string, bool> check)
@@ -56,6 +56,25 @@ static class MaterialChecks
 		metal.Material = null;
 		app.DoEvents();
 		check("without a material the view has its own background, and the text the theme's color", At(metal).B > At(metal).R + 60 && !Equals(label.TextColor, gray) && !Nt.GetIsMaterialActive(metal));
+
+		var wrong = new List<string>();
+		foreach (var name in new SurfaceMaterialConverter().GetStandardValues(null).Cast<string>())
+		{
+			if (new SurfaceMaterialConverter().ConvertFromInvariantString(name) is not OpaqueMaterial material)
+				continue;
+			metal.Material = material;
+			foreach (var color in new[] { Color.FromRgb(40, 60, 90), Color.FromRgb(220, 210, 190) })
+			{
+				material.Color = color;
+				var (at, dark) = (At(metal, 200, 24), color.Red < 0.5);
+				if (Math.Abs((at.R + at.G + at.B) / 3.0 - (color.Red + color.Green + color.Blue) * 85) > 75 || !Equals(label.TextColor, dark ? Colors.White : Colors.Black))
+					wrong.Add($"{name} {at}");
+			}
+		}
+		check($"the materials nothing shows through have their color, and text that can be read {string.Join(", ", wrong)}", wrong.Count == 0);
+		metal.Material = new SoftMaterial { Pressed = true };
+		check("a soft surface has the color of what it lies on", Math.Abs(At(metal, 200, 24).R - 70) < 25 && Math.Abs(At(metal, 200, 24).B - 180) < 25);
+		metal.Material = null;
 
 		page.BackgroundColor = Colors.Black;
 		app.WaitUntil(() => { app.Screenshot(window); return Nt.GetIsMaterialDark(glass); }, TimeSpan.FromSeconds(5));

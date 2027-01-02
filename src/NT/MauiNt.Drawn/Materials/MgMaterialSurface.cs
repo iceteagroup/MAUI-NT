@@ -69,16 +69,29 @@ sealed class MgMaterialSurface
 	{
 		if (!IsActive)
 			_isDark = MgTheme.EffectiveTheme == AppTheme.Dark;
-		else if (Material is MetalMaterial metal)
-			_isDark = metal.IsDark;
+		else if (Material is OpaqueMaterial)
+			_isDark = MgGraphics.Platform?.ResolveMaterial(Look(0)).IsDark ?? false;
 		else if (Material is BackdropMaterial { Appearance: not MaterialAppearance.Automatic and var appearance })
 			_isDark = appearance == MaterialAppearance.Dark;
 		else if (!FollowsPicture)
 			_isDark = MgTheme.EffectiveTheme == AppTheme.Dark;
 		_darkness = _isDark ? 1 : 0;
 		_fading = false;
-		Reach = Math.Max(30, 3 * Material.CreateLook(0).Blur + 6);
+		Reach = Math.Max(30, 3 * Look(0).Blur + 6);
 		Apply();
+	}
+
+	MgMaterialLook Look(double darkness) => Material.CreateLook(darkness, Material is SoftMaterial ? Background() : default);
+
+	/// <summary>The color of what the view lies on, which a soft material has.</summary>
+	RenderColor Background()
+	{
+		for (var at = _view.Parent; at is not null; at = at.Parent)
+		{
+			if (at is VisualElement element && ((element.Background as SolidColorBrush)?.Color ?? element.BackgroundColor) is { Alpha: 1 } color)
+				return color.ToRender();
+		}
+		return MgTheme.Current.Background;
 	}
 
 	void Apply()
@@ -133,7 +146,7 @@ sealed class MgMaterialSurface
 			DrawSolid(canvas, bounds, radius);
 			return;
 		}
-		canvas.DrawMaterial(bounds.ToRenderRect(), (float)radius, Material.CreateLook(_darkness), NextMeasure());
+		canvas.DrawMaterial(bounds.ToRenderRect(), (float)radius, Look(_darkness), NextMeasure());
 	}
 
 	static void DrawSolid(MgCanvas canvas, Rect bounds, double radius)
@@ -171,21 +184,17 @@ sealed class MgMaterialSurface
 		return Measured;
 	}
 
-	/// <summary>The brightness (0 to 1) glass turns dark below, and light above; between the two it stays as it is, so it does not flicker.</summary>
-	const float DarkBelow = 0.36f, LightAbove = 0.5f;
-
-	static bool IsDarkOver(float brightness, bool isDark) => isDark ? brightness < LightAbove : brightness < DarkBelow;
+	bool IsDarkOver(float brightness) => MgGraphics.Platform?.IsDarkOver(brightness, _isDark, ((BackdropMaterial)Material).OwnTint) ?? _isDark;
 
 	void Measured(float brightness)
 	{
 		_measured = Stopwatch.GetTimestamp();
-		brightness = ((BackdropMaterial)Material).Over(brightness);
-		if (IsDarkOver(brightness, _isDark) == _isDark)
+		if (IsDarkOver(brightness) == _isDark)
 			return;
 		// The frame is being drawn: what changes with the glass is changed after it.
 		_view.Dispatcher?.Dispatch(() =>
 		{
-			if (_node.Material != this || !FollowsPicture || IsDarkOver(brightness, _isDark) == _isDark)
+			if (_node.Material != this || !FollowsPicture || IsDarkOver(brightness) == _isDark)
 				return;
 			_isDark = !_isDark;
 			Apply();

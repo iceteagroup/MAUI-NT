@@ -41,7 +41,7 @@ public interface IMgPlatformCanvas
 	bool BeginLayer(ICanvas canvas, RenderRect? bounds, float opacity, RenderBlendMode blendMode, RenderDropShadowFilter? shadow);
 
 	/// <summary>
-	/// Draws a surface of glass or metal over what is drawn so far, and returns the brightness behind it when
+	/// Draws a surface of glass, metal, wood, ... over what is drawn so far, and returns the brightness behind it when
 	/// <paramref name="measure"/> asks for it. False when the platform can't; the player then fills the shape.
 	/// </summary>
 	bool DrawMaterial(ICanvas canvas, RenderRect bounds, float radius, in MgMaterialLook look, bool measure, out float? brightness)
@@ -49,6 +49,12 @@ public interface IMgPlatformCanvas
 		brightness = null;
 		return false;
 	}
+
+	/// <summary>The color of a material without one of its own, or how its tint is now, and whether white text is easier to read on it.</summary>
+	(RenderColor Color, bool IsDark) ResolveMaterial(in MgMaterialLook look) => (look.Color ?? new RenderColor(128, 128, 128), look.Darkness > 0.5f);
+
+	/// <summary>Whether glass that <paramref name="isDark"/> is dark over a picture of the brightness; a tint of its own counts.</summary>
+	bool IsDarkOver(float brightness, bool isDark, RenderColor? tint) => brightness < 0.5f;
 
 	/// <summary>Composites the group <see cref="BeginLayer"/> started.</summary>
 	void EndLayer(ICanvas canvas);
@@ -80,16 +86,45 @@ public interface IMgPlatformCanvas
 	Microsoft.Maui.Graphics.IImage? CreateImage(RenderBitmap bitmap);
 }
 
+/// <summary>What a surface is made of (<see cref="MgMaterialLook"/>).</summary>
+public enum MgMaterialKind
+{
+	Glass,
+	FrostedGlass,
+	Acrylic,
+	Metal,
+	PolishedMetal,
+	Wood,
+	CarbonFiber,
+	Leather,
+	StitchedLeather,
+	Paper,
+	Marble,
+	Slate,
+	Concrete,
+	Plastic,
+	MattePlastic,
+	Soft,
+	PressedSoft,
+	Holographic,
+}
+
 /// <summary>How a surface looks, for <see cref="IMgPlatformCanvas.DrawMaterial"/>.</summary>
 public readonly record struct MgMaterialLook
 {
-	/// <summary>A plate of metal of the <see cref="Color"/>; otherwise glass, with the color over what is behind it.</summary>
-	public bool IsMetal { get; init; }
+	public MgMaterialKind Kind { get; init; }
 
-	/// <summary>Polished metal, not brushed.</summary>
-	public bool IsPolished { get; init; }
+	/// <summary>Whether what is behind it shows through.</summary>
+	public bool IsBackdrop => Kind is MgMaterialKind.Glass or MgMaterialKind.FrostedGlass or MgMaterialKind.Acrylic;
 
-	public RenderColor Color { get; init; }
+	/// <summary>The color of a plate, or the tint over what is behind glass; null for the material's own.</summary>
+	public RenderColor? Color { get; init; }
+
+	/// <summary>The strength of the tint; null for that of the tint.</summary>
+	public float? TintOpacity { get; init; }
+
+	/// <summary>How dark the tint of the glass is, from 0 to 1.</summary>
+	public float Darkness { get; init; }
 
 	/// <summary>The standard deviation of the blur of what is behind the glass.</summary>
 	public float Blur { get; init; }

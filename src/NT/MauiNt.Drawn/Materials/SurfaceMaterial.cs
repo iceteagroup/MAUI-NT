@@ -10,9 +10,9 @@ using Microsoft.Maui.Platform.MauiGraphics;
 namespace Microsoft.Maui.Controls;
 
 /// <summary>
-/// What a view has instead of its background (<see cref="Nt.MaterialProperty"/>): <see cref="GlassMaterial"/>,
-/// <see cref="FrostedGlassMaterial"/>, <see cref="AcrylicMaterial"/> or <see cref="MetalMaterial"/>. XAML also takes the
-/// names Glass, FrostedGlass, Acrylic, Metal and None. See docs/MATERIALS.md.
+/// What a view has instead of its background (<see cref="Nt.MaterialProperty"/>): glass or acrylic
+/// (<see cref="BackdropMaterial"/>), or metal, wood, leather and others (<see cref="OpaqueMaterial"/>). XAML also takes
+/// their names, such as Glass and Wood, and None. See docs/MATERIALS.md.
 /// </summary>
 /// <remarks>Views can share one, as a resource. A property that changes shows on all of them.</remarks>
 [TypeConverter(typeof(SurfaceMaterialConverter))]
@@ -45,7 +45,7 @@ public abstract class SurfaceMaterial : BindableObject
 	}
 
 	/// <summary>What is drawn now.</summary>
-	internal abstract MgMaterialLook CreateLook(double darkness);
+	internal abstract MgMaterialLook CreateLook(double darkness, RenderColor background);
 
 	private protected static BindableProperty Create(string name, Type owner, double value, BindableProperty.ValidateValueDelegate validate) =>
 		BindableProperty.Create(name, typeof(double), owner, value, validateValue: validate);
@@ -119,33 +119,10 @@ public abstract class BackdropMaterial : SurfaceMaterial
 
 	private protected abstract bool IsClear { get; }
 
-	private protected abstract (RenderColor Light, RenderColor Dark) Tints { get; }
+	/// <summary>A tint of its own, with its strength; null for that of the material.</summary>
+	internal RenderColor? OwnTint => Tint?.ToRender() is not { } tint ? null : Opacity is { } opacity ? tint.WithAlpha((byte)Math.Round(opacity * 255)) : tint;
 
-	private protected RenderColor CurrentTint(double darkness)
-	{
-		RenderColor tint;
-		if (Tint is { } own)
-		{
-			tint = own.ToRender();
-		}
-		else
-		{
-			var (light, dark) = Tints;
-			byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * Math.Clamp(darkness, 0, 1));
-			tint = new RenderColor(Mix(light.Red, dark.Red), Mix(light.Green, dark.Green), Mix(light.Blue, dark.Blue), Mix(light.Alpha, dark.Alpha));
-		}
-		return double.IsNaN(TintOpacity) ? tint : tint.WithAlpha((byte)Math.Round(TintOpacity * 255));
-	}
-
-	/// <summary>How bright the view looks over something of the <paramref name="brightness"/>: a tint of its own counts.</summary>
-	internal float Over(float brightness)
-	{
-		if (Tint is not { } tint)
-			return brightness;
-		var opacity = double.IsNaN(TintOpacity) ? tint.Alpha : TintOpacity;
-		var own = 0.299 * tint.Red + 0.587 * tint.Green + 0.114 * tint.Blue;
-		return (float)(brightness * (1 - opacity) + own * opacity);
-	}
+	private protected float? Opacity => double.IsNaN(TintOpacity) ? null : (float)TintOpacity;
 }
 
 /// <summary>
@@ -207,12 +184,12 @@ public class GlassMaterial : BackdropMaterial
 
 	private protected override bool IsClear => true;
 
-	private protected override (RenderColor Light, RenderColor Dark) Tints => (new(251, 252, 255, 118), new(42, 48, 64, 84));
+	private protected virtual MgMaterialKind Kind => MgMaterialKind.Glass;
 
-	internal override MgMaterialLook CreateLook(double darkness) => new()
+	internal override MgMaterialLook CreateLook(double darkness, RenderColor background) => new()
 	{
 		Blur = (float)Blur, Refraction = (float)(Refraction * FullRefraction), EdgeWidth = (float)Thickness,
-		Highlight = (float)Highlight, Saturation = (float)Saturation, Color = CurrentTint(darkness),
+		Highlight = (float)Highlight, Saturation = (float)Saturation, Kind = Kind, Color = OwnTint, TintOpacity = Opacity, Darkness = (float)darkness,
 	};
 }
 
@@ -223,8 +200,7 @@ public class FrostedGlassMaterial : GlassMaterial
 
 	private protected override bool IsClear => false;
 
-	// Black text on the light one and white text on the dark one can be read over anything.
-	private protected override (RenderColor Light, RenderColor Dark) Tints => (new(250, 251, 255, 132), new(36, 38, 46, 150));
+	private protected override MgMaterialKind Kind => MgMaterialKind.FrostedGlass;
 }
 
 /// <summary>
@@ -244,76 +220,16 @@ public class AcrylicMaterial : BackdropMaterial
 
 	private protected override bool IsClear => false;
 
-	private protected override (RenderColor Light, RenderColor Dark) Tints => (new(249, 249, 249, 150), new(40, 40, 40, 160));
-
-	internal override MgMaterialLook CreateLook(double darkness) => new() { Blur = (float)Blur, Saturation = 1.25f, Color = CurrentTint(darkness) };
-}
-
-/// <summary>The surface of a <see cref="MetalMaterial"/>.</summary>
-public enum MetalFinish
-{
-	/// <summary>Fine horizontal scratches and a soft light.</summary>
-	Brushed,
-
-	/// <summary>Smooth, with the reflection of a horizon.</summary>
-	Polished,
-}
-
-/// <summary>
-/// A plate of metal, with a lit rim and a shadow. Nothing shows through; text on it is black or white, as its color is.
-/// </summary>
-public class MetalMaterial : SurfaceMaterial
-{
-	static readonly Color s_steel = Color.FromRgb(196, 200, 206);
-
-	public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(MetalMaterial), s_steel);
-
-	public static readonly BindableProperty FinishProperty = BindableProperty.Create(nameof(Finish), typeof(MetalFinish), typeof(MetalMaterial), MetalFinish.Brushed);
-
-	public static readonly BindableProperty HighlightProperty = Create(nameof(Highlight), typeof(MetalMaterial), 0.85, IsPart);
-
-	/// <summary>Gets or sets the color of the metal; steel by default. Its alpha is not used.</summary>
-	public Color Color
+	internal override MgMaterialLook CreateLook(double darkness, RenderColor background) => new()
 	{
-		get => (Color?)GetValue(ColorProperty) ?? s_steel;
-		set => SetValue(ColorProperty, value);
-	}
-
-	/// <summary>Gets or sets whether it is brushed or polished.</summary>
-	public MetalFinish Finish
-	{
-		get => (MetalFinish)GetValue(FinishProperty);
-		set => SetValue(FinishProperty, value);
-	}
-
-	/// <summary>Gets or sets the strength of the light on it, from 0 to 1.</summary>
-	public double Highlight
-	{
-		get => (double)GetValue(HighlightProperty);
-		set => SetValue(HighlightProperty, value);
-	}
-
-	/// <summary>Whether white text is easier to read on it than black text.</summary>
-	internal bool IsDark
-	{
-		get
-		{
-			static double Linear(double value) => value <= 0.04 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
-			var color = Color;
-			return 0.2126 * Linear(color.Red) + 0.7152 * Linear(color.Green) + 0.0722 * Linear(color.Blue) < 0.2;
-		}
-	}
-
-	internal override MgMaterialLook CreateLook(double darkness) => new()
-	{
-		IsMetal = true, IsPolished = Finish == MetalFinish.Polished, Highlight = (float)Highlight, Color = Color.ToRender().WithAlpha(255),
+		Kind = MgMaterialKind.Acrylic, Blur = (float)Blur, Saturation = 1.25f, Color = OwnTint, TintOpacity = Opacity, Darkness = (float)darkness,
 	};
 }
 
-/// <summary>Makes a <see cref="SurfaceMaterial"/> from its name: Glass, FrostedGlass, Acrylic, Metal or None.</summary>
+/// <summary>Makes a <see cref="SurfaceMaterial"/> from its name: None, Glass, Metal, Wood and so on.</summary>
 public sealed class SurfaceMaterialConverter : TypeConverter
 {
-	static readonly string[] s_names = ["None", "Glass", "FrostedGlass", "Acrylic", "Metal"];
+	static readonly string[] s_names = ["None", "Glass", "FrostedGlass", "Acrylic", "Metal", "Wood", "CarbonFiber", "Leather", "Paper", "Stone", "Plastic", "Soft", "Holographic"];
 
 	/// <inheritdoc/>
 	public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) => sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
@@ -335,6 +251,14 @@ public sealed class SurfaceMaterialConverter : TypeConverter
 		"FROSTEDGLASS" => new FrostedGlassMaterial(),
 		"ACRYLIC" => new AcrylicMaterial(),
 		"METAL" => new MetalMaterial(),
+		"WOOD" => new WoodMaterial(),
+		"CARBONFIBER" => new CarbonFiberMaterial(),
+		"LEATHER" => new LeatherMaterial(),
+		"PAPER" => new PaperMaterial(),
+		"STONE" => new StoneMaterial(),
+		"PLASTIC" => new PlasticMaterial(),
+		"SOFT" => new SoftMaterial(),
+		"HOLOGRAPHIC" => new HolographicMaterial(),
 		_ => throw new FormatException($"{name} is not a material. Use {string.Join(", ", s_names)}."),
 	};
 }

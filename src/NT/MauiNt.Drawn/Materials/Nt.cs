@@ -51,8 +51,8 @@ public static class Nt
 	extension(View view)
 	{
 		/// <summary>
-		/// Gets or sets what the view is made of: <see cref="GlassMaterial"/>, <see cref="FrostedGlassMaterial"/>,
-		/// <see cref="AcrylicMaterial"/>, <see cref="MetalMaterial"/>, or null for its own background.
+		/// Gets or sets what the view is made of: <see cref="GlassMaterial"/>, <see cref="MetalMaterial"/>,
+		/// <see cref="WoodMaterial"/> or another <see cref="SurfaceMaterial"/>, or null for its own background.
 		/// </summary>
 		public SurfaceMaterial? Material
 		{

@@ -232,8 +232,8 @@ public sealed class MgCanvasPlayer
 		_canvas.SaveState();
 		_canvas.BlendMode = BlendMode.Normal;
 		_canvas.Antialias = true;
-		_canvas.Alpha = _alpha * (op.Look.IsMetal ? 1 : 0.94f);
-		_canvas.FillColor = op.Look.Color.WithAlpha(255).ToMauiColor();
+		_canvas.Alpha = _alpha * (op.Look.IsBackdrop ? 0.94f : 1);
+		_canvas.FillColor = (_platform?.ResolveMaterial(op.Look).Color ?? op.Look.Color ?? new RenderColor(128, 128, 128)).WithAlpha(255).ToMauiColor();
 		_canvas.FillRoundedRectangle(b.Left, b.Top, b.Width, b.Height, op.Radius);
 		_canvas.RestoreState();
 	}
