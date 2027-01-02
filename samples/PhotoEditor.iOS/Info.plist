@@ -33,6 +33,8 @@
 	</dict>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take the pictures you edit.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Open the pictures you edit.</string>
 </dict>

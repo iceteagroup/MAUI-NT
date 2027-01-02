@@ -18,6 +18,10 @@ static class Ui
 	static readonly Dictionary<string, string> Icons = new()
 	{
 		["Open"] = "M4,6 H9 L11,8 H20 V19 H4 Z M12,16 V11 M9.5,13.2 L12,10.8 L14.5,13.2",
+		["Photos"] = "M7,4 H20 V16 H7 Z M7,13 L11,9 L14,12 L16,10 L20,13.5 M4,8 V20 H16",
+		["Camera"] = "M4,8 H8 L9.5,5.5 H14.5 L16,8 H20 V19 H4 Z M12,10 A3.3,3.3 0 1 0 12,16.6 A3.3,3.3 0 1 0 12,10",
+		["Files"] = "M4,6 H9 L11,8 H20 V19 H4 Z",
+		["Clipboard"] = "M8,5 H5 V20 H19 V5 H16 M8,3.5 H16 V7 H8 Z",
 		["Undo"] = "M8,5 L4,9 L8,13 M4,9 H14 A5,5 0 0 1 14,19 H9",
 		["Redo"] = "M16,5 L20,9 L16,13 M20,9 H10 A5,5 0 0 0 10,19 H15",
 		["Background"] = "M4,4 H20 V20 H4 Z M8,8 H16 V16 H8 Z",
@@ -63,6 +67,8 @@ static class Ui
 
 	public static Color Maui(this InkColor c) => Color.FromRgba(c.R, c.G, c.B, c.A);
 
+	public static InkColor ToInk(this Color c) => new((byte)Math.Round(c.Alpha * 255), (byte)Math.Round(c.Red * 255), (byte)Math.Round(c.Green * 255), (byte)Math.Round(c.Blue * 255));
+
 	public static Label Text(string text, double size = 14, bool bold = false, Color? color = null) => new()
 	{
 		Text = text, FontSize = size, TextColor = color ?? Ink, FontAttributes = bold ? FontAttributes.Bold : FontAttributes.None, VerticalTextAlignment = TextAlignment.Center,
@@ -83,12 +89,12 @@ static class Ui
 	public static FlexLayout Wrap() => new() { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Center };
 
 	/// <summary>One button for each value, with the current one marked.</summary>
-	public static FlexLayout Choices<T>(IEnumerable<T> values, T current, Func<T, string> name, Action<T> change)
+	public static FlexLayout Choices<T>(IEnumerable<T> values, T current, Func<T, string> name, Action<T> change, string id = "")
 	{
 		var row = Wrap();
 		foreach (var value in values)
 		{
-			var button = Button(name(value), () => change(value), EqualityComparer<T>.Default.Equals(value, current));
+			var button = Button(name(value), () => change(value), EqualityComparer<T>.Default.Equals(value, current), id + name(value));
 			button.Margin = new Thickness(0, 0, 8, 8);
 			row.Add(button);
 		}

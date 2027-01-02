@@ -14,5 +14,7 @@
   <Import Project="../MauiNt.Sample.props" />
   <ItemGroup>
     <ProjectReference Include="..\PhotoEditor.Engine\PhotoEditor.Engine.csproj" />
+    <!-- Its color picker. -->
+    <ProjectReference Include="$(MauiSrcDirectory)NT\MauiNt.Modern\MauiNt.Modern.csproj" />
   </ItemGroup>
 </Project>

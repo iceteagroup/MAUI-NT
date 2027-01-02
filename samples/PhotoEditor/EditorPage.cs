@@ -14,7 +14,7 @@ namespace PhotoEditor;
 /// <summary>The editor: the canvas under floating toolbars, and one panel at a time (a sheet on a phone, a card at the right otherwise).</summary>
 sealed partial class EditorPage : ContentPage
 {
-	enum Side { None, Style, Background, Layers, Tools, Export }
+	enum Side { None, Open, Style, Background, Layers, Tools, Export }
 
 	static readonly EditTool[] DrawingTools = [EditTool.Arrow, EditTool.Line, EditTool.Pen, EditTool.Shape, EditTool.Text, EditTool.Callout,
 		EditTool.Counter, EditTool.Pointer, EditTool.Image, .. OperatingSystem.IsBrowser() ? Array.Empty<EditTool>() : [EditTool.Emoji]]; // The browser's fonts have no emoji.
@@ -24,7 +24,7 @@ sealed partial class EditorPage : ContentPage
 	readonly Grid _overlay = new() { SafeAreaEdges = SafeAreaEdges.All, InputTransparent = true, CascadeInputTransparent = false };
 	readonly Dictionary<EditTool, IconButton> _toolButtons = [];
 	readonly Dictionary<EditTool, AnnotationSnapshot> _templates = [];
-	readonly IconButton _undo, _redo, _background, _export;
+	readonly IconButton _open, _undo, _redo, _background, _export;
 	readonly View _start, _end;
 	View? _dock, _context, _panel;
 	Button? _zoom;
@@ -33,6 +33,10 @@ sealed partial class EditorPage : ContentPage
 	IDispatcherTimer? _settle;
 	Side _side;
 	bool _wide, _busy, _clearanceQueued;
+
+	/// <summary>The scene as it was opened or last saved: what is not in it would be lost.</summary>
+	PhotoScene _kept;
+	bool _leaving;
 
 	internal PhotoCanvas Canvas { get; }
 
@@ -46,6 +50,7 @@ sealed partial class EditorPage : ContentPage
 	public EditorPage(PhotoSession session)
 	{
 		_session = session;
+		_kept = session.Scene;
 		SafeAreaEdges = SafeAreaEdges.None;
 		BackgroundColor = Color.FromArgb("#E8EBF2");
 		Canvas = new PhotoCanvas(session.Scene);
@@ -59,7 +64,7 @@ sealed partial class EditorPage : ContentPage
 
 		_start = Float(new HorizontalStackLayout
 		{
-			new IconButton("Open", "Open a picture", () => Run(OpenPicture)),
+			(_open = new("Open", "Open a picture", () => Pick(Purpose.Open))),
 			(_undo = new("Undo", "Undo", () => History(false))),
 			(_redo = new("Redo", "Redo", () => History(true))),
 		}, LayoutOptions.Start, LayoutOptions.Start, new(12, 10, 0, 0));
@@ -161,7 +166,7 @@ sealed partial class EditorPage : ContentPage
 		var row = new HorizontalStackLayout();
 		foreach (var tool in _wide ? [EditTool.Select, EditTool.Crop, .. DrawingTools, .. FocusTools] : PhoneTools)
 		{
-			var button = new IconButton(tool.ToString(), Name(tool), () => Run(() => Choose(tool)));
+			var button = new IconButton(tool.ToString(), Name(tool), () => Choose(tool));
 			_toolButtons.Add(tool, button);
 			row.Add(button);
 		}
@@ -234,6 +239,8 @@ sealed partial class EditorPage : ContentPage
 		Canvas.Template = tool is EditTool.Select or EditTool.Crop ? null : Template(tool);
 		if (_side == Side.Style && Mark is null) _side = Side.None;
 		Refresh();
+		// The keys work right after a button or a panel that is gone now.
+		if (_side == Side.None) Canvas.Focus();
 	}
 
 	/// <summary>The toolbars and the panel, after any change of state.</summary>
@@ -241,6 +248,7 @@ sealed partial class EditorPage : ContentPage
 	{
 		_undo.IsAvailable = _session.CanUndo;
 		_redo.IsAvailable = _session.CanRedo;
+		_open.IsSelected = _side == Side.Open;
 		_background.IsSelected = _side == Side.Background;
 		_export.IsSelected = _side == Side.Export;
 		foreach (var (tool, button) in _toolButtons) button.IsSelected = tool == Canvas.Tool;
@@ -255,6 +263,7 @@ sealed partial class EditorPage : ContentPage
 	void Toggle(Side side)
 	{
 		Flush();
+		_well = null;
 		_side = _side == side ? Side.None : side;
 		Refresh();
 	}
@@ -271,7 +280,7 @@ sealed partial class EditorPage : ContentPage
 		if (!_templates.TryGetValue(tool, out var mark))
 		{
 			mark = PhotoTools.Template(_session.Scene, tool);
-			if (tool is EditTool.Text or EditTool.Callout)
+			if (tool is EditTool.Text or EditTool.Callout && _session.Scene.Style.Tools.Labels == PhotoTools.DefaultStyle(_session.Scene.Source).Tools.Labels)
 			{
 				// Words to read on a phone, where the picture is small.
 				var size = Math.Clamp(Math.Round(SmallSide / 12), 12, 240);
@@ -375,22 +384,23 @@ sealed partial class EditorPage : ContentPage
 			case "Ctrl+z": History(false); break;
 			case "Ctrl+y": History(true); break;
 			case "Ctrl+d": Duplicate(); break;
+			case "Ctrl+c" when Files.HasClipboard: Run(Copy); break;
+			case "Ctrl+v" when Files.HasClipboard && !Canvas.Cropping: Run(() => Use(PictureSource.Clipboard, Purpose.Place)); break;
 			case "Delete" or "Backspace": Delete(); break;
 			case "Enter" when Canvas.Cropping: ApplyCrop(); break;
 			case "Escape": _side = Side.None; Present(EditTool.Select); break;
 		}
 	}
 
-	async Task Choose(EditTool tool)
+	void Choose(EditTool tool)
 	{
 		if (_side == Side.Tools) _side = Side.None;
+		_well = null;
 		var center = Scene.Image.Center;
 		switch (tool)
 		{
 			case EditTool.Image:
-				if (await Files.OpenAsync(Scene.RemainingPixels) is not { } asset) return;
-				var image = Layer.Create(PhotoTools.Template(Scene, tool) with { Bounds = ScreenshotImageGeometry.Place(asset.Width, asset.Height, Scene.Image) }, asset);
-				Commit(Scene.Put(image), EditTool.Select, image.Id);
+				Pick(Purpose.Place);
 				break;
 			case EditTool.Text or EditTool.Callout or EditTool.Emoji:
 				var text = Template(tool);
@@ -403,15 +413,11 @@ sealed partial class EditorPage : ContentPage
 		}
 	}
 
-	async Task OpenPicture()
-	{
-		if (await Files.OpenAsync() is { } asset) Load(PhotoScene.Open(asset));
-	}
-
 	internal void Load(PhotoScene scene)
 	{
 		Flush();
 		_session = new(scene);
+		_kept = scene;
 		_templates.Clear();
 		_side = Side.None;
 		Present(EditTool.Select);

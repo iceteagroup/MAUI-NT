@@ -25,31 +25,34 @@ static class SamplePictures
 	static T Get<T>(this Lazy<T> value) => value.Value;
 
 	/// <summary>A boarding pass with a few marks, to try the tools on.</summary>
-	public static PhotoScene Scene()
+	public static PhotoScene Scene(bool phone = false)
 	{
-		var scene = PhotoScene.Open(BoardingPass());
-		var style = scene.Style.Canvas with { Backdrop = LookBackdrop.Keep, Padding = 120, Corners = 36, Shadow = 32, Frame = scene.Style.Canvas.Frame with { Preset = ExportFramePreset.PortraitThreeByFour } };
+		// Smaller on a phone, where the background needs more of the width.
+		var size = phone ? .85f : 1;
+		var scene = PhotoScene.Open(BoardingPass(size));
+		var style = scene.Style.Canvas with { Backdrop = LookBackdrop.Keep, Padding = phone ? 160 : 120, Corners = 36, Shadow = 32, Frame = scene.Style.Canvas.Frame with { Preset = phone ? ExportFramePreset.PortraitNineBySixteen : ExportFramePreset.PortraitThreeByFour } };
 		scene = scene with { Backdrop = Backdrops[0].Create(), GalleryId = Backdrops[0].Name, Style = scene.Style with { Canvas = style } };
 		void Add(AnnotationSnapshot mark) => scene = scene.Put(Layer.Create(mark));
-		Add(PhotoTools.Template(scene, EditTool.Magnify) with { Bounds = new(428, 470, 250, 250), Lens = new(1.9, true) });
+		Add(PhotoTools.Template(scene, EditTool.Magnify) with { Bounds = new(428 * size, 470 * size, 250 * size, 250 * size), Lens = new(1.9, true) });
 		var arrow = PhotoTools.Template(scene, EditTool.Arrow);
-		Add(PhotoTools.Segment(arrow with { Arrow = arrow.Arrow with { Bend = -.34 }, Thickness = 9 }, new(150, 600), new(408, 634), false));
-		Add(PhotoTools.Template(scene, EditTool.Redact) with { Bounds = new(64, 866, 400, 56) });
+		Add(PhotoTools.Segment(arrow with { Arrow = arrow.Arrow with { Bend = -.34 }, Thickness = 9 * size }, new(150 * size, 600 * size), new(408 * size, 634 * size), false));
+		Add(PhotoTools.Template(scene, EditTool.Redact) with { Bounds = new(64 * size, 866 * size, 400 * size, 56 * size) });
 		return scene;
 	}
 
-	static PhotoAsset BoardingPass()
+	static PhotoAsset BoardingPass(float size)
 	{
 		const int Width = 760, Height = 1010;
-		using var bitmap = Gdi.Canvas(Width, Height);
+		using var bitmap = Gdi.Canvas((int)(Width * size), (int)(Height * size));
 		using (var g = Gdi.Open(bitmap))
 		{
 			g.Clear(SDColor.FromArgb(252, 252, 255));
+			g.ScaleTransform(size, size);
 			SDColor ink = SDColor.FromArgb(24, 32, 66), muted = SDColor.FromArgb(98, 106, 130), blue = SDColor.FromArgb(36, 84, 190);
 			using var near = new StringFormat(StringFormat.GenericTypographic);
-			void Text(string text, float x, float y, float size, SDColor color, bool bold = false)
+			void Text(string text, float x, float y, float height, SDColor color, bool bold = false)
 			{
-				using var font = new SDFont(FontFamily.GenericSansSerif, size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+				using var font = new SDFont(FontFamily.GenericSansSerif, height, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
 				using var brush = new SolidBrush(color);
 				g.DrawString(text, font, brush, x, y, near);
 			}
@@ -86,7 +89,7 @@ static class SamplePictures
 	/// <summary>A picture computed pixel by pixel, from the position (0 to 1) to red, green and blue (0 to 1).</summary>
 	static PhotoAsset Paint(Func<float, float, (float R, float G, float B)> color)
 	{
-		const int Side = 480;
+		const int Side = 960;
 		var pixels = new byte[Side * Side * 4];
 		static byte Byte(float v) => (byte)(Math.Clamp(v, 0, 1) * 255 + .5f);
 		for (var y = 0; y < Side; y++)
@@ -103,16 +106,32 @@ static class SamplePictures
 		return PhotoAsset.From(bitmap);
 	}
 
-	// Folds of cloth: the slope of a few warped waves is the light on them.
+	// Two lengths of cloth over the dark, one down the left side and one across the top: in each, the folds run along it, with the
+	// light on their slopes and a bright rim where one turns over the next.
 	static PhotoAsset Silk() => Paint(static (x, y) =>
 	{
-		var warp = .22f * MathF.Sin(3.1f * y + 1.2f) + .08f * MathF.Sin(7.3f * y + 4 * x);
-		var t = 9.5f * (x + .55f * y + warp);
-		var fold = MathF.Cos(t) + .5f * MathF.Cos(2.1f * t + 3 * y) + .22f * MathF.Cos(4.7f * t - 5 * y);
-		var light = Math.Clamp(.34f + .3f * fold, 0, 1);
-		var shine = MathF.Pow(light, 6);
-		var depth = .35f + .65f * (1 - y * .5f);
-		return ((.01f + .1f * light + .5f * shine) * depth, (.03f + .25f * light + .5f * shine) * depth, (.2f + .72f * light + .3f * shine) * depth);
+		(float R, float G, float B) c = (.008f + .012f * x, .02f + .05f * (1 - y) * y, .11f + .22f * y * (1 - .4f * x));
+		static float Smooth(float from, float to, float v) { v = Math.Clamp((v - from) / (to - from), 0, 1); return v * v * (3 - 2 * v); }
+		void Cloth(float across, float along, float folds, float phase)
+		{
+			if (across is < 0 or >= 1) return;
+			var t = folds * across + .35f * MathF.Sin(2.3f * along + phase) + .16f * MathF.Sin(5.1f * along + 2 * phase);
+			var fold = t - MathF.Floor(t);
+			var index = MathF.Floor(t);
+			// Dark in the valley, rising to the crest, then the next fold's shadow.
+			var light = .1f + .9f * MathF.Pow(Smooth(0, .8f, fold), 1.5f) * (1 - Smooth(.84f, 1, fold));
+			light *= .72f + .28f * MathF.Sin(1.9f * index + 2.6f * along + phase);
+			light += .12f * MathF.Sin(31 * t + 3 * along) * light;
+			var rim = MathF.Exp(-MathF.Pow((fold - .84f) / .022f, 2)) * (.35f + .65f * Smooth(.2f, .9f, MathF.Sin(1.3f * along + index + phase) * .5f + .5f));
+			var edge = Smooth(1, .985f, across);
+			rim = Math.Max(rim, MathF.Exp(-MathF.Pow((across - .985f) / .01f, 2)) * .8f);
+			c = (c.R + edge * (.02f + .13f * light + .35f * rim - c.R), c.G + edge * (.05f + .32f * light + .42f * rim - c.G), c.B + edge * (.2f + .78f * light + .3f * rim - c.B));
+		}
+		// Across the top: a swag that hangs lower at two places.
+		Cloth(y / (.2f + .07f * MathF.Sin(9.4f * x - 2.6f) + .05f * x), 1.6f * x, 2.2f, 2.1f);
+		// Down the side: wide at the top, narrow in the middle, wider again at the floor.
+		Cloth(x / (.27f + .2f * MathF.Pow(1 - y, 3) + .13f * MathF.Pow(y, 3)), 1.5f * y, 3.6f, .7f);
+		return c;
 	});
 
 	static PhotoAsset Dunes() => Paint(static (x, y) =>

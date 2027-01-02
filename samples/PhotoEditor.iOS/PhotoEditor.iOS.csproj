@@ -31,6 +31,8 @@
     <!-- The editor as the desktop has it, without its entry point and checks (the MAUI NT SDK generates the entry point). -->
     <Compile Include="../PhotoEditor/*.cs" LinkBase="Editor" />
     <ProjectReference Include="../PhotoEditor.Engine/PhotoEditor.Engine.csproj" />
+    <!-- Its color picker. -->
+    <ProjectReference Include="$(MauiSrcDirectory)NT\MauiNt.Modern\MauiNt.Modern.csproj" />
     <ProjectReference Include="$(MauiSrcDirectory)NT\Platform\MauiNt.Platform.iOS\MauiNt.Platform.iOS.csproj" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(HarfBuzzSharpVersion)" />
   </ItemGroup>
