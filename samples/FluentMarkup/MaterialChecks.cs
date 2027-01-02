@@ -76,6 +76,21 @@ static class MaterialChecks
 		check("a soft surface has the color of what it lies on", Math.Abs(At(metal, 200, 24).R - 70) < 25 && Math.Abs(At(metal, 200, 24).B - 180) < 25);
 		metal.Material = null;
 
+		// Materials from outside the library: samples/CustomMaterials.
+		var brick = new CustomMaterials.BrickMaterial();
+		metal.Material = brick;
+		bool Any(Func<System.Drawing.Color, bool> match) => Enumerable.Range(20, 80).Any(x => match(At(metal, x, 21)));
+		check("bricks of an application's own", Nt.GetIsMaterialActive(metal) && Any(c => c.R > c.B + 50));
+		brick.Mortar = Colors.Lime;
+		check("a property of its own shows when it changes", Any(c => c.G > c.R + 60));
+		metal.Material = new CustomMaterials.RibbedGlassMaterial();
+		check("glass of an application's own shows what is behind it", Nt.GetIsMaterialActive(metal) && Any(c => c.B > c.R + 50));
+		page.BackgroundColor = Colors.Orange;
+		app.DoEvents();
+		check("and follows it", Any(c => c.R > c.B + 50));
+		page.BackgroundColor = Colors.SteelBlue;
+		metal.Material = null;
+
 		page.BackgroundColor = Colors.Black;
 		app.WaitUntil(() => { app.Screenshot(window); return Nt.GetIsMaterialDark(glass); }, TimeSpan.FromSeconds(5));
 		check("glass over black is dark, with white text", Equals(((Label)glass.Content!).TextColor, Colors.White));

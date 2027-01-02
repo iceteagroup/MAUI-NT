@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Materials of your own (docs/MATERIALS.md): a wall of bricks and ribbed glass, which are not part of MAUI-NT. The styles
+    (BrickStyle.cs, RibbedGlassStyle.cs) draw with System.Drawing-NT; the same files work in WinForms-NT and WPF-NT.
+  -->
+  <PropertyGroup>
+    <RootNamespace>CustomMaterials</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+</Project>

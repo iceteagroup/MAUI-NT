@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 using System.ComponentModel;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Maui.Graphics;
@@ -71,7 +72,11 @@ public enum MaterialAppearance
 	Dark,
 }
 
-/// <summary>A material that shows what is behind the view, blurred and with a tint.</summary>
+/// <summary>A material that shows what is behind the view, such as glass.</summary>
+/// <remarks>
+/// For a material of your own, derive a <see cref="BackdropStyle"/> that draws it, and a class from this one that returns it
+/// from <see cref="CreateStyle"/>. The style draws whenever something behind the view changes, so it has to be fast.
+/// </remarks>
 public abstract class BackdropMaterial : SurfaceMaterial
 {
 	public static readonly BindableProperty AppearanceProperty =
@@ -83,7 +88,8 @@ public abstract class BackdropMaterial : SurfaceMaterial
 	public static readonly BindableProperty TintOpacityProperty =
 		Create(nameof(TintOpacity), typeof(BackdropMaterial), double.NaN, static (m, v) => double.IsNaN((double)v) || IsPart(m, v));
 
-	private protected BackdropMaterial()
+	/// <summary>Initializes a new instance of the <see cref="BackdropMaterial"/> class.</summary>
+	protected BackdropMaterial()
 	{
 	}
 
@@ -117,7 +123,33 @@ public abstract class BackdropMaterial : SurfaceMaterial
 	/// <summary>Whether it turns light or dark with what is behind it, and not with the theme.</summary>
 	internal bool FollowsPicture => Appearance == MaterialAppearance.Automatic && (IsClear || Tint is not null);
 
-	private protected abstract bool IsClear { get; }
+	/// <summary>Whether it follows what is behind it without a tint of its own too.</summary>
+	private protected virtual bool IsClear => true;
+
+	/// <summary>Where the light and the dark tint come from.</summary>
+	private protected virtual (GlassStyle Light, GlassStyle Dark) Looks => (GlassStyle.Light, GlassStyle.Dark);
+
+	/// <summary>
+	/// Returns a new style that draws the material as its properties are now. Its <see cref="BackdropStyle.Tint"/> is set
+	/// afterwards: <see cref="Tint"/>, or a light or dark one. It draws later: it must not use the material.
+	/// </summary>
+	protected abstract BackdropStyle CreateStyle();
+
+	internal override MgMaterialLook CreateLook(double darkness, RenderColor background)
+	{
+		var style = CreateStyle();
+		if (OwnTint is { } own)
+		{
+			style.Tint = own.ToDrawing();
+		}
+		else
+		{
+			var (light, dark) = Looks;
+			var tint = GlassStyle.MixTint(light.Tint, dark.Tint, (float)darkness);
+			style.Tint = Opacity is { } opacity ? System.Drawing.Color.FromArgb((int)MathF.Round(opacity * 255), tint) : tint;
+		}
+		return new() { Backdrop = style };
+	}
 
 	/// <summary>A tint of its own, with its strength; null for that of the material.</summary>
 	internal RenderColor? OwnTint => Tint?.ToRender() is not { } tint ? null : Opacity is { } opacity ? tint.WithAlpha((byte)Math.Round(opacity * 255)) : tint;
@@ -182,14 +214,11 @@ public class GlassMaterial : BackdropMaterial
 
 	private protected virtual double DefaultBlur => 3;
 
-	private protected override bool IsClear => true;
-
-	private protected virtual MgMaterialKind Kind => MgMaterialKind.Glass;
-
-	internal override MgMaterialLook CreateLook(double darkness, RenderColor background) => new()
+	/// <inheritdoc/>
+	protected override BackdropStyle CreateStyle() => new GlassStyle
 	{
-		Blur = (float)Blur, Refraction = (float)(Refraction * FullRefraction), EdgeWidth = (float)Thickness,
-		Highlight = (float)Highlight, Saturation = (float)Saturation, Kind = Kind, Color = OwnTint, TintOpacity = Opacity, Darkness = (float)darkness,
+		BlurRadius = (float)Blur, Refraction = (float)(Refraction * FullRefraction), EdgeWidth = (float)Thickness,
+		Highlight = (float)Highlight, Saturation = (float)Saturation,
 	};
 }
 
@@ -200,7 +229,7 @@ public class FrostedGlassMaterial : GlassMaterial
 
 	private protected override bool IsClear => false;
 
-	private protected override MgMaterialKind Kind => MgMaterialKind.FrostedGlass;
+	private protected override (GlassStyle Light, GlassStyle Dark) Looks => (GlassStyle.FrostedLight, GlassStyle.FrostedDark);
 }
 
 /// <summary>
@@ -220,10 +249,15 @@ public class AcrylicMaterial : BackdropMaterial
 
 	private protected override bool IsClear => false;
 
-	internal override MgMaterialLook CreateLook(double darkness, RenderColor background) => new()
+	private protected override (GlassStyle Light, GlassStyle Dark) Looks => (GlassStyle.AcrylicLight, GlassStyle.AcrylicDark);
+
+	/// <inheritdoc/>
+	protected override BackdropStyle CreateStyle()
 	{
-		Kind = MgMaterialKind.Acrylic, Blur = (float)Blur, Saturation = 1.25f, Color = OwnTint, TintOpacity = Opacity, Darkness = (float)darkness,
-	};
+		var style = GlassStyle.AcrylicLight;
+		style.BlurRadius = (float)Blur;
+		return style;
+	}
 }
 
 /// <summary>Makes a <see cref="SurfaceMaterial"/> from its name: None, Glass, Metal, Wood and so on.</summary>

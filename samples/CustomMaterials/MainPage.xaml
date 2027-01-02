@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A card of bricks and a pane of ribbed glass, which can be dragged over the text behind it. -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CustomMaterials"
+             x:Class="CustomMaterials.MainPage">
+  <ContentPage.Background>
+    <LinearGradientBrush EndPoint="1,1">
+      <GradientStop Color="MidnightBlue" Offset="0" />
+      <GradientStop Color="Orange" Offset="1" />
+    </LinearGradientBrush>
+  </ContentPage.Background>
+  <Grid ColumnDefinitions="260,*" ColumnSpacing="24" Padding="24">
+    <Grid Nt.CornerRadius="16">
+      <Nt.Material>
+        <local:BrickMaterial x:Name="Brick" />
+      </Nt.Material>
+      <Label Text="Bricks" FontSize="24" HorizontalOptions="Center" Margin="0,24" />
+      <Button Text="Paint it" Clicked="OnPaint" HorizontalOptions="Center" VerticalOptions="End" Margin="0,24" />
+    </Grid>
+    <Label Grid.Column="1" Text="Behind&#10;the glass" TextColor="White" FontSize="58" FontAttributes="Bold" VerticalOptions="Center" />
+    <Grid x:Name="Pane" Grid.Column="1" Nt.CornerRadius="20" WidthRequest="220" HeightRequest="190" HorizontalOptions="Center" VerticalOptions="Center">
+      <Nt.Material>
+        <local:RibbedGlassMaterial RibWidth="{Binding Value, Source={x:Reference Ribs}}" />
+      </Nt.Material>
+      <Grid.GestureRecognizers>
+        <PanGestureRecognizer PanUpdated="OnPan" />
+      </Grid.GestureRecognizers>
+    </Grid>
+    <Slider x:Name="Ribs" Grid.Column="1" Minimum="4" Maximum="40" Value="12" VerticalOptions="End" />
+  </Grid>
+</ContentPage>

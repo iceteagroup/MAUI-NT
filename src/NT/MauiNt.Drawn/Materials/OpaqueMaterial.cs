@@ -1,6 +1,7 @@
 // Copyright (c) Ice Tea Group LLC.
 // Licensed under the MIT license.
 
+using System.Drawing.Imaging;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.MauiGraphics;
 
@@ -10,13 +11,18 @@ namespace Microsoft.Maui.Controls;
 /// A plate of a material nothing shows through, with light on it and a shadow. Text on it is black or white, as its color
 /// is. System.Drawing-NT draws it.
 /// </summary>
+/// <remarks>
+/// For a material of your own, derive a <see cref="SurfaceStyle"/> that draws it, and a class from this one that returns it
+/// from <see cref="CreateStyle"/>.
+/// </remarks>
 public abstract class OpaqueMaterial : SurfaceMaterial
 {
 	public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(OpaqueMaterial), null);
 
 	public static readonly BindableProperty HighlightProperty = Create(nameof(Highlight), typeof(OpaqueMaterial), 0.85, IsPart);
 
-	private protected OpaqueMaterial()
+	/// <summary>Initializes a new instance of the <see cref="OpaqueMaterial"/> class.</summary>
+	protected OpaqueMaterial()
 	{
 	}
 
@@ -34,11 +40,22 @@ public abstract class OpaqueMaterial : SurfaceMaterial
 		set => SetValue(HighlightProperty, value);
 	}
 
-	private protected abstract MgMaterialKind Look { get; }
+	/// <summary>
+	/// Returns a new style that draws the material as its properties are now. <see cref="Color"/> and <see cref="Highlight"/>
+	/// are set on it afterwards. It draws later: it must not use the material.
+	/// </summary>
+	protected abstract SurfaceStyle CreateStyle();
 
 	private protected virtual RenderColor? GetColor(RenderColor background) => Color?.ToRender().WithAlpha(255);
 
-	internal override MgMaterialLook CreateLook(double darkness, RenderColor background) => new() { Kind = Look, Color = GetColor(background), Highlight = (float)Highlight };
+	internal override MgMaterialLook CreateLook(double darkness, RenderColor background)
+	{
+		var style = CreateStyle();
+		style.Highlight = (float)Highlight;
+		if (GetColor(background) is { } color)
+			style.Color = color.ToDrawing();
+		return new() { Surface = style };
+	}
 }
 
 /// <summary>The surface of a <see cref="MetalMaterial"/>.</summary>
@@ -63,19 +80,22 @@ public class MetalMaterial : OpaqueMaterial
 		set => SetValue(FinishProperty, value);
 	}
 
-	private protected override MgMaterialKind Look => Finish == MetalFinish.Polished ? MgMaterialKind.PolishedMetal : MgMaterialKind.Metal;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new MetalStyle { Polished = Finish == MetalFinish.Polished };
 }
 
 /// <summary>A board of wood with its grain along it; oak by default.</summary>
 public class WoodMaterial : OpaqueMaterial
 {
-	private protected override MgMaterialKind Look => MgMaterialKind.Wood;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new WoodStyle();
 }
 
 /// <summary>Woven carbon fiber under a clear coat; dark gray by default.</summary>
 public class CarbonFiberMaterial : OpaqueMaterial
 {
-	private protected override MgMaterialKind Look => MgMaterialKind.CarbonFiber;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new CarbonFiberStyle();
 }
 
 /// <summary>Leather with a fine grain; saddle brown by default.</summary>
@@ -90,13 +110,15 @@ public class LeatherMaterial : OpaqueMaterial
 		set => SetValue(StitchedProperty, value);
 	}
 
-	private protected override MgMaterialKind Look => Stitched ? MgMaterialKind.StitchedLeather : MgMaterialKind.Leather;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new LeatherStyle { Stitched = Stitched };
 }
 
 /// <summary>A sheet of slightly rough, matte paper; warm white by default.</summary>
 public class PaperMaterial : OpaqueMaterial
 {
-	private protected override MgMaterialKind Look => MgMaterialKind.Paper;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new PaperStyle();
 }
 
 /// <summary>The stone of a <see cref="StoneMaterial"/>.</summary>
@@ -124,11 +146,10 @@ public class StoneMaterial : OpaqueMaterial
 		set => SetValue(KindProperty, value);
 	}
 
-	private protected override MgMaterialKind Look => Kind switch
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new StoneStyle
 	{
-		StoneKind.Slate => MgMaterialKind.Slate,
-		StoneKind.Concrete => MgMaterialKind.Concrete,
-		_ => MgMaterialKind.Marble,
+		Pattern = Kind switch { StoneKind.Slate => StonePattern.Slate, StoneKind.Concrete => StonePattern.Concrete, _ => StonePattern.Marble },
 	};
 }
 
@@ -154,7 +175,8 @@ public class PlasticMaterial : OpaqueMaterial
 		set => SetValue(FinishProperty, value);
 	}
 
-	private protected override MgMaterialKind Look => Finish == PlasticFinish.Matte ? MgMaterialKind.MattePlastic : MgMaterialKind.Plastic;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new PlasticStyle { Matte = Finish == PlasticFinish.Matte };
 }
 
 /// <summary>
@@ -172,7 +194,8 @@ public class SoftMaterial : OpaqueMaterial
 		set => SetValue(PressedProperty, value);
 	}
 
-	private protected override MgMaterialKind Look => Pressed ? MgMaterialKind.PressedSoft : MgMaterialKind.Soft;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new SoftStyle { Pressed = Pressed };
 
 	private protected override RenderColor? GetColor(RenderColor background) => base.GetColor(background) ?? background;
 }
@@ -180,5 +203,6 @@ public class SoftMaterial : OpaqueMaterial
 /// <summary>A holographic foil that shines in all colors; silver by default.</summary>
 public class HolographicMaterial : OpaqueMaterial
 {
-	private protected override MgMaterialKind Look => MgMaterialKind.Holographic;
+	/// <inheritdoc/>
+	protected override SurfaceStyle CreateStyle() => new HolographicStyle();
 }

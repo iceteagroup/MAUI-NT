@@ -66,6 +66,46 @@ Nothing shows through the materials from `MetalMaterial` on (`OpaqueMaterial`); 
 
 Views can share a material, as a resource. To change a property of it repaints all of them.
 
+## Materials of your own
+
+A material is two classes: a style of System.Drawing-NT, which draws it, and a small class of MAUI-NT, which a view can have.
+`Color`, `Highlight`, `Tint`, the shadow, black or white text and the solid surface come with the base classes.
+
+```csharp
+class BrickStyle : SurfaceStyle
+{
+    protected override Color DefaultColor => Color.Firebrick;
+
+    protected override void Paint(Graphics graphics, GraphicsPath shape, RectangleF bounds, float cornerRadius) { ... }
+}
+
+class BrickMaterial : OpaqueMaterial
+{
+    public static readonly BindableProperty MortarProperty =
+        BindableProperty.Create(nameof(Mortar), typeof(Color), typeof(BrickMaterial), Colors.LightGray);
+
+    public Color Mortar { get => (Color)GetValue(MortarProperty); set => SetValue(MortarProperty, value); }
+
+    protected override SurfaceStyle CreateStyle() => new BrickStyle { JointColor = ... };
+}
+```
+
+```xml
+<Border>
+  <Nt.Material><local:BrickMaterial Color="Gray" /></Nt.Material>
+</Border>
+```
+
+A material that shows what is behind the view derives from `BackdropMaterial`, and its style from `BackdropStyle`. Its
+`Paint` gets a copy of the picture behind the view, and runs whenever something behind it changes: keep it fast. It
+follows what is behind it (light or dark) unless `Appearance` fixes that. Derive from `GlassMaterial` instead to change
+only the settings of glass.
+
+Return a new style from `CreateStyle` every time. [samples/CustomMaterials](../samples/CustomMaterials) has the bricks and
+ribbed glass. The same style works in WinForms-NT and WPF-NT; only the small material class is another one there.
+
+![A card of bricks, and ribbed glass over a text](images/materials/custom.png)
+
 ## Which views
 
 Layouts, `Border`, `ContentView`, `Button`, `Label` and the other views that draw a background. The corners are those of the
