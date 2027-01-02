@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The solar system as a page: every planet is a view made of a material (Nt.Material, docs/MATERIALS.md), behind glass that
+    bends whatever moves below it.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Orrery</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+  <ItemGroup>
+    <None Include="Fonts/*.otf" Link="Fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

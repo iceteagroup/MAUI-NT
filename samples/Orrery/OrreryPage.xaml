@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Orrery" x:Class="Orrery.OrreryPage" Title="Orrery" BackgroundColor="#0B0E14">
+  <ContentPage.Resources>
+    <x:Double x:Key="FigureSize">25</x:Double>
+    <Style x:Key="Small" TargetType="Label">
+      <Setter Property="FontFamily" Value="Text" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="TextColor" Value="#B9C2D0" />
+    </Style>
+    <Style x:Key="Figure" TargetType="Label">
+      <Setter Property="FontFamily" Value="Display" />
+      <Setter Property="FontSize" Value="{DynamicResource FigureSize}" />
+      <Setter Property="LineBreakMode" Value="NoWrap" />
+      <Setter Property="TextColor" Value="White" />
+    </Style>
+    <Style x:Key="Jump" TargetType="Button">
+      <Setter Property="FontFamily" Value="TextBold" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="CornerRadius" Value="21" />
+      <Setter Property="HeightRequest" Value="42" />
+      <Setter Property="Padding" Value="17,0" />
+      <Setter Property="Margin" Value="0,0,9,9" />
+      <Setter Property="Nt.Material"><MetalMaterial Color="#39414F" /></Setter>
+    </Style>
+  </ContentPage.Resources>
+
+  <AbsoluteLayout x:Name="Stage" IsClippedToBounds="True">
+    <!-- What does not move. It is drawn once and then shown as a picture, so each frame only draws what moves and the glass. -->
+    <AbsoluteLayout x:Name="Still" InputTransparent="True">
+    <Grid x:Name="Floor"><Nt.Material><StoneMaterial Kind="Slate" Color="#0A0D13" Highlight="0.1" /></Nt.Material></Grid>
+
+    <!-- The dial: a turned plate for each orbit, one in the other (OrreryPage.xaml.cs), and a scale of months. -->
+    <AbsoluteLayout x:Name="Dial" InputTransparent="True" />
+    <GraphicsView x:Name="MonthMarks" InputTransparent="True" />
+    <Ellipse x:Name="Glow" InputTransparent="True" />
+    </AbsoluteLayout>
+    <Image x:Name="Picture" Aspect="Fill" InputTransparent="True" IsVisible="False" />
+    <Ellipse x:Name="Marker" Stroke="White" StrokeThickness="2" InputTransparent="True" />
+
+    <!-- The sun, the moon and the planets: each is a view made of a material. -->
+    <local:Body x:Name="Sun" Title="Sun" Made="polished gold" Why="Everything on the dial takes its light from it." Size="74" Accent="#FFD36B">
+      <local:Body.Surface><MetalMaterial Color="#F7C548" Finish="Polished" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Mercury" Title="Mercury" Made="concrete" Why="Gray and full of holes, like the real one." Orbit="74" Size="24" Year="0.2408" Accent="#C9CCD1">
+      <local:Body.Surface><StoneMaterial Kind="Concrete" Color="#B3B2AE" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Venus" Title="Venus" Made="holographic foil" Why="The brightest planet in the sky." Orbit="106" Size="38" Year="0.6152" Accent="#F4D9EC">
+      <local:Body.Surface><HolographicMaterial /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Earth" Title="Earth" Made="blue marble" Why="What else would it be?" Orbit="146" Size="42" Year="1" Accent="#6FB4FF">
+      <local:Body.Surface><StoneMaterial Color="#2F78D0" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Moon" Title="Moon" Made="paper" Why="It goes around us once in 27 days." Size="11" Accent="#E8E4DA">
+      <local:Body.Surface><PaperMaterial Color="#F1EDE2" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Mars" Title="Mars" Made="red leather" Why="Dry and wrinkled, and the color is right." Orbit="188" Size="35" Year="1.8808" Accent="#FF8A66">
+      <local:Body.Surface><LeatherMaterial Color="#C2492B" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Jupiter" Title="Jupiter" Made="walnut" Why="Its grain runs like the bands of cloud." Orbit="250" Size="84" Year="11.862" Accent="#E9B07C">
+      <local:Body.Surface><WoodMaterial Color="#B07A4B" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Saturn" Title="Saturn" Made="brushed brass" Why="The one that wears jewelry." Orbit="318" Size="54" Year="29.447" HasRing="True" Accent="#F2CF86">
+      <local:Body.Surface><MetalMaterial Color="#D9B469" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Uranus" Title="Uranus" Made="matte plastic" Why="Smooth, pale and without a mark." Orbit="368" Size="44" Year="84.017" Accent="#8FE6E6">
+      <local:Body.Surface><PlasticMaterial Color="#6CCFD3" Finish="Matte" /></local:Body.Surface>
+    </local:Body>
+    <local:Body x:Name="Neptune" Title="Neptune" Made="carbon fiber" Why="Built for the longest way around." Orbit="408" Size="42" Year="164.79" Accent="#8AA2FF">
+      <local:Body.Surface><CarbonFiberMaterial Color="#2C49C8" /></local:Body.Surface>
+    </local:Body>
+
+    <!-- The chosen planet, large, half behind the glass. -->
+    <local:Body x:Name="Hero" CascadeInputTransparent="True" />
+
+    <Border x:Name="Panel" StrokeThickness="0" StrokeShape="RoundRectangle 36" Padding="32,26,24,18">
+      <Nt.Material><GlassMaterial Appearance="Dark" Blur="5" Thickness="26" Refraction="1" /></Nt.Material>
+      <VerticalStackLayout>
+        <Label x:Name="NameText" FontFamily="Display" FontSize="68" TextColor="White" CharacterSpacing="-1.5" />
+        <Label x:Name="MadeText" FontFamily="TextBold" FontSize="18" TextColor="White" Margin="2,0,0,0" />
+        <Label x:Name="WhyText" Style="{StaticResource Small}" FontSize="15.5" TextColor="#DCE2EC" Margin="2,3,0,0" />
+        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="16" Margin="2,24,0,24">
+          <VerticalStackLayout><Label x:Name="SunText" Style="{StaticResource Figure}" /><Label x:Name="SunLabel" Text="from the sun" Style="{StaticResource Small}" /></VerticalStackLayout>
+          <VerticalStackLayout Grid.Column="1"><Label x:Name="EarthText" Style="{StaticResource Figure}" /><Label x:Name="EarthLabel" Style="{StaticResource Small}" /></VerticalStackLayout>
+          <VerticalStackLayout Grid.Row="1"><Label x:Name="LightText" Style="{StaticResource Figure}" /><Label x:Name="LightLabel" Style="{StaticResource Small}" /></VerticalStackLayout>
+          <VerticalStackLayout Grid.Row="1" Grid.Column="1"><Label x:Name="YearText" Style="{StaticResource Figure}" /><Label x:Name="YearLabel" Style="{StaticResource Small}" /></VerticalStackLayout>
+        </Grid>
+        <FlexLayout x:Name="Jumps" Wrap="Wrap">
+          <Button Text="Today" Style="{StaticResource Jump}" Clicked="OnToday" />
+          <Button Text="Moon landing, 1969" ClassId="1969-07-20T20:17:00Z|Moon" Style="{StaticResource Jump}" Clicked="OnJump" />
+          <Button Text="Planets gather, 2000" ClassId="2000-05-05T00:00:00Z|Jupiter" Style="{StaticResource Jump}" Clicked="OnJump" />
+          <Button Text="Mars comes close, 2027" ClassId="2027-02-20T00:00:00Z|Mars" Style="{StaticResource Jump}" Clicked="OnJump" />
+        </FlexLayout>
+      </VerticalStackLayout>
+    </Border>
+
+    <Border x:Name="Bar" StrokeThickness="0" StrokeShape="RoundRectangle 36" Padding="9,0,20,0">
+      <Nt.Material><GlassMaterial Appearance="Dark" Blur="3" Thickness="20" Refraction="1" /></Nt.Material>
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="16">
+        <Border x:Name="Play" StrokeThickness="0" StrokeShape="RoundRectangle 27" WidthRequest="54" HeightRequest="54" VerticalOptions="Center" SemanticProperties.Description="Play or pause">
+          <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnPlay" /></Border.GestureRecognizers>
+          <Path x:Name="PlayIcon" Fill="{DynamicResource Nt.MaterialForeground}" HorizontalOptions="Center" VerticalOptions="Center" WidthRequest="22" HeightRequest="22" InputTransparent="True" />
+        </Border>
+        <Label x:Name="DateText" Grid.Column="1" FontFamily="Display" FontSize="24" TextColor="White" WidthRequest="128" LineBreakMode="NoWrap" VerticalOptions="Center" />
+        <Slider x:Name="Time" Grid.Column="2" Minimum="1900" Maximum="2050" ThumbColor="White" VerticalOptions="Center" ValueChanged="OnTime" SemanticProperties.Description="Date" />
+        <Button x:Name="Speed" Grid.Column="3" FontFamily="TextBold" FontSize="14" CornerRadius="19" HeightRequest="38" WidthRequest="128" Padding="0" VerticalOptions="Center" Clicked="OnSpeed">
+          <Nt.Material><SoftMaterial Color="#3A4250" /></Nt.Material>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- A lens to drag over anything: what it stops on is chosen. -->
+    <Border x:Name="Lens" StrokeThickness="0" StrokeShape="RoundRectangle 74" SemanticProperties.Description="Lens">
+      <Nt.Material><GlassMaterial Tint="Transparent" Blur="0" Thickness="52" Refraction="0.6" Highlight="1" Saturation="1.5" /></Nt.Material>
+      <Border.GestureRecognizers><PanGestureRecognizer PanUpdated="OnLens" /></Border.GestureRecognizers>
+    </Border>
+  </AbsoluteLayout>
+</ContentPage>

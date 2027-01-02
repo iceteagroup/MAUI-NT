@@ -700,3 +700,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 =========================================
+
+
+License notice for Inter fonts (samples/Orrery/Fonts)
+=========================================
+
+SIL Open Font License, Version 1.1: samples/Orrery/Fonts/Inter-LICENSE.txt
+
