@@ -316,7 +316,7 @@ sealed class PhotoCanvas : GraphicsView, IDrawable
 			brush.TranslateTransform(area.X, area.Y);
 			g.FillPath(brush, path);
 		}
-		using (var tint = new SolidBrush(SDColor.FromArgb(158, 250, 251, 255))) g.FillPath(tint, path);
+		using (var tint = new SolidBrush(SDColor.FromArgb(140, 246, 248, 255))) g.FillPath(tint, path);
 		bounds.Inflate(-.5f, -.5f);
 		using var edge = Gdi.Rounded(bounds, pane.Radius - .5);
 		using var pen = new Pen(SDColor.FromArgb(150, 255, 255, 255), 1);
@@ -478,7 +478,7 @@ sealed class PhotoCanvas : GraphicsView, IDrawable
 		var command = e.Modifiers.HasFlag(MgKeyModifiers.Control) || e.Modifiers.HasFlag(MgKeyModifiers.Meta);
 		var key = command ? "Ctrl+" + e.Key.ToLowerInvariant() : e.Key;
 		if (command && e.Modifiers.HasFlag(MgKeyModifiers.Shift) && key == "Ctrl+z") key = "Ctrl+y";
-		if (key is not ("Delete" or "Backspace" or "Escape" or "Enter" or "Ctrl+z" or "Ctrl+y" or "Ctrl+d")) return;
+		if (key is not ("Delete" or "Backspace" or "Escape" or "Enter" or "Ctrl+z" or "Ctrl+y" or "Ctrl+d" or "Ctrl+c" or "Ctrl+v")) return;
 		e.Handled = true;
 		KeyPressed?.Invoke(key);
 	}
@@ -548,6 +548,14 @@ sealed class PhotoCanvas : GraphicsView, IDrawable
 			d.Trail.Add(PhotoTools.Vector(point));
 	}
 
+	/// <summary>Whether the mark gets larger and smaller as it is, without a change of its proportions.</summary>
+	public bool KeepsRatio(AnnotationSnapshot mark) => mark.Tool switch
+	{
+		EditTool.Shape => LockShape,
+		EditTool.Image or EditTool.Emoji or EditTool.Magnify or EditTool.Pointer or EditTool.Counter or EditTool.Text => true,
+		_ => false,
+	};
+
 	Layer Preview(Drag d)
 	{
 		var layer = d.Layer;
@@ -576,16 +584,10 @@ sealed class PhotoCanvas : GraphicsView, IDrawable
 			case Grip.Bend: mark = mark with { Arrow = mark.Arrow with { Bend = ArrowGeometry.Bend(First(), Last(), end) } }; break;
 			case Grip.Tip: mark = mark with { Points = [PhotoTools.Vector(Rotate(end, b.Center, -mark.Rotation))] }; break;
 			default:
-				var locked = mark.Tool switch
-				{
-					EditTool.Shape => LockShape,
-					EditTool.Image or EditTool.Emoji or EditTool.Magnify or EditTool.Pointer or EditTool.Counter or EditTool.Text => true,
-					_ => false,
-				};
 				var anchor = Corners(b, mark.Rotation)[d.Grip - Grip.TopLeft];
 				var rect = ScreenshotImageGeometry.Resize(b, mark.Rotation, d.Grip is Grip.TopLeft or Grip.BottomLeft,
 					d.Grip is Grip.TopLeft or Grip.TopRight, new(anchor.X + dx, anchor.Y + dy),
-					layer.Image?.Width ?? Math.Max(1, b.Width), layer.Image?.Height ?? Math.Max(1, b.Height), locked);
+					layer.Image?.Width ?? Math.Max(1, b.Width), layer.Image?.Height ?? Math.Max(1, b.Height), KeepsRatio(mark));
 				if (mark.Tool == EditTool.Redact) rect = PhotoTools.Clip(rect, _scene.Image);
 				try { mark = PhotoTools.Resize(mark, rect); }
 				catch (TextFitException) { return layer; } // Stop the grip at the minimum text width.

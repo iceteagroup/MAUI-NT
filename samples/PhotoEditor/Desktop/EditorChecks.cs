@@ -57,8 +57,34 @@ static class EditorChecks
 			var at = canvas.Locate(x, y);
 			screen.Tap(at.X, at.Y);
 			app.DoEvents();
+			app.Screenshot();
 		}
 		AnnotationSnapshot Last() => page.Scene.Layers[^1].Mark;
+
+		var board = new Board();
+		((HeadlessPlatform)PlatformServices.Current).Clipboard = board;
+		byte[] Png(int width, int height)
+		{
+			using var bitmap = new System.Drawing.Bitmap(width, height);
+			using (var g = System.Drawing.Graphics.FromImage(bitmap)) g.Clear(System.Drawing.Color.Teal);
+			using var stream = new MemoryStream();
+			bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+			return stream.ToArray();
+		}
+		void Enter(string name, string text)
+		{
+			var entry = app.Find<Entry>(name);
+			entry.Text = text;
+			((IEntryController)entry).SendCompleted();
+			app.DoEvents();
+			app.Screenshot();
+		}
+		void Fling(string name, string switchName)
+		{
+			Click(name);
+			app.Find<Switch>(switchName).IsToggled = true;
+			app.DoEvents();
+		}
 
 		foreach (var (name, width, height) in new[] { ("phone", 390.0, 780.0), ("window", 1120.0, 780.0) })
 		{
@@ -139,7 +165,130 @@ static class EditorChecks
 				canvas.Fit();
 				return zoomed is > 1.6 and < 2.6 && page.Scene.Layers.Length == 3;
 			});
+			check($"{name}: opening another picture asks before changes are lost", () =>
+			{
+				Reset();
+				board.Content = new() { Png = Png(300, 200) };
+				Tap(200, 890);
+				Click("Delete");
+				Click("Open a picture");
+				Click("Paste");
+				app.Press("Escape");
+				var stayed = page.Scene.Source.Width != 300 && page.Scene.Layers.Length == 2 && page.Unsaved;
+				Click("Paste");
+				app.Press("Enter");
+				app.WaitUntil(() => page.Scene.Source.Width == 300);
+				return stayed && page.Scene.Layers.IsEmpty && !page.Unsaved;
+			});
+			check($"{name}: another photo under the same marks is checked before it goes out", () =>
+			{
+				Reset();
+				var mask = page.Scene.Layers[^1].Mark.Bounds;
+				board.Content = new() { Png = Png(1520, 2020) };
+				Fling("Open a picture", "Keep the marks and the background");
+				Click("Paste");
+				app.WaitUntil(() => page.Scene.Source.Width == 1520);
+				var moved = page.Scene.Layers[^1].Mark.Bounds;
+				var scaled = page.Scene.Layers.Length == 3 && Math.Abs(moved.X - 2 * mask.X) < 2 && Math.Abs(moved.Width - 2 * mask.Width) < 2;
+				board.Content = null;
+				app.Press("Ctrl+C");
+				app.DoEvents();
+				app.Screenshot();
+				var held = board.Content is null && page.Session.NeedsReview;
+				Click("It is fine to share");
+				Click("Copy the picture");
+				app.WaitUntil(() => board.Content is not null);
+				var size = page.Scene.Layout().FrameSize;
+				return scaled && held && PhotoAsset.Decode(board.Content!.Png!).Width == (int)Math.Round(size.Width);
+			});
+			check($"{name}: a mark goes where its numbers say", () =>
+			{
+				Reset();
+				Tap(200, 890);
+				Click("Style");
+				Enter("X", "100");
+				Enter("Height", "90");
+				var mark = canvas.Selected!.Mark.Bounds;
+				Enter("Width", "99999");
+				return mark is { X: 100, Height: 90 } && canvas.Selected!.Mark.Bounds.Right <= page.Scene.Source.Width && app.Find<Entry>("Height").Text == "90";
+			});
+			check($"{name}: free colors and gradients on a mark", () =>
+			{
+				Reset();
+				Click("Arrow");
+				Drag(100, 480, 380, 500);
+				Click("Style");
+				Click("Color Other");
+				Enter("Color Other code", "#123456");
+				var free = Last().Color == new InkColor(255, 0x12, 0x34, 0x56);
+				Click("Gradient Ocean");
+				var gradient = Last().StrokeGradient is { Angle: null };
+				Click("Gradient to");
+				app.Find<MauiNt.Modern.ColorPicker>("Gradient to picker").Color = Colors.Black;
+				app.DoEvents();
+				return free && gradient && Last().StrokeGradient!.End == InkColor.Black;
+			});
+			check($"{name}: the place of the photo and of the background picture", () =>
+			{
+				Reset();
+				Click("Background");
+				Click("Fit");
+				Click("Down Top");
+				var frame = page.Scene.Style.Canvas.Frame;
+				var top = page.Scene.Layout().ImageBounds.Y;
+				Click("Down Bottom");
+				Click("Colors Other");
+				Enter("Background color code", "#102030");
+				return frame is { Placement: BackgroundImagePlacement.Fit, Vertical: ExportVerticalAlignment.Top } && page.Scene.Layout().ImageBounds.Y > top
+					&& page.Scene.Style.Canvas.Primary == new InkColor(255, 0x10, 0x20, 0x30);
+			});
+			check($"{name}: a style is kept by name and used on another picture", () =>
+			{
+				var before = EditorPage.Looks;
+				try
+				{
+					Reset(PhotoScene.Open(SamplePictures.Scene().Source));
+					Click("Arrow");
+					Click("Style");
+					Click("Color Purple");
+					Click("Background");
+					Click("Colors Mint");
+					page.Save("Check style");
+					Reset(PhotoScene.Open(SamplePictures.Scene().Source));
+					Click("Background");
+					Click("Style Check style");
+					Click("Close the panel");
+					Click("Arrow");
+					Drag(100, 480, 380, 500);
+					return page.Scene.Style.Canvas.Backdrop == LookBackdrop.Solid && Last().Color == ScreenshotPalette.Inks.First(i => i.Name == "Purple").Color;
+				}
+				finally
+				{
+					EditorPage.Looks = before;
+				}
+			});
 		}
+		check("Closing the window asks when there are changes", () =>
+		{
+			Reset();
+			var clean = new System.ComponentModel.CancelEventArgs();
+			page.OnClosing(null, clean);
+			Tap(200, 890);
+			Click("Delete");
+			var changed = new System.ComponentModel.CancelEventArgs();
+			page.OnClosing(null, changed);
+			app.Press("Escape");
+			return !clean.Cancel && changed.Cancel;
+		});
+		check("Ctrl+V places the picture of the clipboard", () =>
+		{
+			Reset();
+			board.Content = new() { Png = Png(300, 200) };
+			Tap(5, 5);
+			app.Press("Ctrl+V");
+			app.WaitUntil(() => page.Scene.Layers.Length == 4);
+			return Last().Tool == EditTool.Image && canvas.Selected?.Image?.Width == 300;
+		});
 		check("A panel stays scrolled where it was after a choice", () =>
 		{
 			Reset();
@@ -187,6 +336,16 @@ static class EditorChecks
 			}
 			return true;
 		});
+	}
+
+	/// <summary>A clipboard in this process: headless has none of its own.</summary>
+	sealed class Board : IPlatformClipboard
+	{
+		public PlatformClipboardContent? Content { get; set; }
+		public string? GetText() => Content?.Text;
+		public void SetText(string? text) => Content = new() { Text = text };
+		public PlatformClipboardContent? GetContent() => Content;
+		public void SetContent(PlatformClipboardContent content) => Content = content;
 	}
 
 	static int Right(this TinyClips.Core.Capture.PixelRect crop) => crop.X + crop.Width;
