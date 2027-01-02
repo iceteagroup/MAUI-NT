@@ -77,11 +77,11 @@ public sealed class MgCanvas : IDisposable
 	}
 
 	/// <summary>
-	/// A piece of glass over what is drawn so far. <paramref name="measured"/> gets the brightness (0 to 1) behind it when
+	/// A surface of glass or metal over what is drawn so far. <paramref name="measured"/> gets the brightness (0 to 1) behind it when
 	/// the picture is drawn, where the platform can tell.
 	/// </summary>
-	internal void DrawGlass(RenderRect bounds, float radius, MgGlassLook look, Action<float>? measured)
-		=> _ops.Add(new GlassOp(bounds, radius, look, measured));
+	internal void DrawMaterial(RenderRect bounds, float radius, MgMaterialLook look, Action<float>? measured)
+		=> _ops.Add(new MaterialOp(bounds, radius, look, measured));
 
 	public void Restore()
 	{
@@ -464,11 +464,11 @@ sealed class SaveLayerOp(RenderRect? bounds, RenderPaint? paint, RenderImageFilt
 	public RenderImageFilter? Backdrop { get; } = backdrop;
 }
 
-sealed class GlassOp(RenderRect bounds, float radius, MgGlassLook look, Action<float>? measured) : DrawOp
+sealed class MaterialOp(RenderRect bounds, float radius, MgMaterialLook look, Action<float>? measured) : DrawOp
 {
 	public RenderRect Bounds { get; } = bounds;
 	public float Radius { get; } = radius;
-	public MgGlassLook Look { get; } = look;
+	public MgMaterialLook Look { get; } = look;
 	public Action<float>? Measured { get; } = measured;
 }
 

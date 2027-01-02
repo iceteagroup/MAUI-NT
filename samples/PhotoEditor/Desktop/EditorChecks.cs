@@ -63,7 +63,7 @@ static class EditorChecks
 		Border Bar(string button)
 		{
 			Element at = app.Find(button);
-			while (at is not Border border || MgGlass.GetMaterial(border) == MgGlassMaterial.None) at = at.Parent;
+			while (at is not Border border || border.Material is null) at = at.Parent;
 			return (Border)at;
 		}
 		static PhotoScene Plain(System.Drawing.Color color)
@@ -347,8 +347,8 @@ static class EditorChecks
 				var (color, edge) = dark ? (System.Drawing.Color.FromArgb(18, 22, 40), Colors.White) : (System.Drawing.Color.FromArgb(246, 246, 240), Colors.Black);
 				Reset(Plain(color));
 				canvas.ActualSize();
-				app.WaitUntil(() => { app.Screenshot(); return MgGlass.GetIsDark(dock) == dark; }, TimeSpan.FromSeconds(5));
-				return Equals(dock.Resources[MgGlass.ForegroundResource], edge);
+				app.WaitUntil(() => { app.Screenshot(); return Nt.GetIsMaterialDark(dock) == dark; }, TimeSpan.FromSeconds(5));
+				return Equals(dock.Resources[Nt.MaterialForegroundResource], edge);
 			}
 			return Shows(true) && Shows(false) && Shows(true);
 		});
@@ -374,9 +374,9 @@ static class EditorChecks
 			MgAccessibilitySettings.IncreaseContrast = true;
 			var contrast = Solid();
 			MgAccessibilitySettings.IncreaseContrast = false;
-			MgGlass.PreferSolid = true;
+			Nt.PreferSolid = true;
 			var asked = Solid();
-			MgGlass.PreferSolid = false;
+			Nt.PreferSolid = false;
 			return glass && reduced && contrast && asked && !Solid();
 		});
 		check("A glass bar that fades shows the picture through it", () =>
@@ -392,11 +392,11 @@ static class EditorChecks
 				var scale = picture.Width / page.Width;
 				return picture.GetPixel((int)((dock.X + dock.Width / 2) * scale), (int)((dock.Y + 6) * scale)).G;
 			}
-			app.WaitUntil(() => { app.Screenshot(); return MgGlass.GetIsDark(dock); }, TimeSpan.FromSeconds(5));
-			MgGlass.SetAppearance(dock, MgGlassAppearance.Light);
+			app.WaitUntil(() => { app.Screenshot(); return Nt.GetIsMaterialDark(dock); }, TimeSpan.FromSeconds(5));
+			((GlassMaterial)dock.Material!).Appearance = MaterialAppearance.Light;
 			var (whole, half, none) = (Green(1), Green(.5), Green(0));
 			dock.Opacity = 1;
-			MgGlass.SetAppearance(dock, MgGlassAppearance.Automatic);
+			((GlassMaterial)dock.Material!).Appearance = MaterialAppearance.Automatic;
 			return whole > none + 20 && Math.Abs(half - (whole + none) / 2) < 6;
 		});
 		check("Every tool opens, with its panel", () =>

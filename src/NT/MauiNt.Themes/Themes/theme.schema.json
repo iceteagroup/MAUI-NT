@@ -2257,17 +2257,50 @@
             }
           ]
         },
-        "Glass": {
-          "type": "number",
+        "BarMaterial": {
           "enum": [
-            0,
-            1
-          ],
-          "description": "1: toolbars, panels and buttons that float over the content are of glass; 0 or unset: solid."
+            "None",
+            "Glass",
+            "FrostedGlass",
+            "Acrylic",
+            "Metal",
+            "Wood",
+            "CarbonFiber",
+            "Leather",
+            "Paper",
+            "Stone",
+            "Plastic",
+            "Soft",
+            "Holographic"
+          ]
         },
-        "GlassCornerRadius": {
-          "type": "number",
-          "minimum": 0
+        "PanelMaterial": {
+          "enum": [
+            "None",
+            "Glass",
+            "FrostedGlass",
+            "Acrylic",
+            "Metal",
+            "Wood",
+            "CarbonFiber",
+            "Leather",
+            "Paper",
+            "Stone",
+            "Plastic",
+            "Soft",
+            "Holographic"
+          ]
+        },
+        "MaterialCornerRadius": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*-?(\\d+(\\.\\d*)?|\\.\\d+)(\\s*,\\s*-?(\\d+(\\.\\d*)?|\\.\\d+)){0,3}\\s*$"
+            }
+          ]
         }
       },
       "description": "Fonts, the type scale (pixels), corner radii, the focus ring, sizes and paddings."

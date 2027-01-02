@@ -265,7 +265,8 @@
     "CheckSize": 22,
     "ScrollBarSize": 8,
     "TabPadding": "12,8",
-    "Glass": 1,
-    "GlassCornerRadius": 23
+    "BarMaterial": "Glass",
+    "PanelMaterial": "FrostedGlass",
+    "MaterialCornerRadius": 23
   }
 }

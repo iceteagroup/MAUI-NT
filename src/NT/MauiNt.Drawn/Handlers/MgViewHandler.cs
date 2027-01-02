@@ -38,8 +38,9 @@ public static class MgViewHandler
 	public static IPropertyMapper<IView, IViewHandler> ViewMapper = new PropertyMapper<IView, IViewHandler>(ViewHandler.ViewMapper)
 	{
 		[nameof(IView.Background)] = MapBackground,
-		["MgGlassMaterial"] = MgGlass.Map,
-		["MgGlassAppearance"] = MgGlass.Map,
+		// The materials (Nt): of a Border and a Button "CornerRadius" is their own, mapped there.
+		["Material"] = Nt.Map,
+		["CornerRadius"] = Nt.Map,
 		[nameof(IView.Opacity)] = MapOpacity,
 		[nameof(IView.Visibility)] = MapVisibility,
 		[nameof(IView.IsEnabled)] = MapIsEnabled,

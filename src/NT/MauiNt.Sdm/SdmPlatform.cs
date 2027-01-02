@@ -235,26 +235,75 @@ public sealed class SdmPlatformCanvas : IMgPlatformCanvas
 		}
 	}
 
-	static GlassStyle StyleOf(in MgGlassLook look)
+	static GlassStyle StyleOf(in MgMaterialLook look)
 	{
-		var style = GlassStyle.Light;
-		if (look.Sheet)
-			style.BlurRadius = 12;
-		var light = look.Sheet ? System.Drawing.Color.FromArgb(188, 250, 251, 255) : style.Tint;
-		var dark = look.Sheet ? System.Drawing.Color.FromArgb(178, 36, 38, 46) : GlassStyle.Dark.Tint;
-		var t = Math.Clamp(look.Darkness, 0, 1);
-		int Mix(int a, int b) => (int)MathF.Round(a + (b - a) * t);
-		style.Tint = System.Drawing.Color.FromArgb(Mix(light.A, dark.A), Mix(light.R, dark.R), Mix(light.G, dark.G), Mix(light.B, dark.B));
+		var (light, dark) = look.Kind switch
+		{
+			MgMaterialKind.FrostedGlass => (GlassStyle.FrostedLight, GlassStyle.FrostedDark),
+			MgMaterialKind.Acrylic => (GlassStyle.AcrylicLight, GlassStyle.AcrylicDark),
+			_ => (GlassStyle.Light, GlassStyle.Dark),
+		};
+		var tint = look.Color is { } own ? ColorOf(own) : GlassStyle.MixTint(light.Tint, dark.Tint, look.Darkness);
+		return new()
+		{
+			BlurRadius = look.Blur,
+			Refraction = look.Refraction,
+			EdgeWidth = look.EdgeWidth,
+			Highlight = look.Highlight,
+			Saturation = look.Saturation,
+			Tint = look.TintOpacity is { } opacity ? System.Drawing.Color.FromArgb((int)MathF.Round(opacity * 255), tint) : tint,
+		};
+	}
+
+	static SurfaceStyle SurfaceOf(in MgMaterialLook look)
+	{
+		SurfaceStyle style = look.Kind switch
+		{
+			MgMaterialKind.Metal => new MetalStyle(),
+			MgMaterialKind.PolishedMetal => new MetalStyle { Polished = true },
+			MgMaterialKind.Wood => new WoodStyle(),
+			MgMaterialKind.CarbonFiber => new CarbonFiberStyle(),
+			MgMaterialKind.Leather => new LeatherStyle(),
+			MgMaterialKind.StitchedLeather => new LeatherStyle { Stitched = true },
+			MgMaterialKind.Paper => new PaperStyle(),
+			MgMaterialKind.Marble => new StoneStyle(),
+			MgMaterialKind.Slate => new StoneStyle { Pattern = StonePattern.Slate },
+			MgMaterialKind.Concrete => new StoneStyle { Pattern = StonePattern.Concrete },
+			MgMaterialKind.Plastic => new PlasticStyle(),
+			MgMaterialKind.MattePlastic => new PlasticStyle { Matte = true },
+			MgMaterialKind.Soft => new SoftStyle(),
+			MgMaterialKind.PressedSoft => new SoftStyle { Pressed = true },
+			_ => new HolographicStyle(),
+		};
+		style.Highlight = look.Highlight;
+		if (look.Color is { } color)
+			style.Color = ColorOf(color.WithAlpha(255));
 		return style;
 	}
 
-	public bool DrawGlass(ICanvas canvas, RenderRect bounds, float radius, in MgGlassLook look, bool measure, out float? brightness)
+	static System.Drawing.Color ColorOf(RenderColor color) => System.Drawing.Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue);
+
+	public (RenderColor Color, bool IsDark) ResolveMaterial(in MgMaterialLook look)
+	{
+		var surface = look.IsBackdrop ? null : SurfaceOf(look);
+		var color = surface?.Color ?? StyleOf(look).Tint;
+		return (new RenderColor(color.R, color.G, color.B, color.A), surface?.IsDark ?? look.Darkness > 0.5f);
+	}
+
+	public bool IsDarkOver(float brightness, bool isDark, RenderColor? tint) => GlassStyle.IsDarkOver(brightness, isDark, tint is { } color ? ColorOf(color) : default);
+
+	public bool DrawMaterial(ICanvas canvas, RenderRect bounds, float radius, in MgMaterialLook look, bool measure, out float? brightness)
 	{
 		brightness = null;
 		if (canvas is not SdmCanvas sdm)
 			return false;
-		var style = StyleOf(look);
 		var pane = new RectangleF(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+		if (!look.IsBackdrop)
+		{
+			ImageEffects.DrawSurface(sdm.Graphics, pane, radius, SurfaceOf(look));
+			return true;
+		}
+		var style = StyleOf(look);
 		if (_layers.Count > 0 && sdm.Target is { } target)
 		{
 			DrawGlassInLayer(sdm.Graphics, target, pane, radius, style, measure, out brightness);
