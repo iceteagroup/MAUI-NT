@@ -42,10 +42,23 @@ public class MgBorderView : MgView
 		return MgPaints.ShapePath(_strokeShape, Bounds.Inflate(-inset, -inset));
 	}
 
+	/// <summary>The corners of the shape, for glass: of a rounded rectangle the first one, which all have.</summary>
+	double CornerRadius => _strokeShape switch
+	{
+		Microsoft.Maui.Controls.Shapes.RoundRectangle round => round.CornerRadius.TopLeft,
+		Microsoft.Maui.Controls.Shapes.Ellipse => Math.Min(Width, Height) / 2,
+		_ => 0,
+	};
+
 	protected override bool HitTestSelf(Point point) => base.HitTestSelf(point) || (_stroke is not null && _strokeThickness > 0);
 
 	protected override void DrawBackground(MgCanvas canvas)
 	{
+		if (Glass is not null)
+		{
+			DrawGlass(canvas, CornerRadius);
+			return;
+		}
 		if (Background is null || Background.IsNullOrEmpty())
 			return;
 		var path = ShapePath();

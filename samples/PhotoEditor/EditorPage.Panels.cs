@@ -3,6 +3,7 @@
 // Parts are ported from Tiny Clips, Copyright (c) 2026 James Montemagno, MIT (samples/PhotoEditor.Engine/TinyClips/LICENSE).
 
 using MauiNt.Modern;
+using Microsoft.Maui.Platform.MauiGraphics;
 using TinyClips.Core.Capture;
 using TinyClips.Core.Editing;
 using TinyClips.Photo;
@@ -68,7 +69,7 @@ sealed partial class EditorPage
 		});
 		panel.Add(scroll, 0, 1);
 		panel.SetColumnSpan(scroll, 2);
-		_panel = Float(panel, LayoutOptions.Fill, LayoutOptions.End, new(10, 0, 10, 10), 24);
+		_panel = Float(panel, LayoutOptions.Fill, LayoutOptions.End, new(10, 0, 10, 10), 24, material: MgGlassMaterial.Sheet);
 		PlacePanel(_panel);
 	}
 

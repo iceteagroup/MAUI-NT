@@ -24,9 +24,6 @@ using Vector2 = System.Numerics.Vector2;
 
 namespace PhotoEditor;
 
-/// <summary>A floating panel over the canvas, in its coordinates: the canvas draws it as frosted glass.</summary>
-readonly record struct GlassPane(Rect Bounds, double Radius);
-
 /// <summary>
 /// The picture being edited, with the selection's handles, the crop frame, and the gestures: one finger or the mouse draws, moves and
 /// resizes; two fingers or the wheel zoom and pan. It draws the scene with System.Drawing.Managed into a bitmap of the view's own pixels.
@@ -75,7 +72,6 @@ sealed class PhotoCanvas : GraphicsView, IDrawable
 
 	/// <summary>The part of the view the toolbars cover: a picture that fits stays clear of it.</summary>
 	public Thickness Insets { get; set { if (field == value) return; field = value; Refresh(); Zoomed?.Invoke(); } }
-	public IReadOnlyList<GlassPane> Glass { get; set { field = value; Refresh(); } } = [];
 	public PixelRect? ProposedCrop { get; set { field = value; Refresh(); } }
 	public bool LockShape { get; set; } = true;
 	public EditTool Tool { get; private set; }
@@ -223,7 +219,6 @@ sealed class PhotoCanvas : GraphicsView, IDrawable
 			g.Restore(saved);
 			if (Cropping) DrawCrop(g);
 			else if (active is not null && !(active.Mark.Tool == EditTool.Pen && _drag?.Grip == Grip.Draw)) DrawSelection(g, active.Mark);
-			foreach (var pane in Glass) DrawGlass(g, pane);
 		}
 		Hand(width, height);
 	}
@@ -296,31 +291,6 @@ sealed class PhotoCanvas : GraphicsView, IDrawable
 		_previous?.Dispose();
 		_previous = _image;
 		_image = new MgGraphicsImage(RenderImage.FromPixels(width, height, _pixels));
-	}
-
-	/// <summary>Frosted glass: what is under the panel blurred, a light tint, a shadow and a bright edge.</summary>
-	void DrawGlass(SDGraphics g, GlassPane pane)
-	{
-		var b = pane.Bounds;
-		var bounds = new SDRect((float)b.X, (float)b.Y, (float)b.Width, (float)b.Height);
-		var area = System.Drawing.Rectangle.Ceiling(new SDRect((float)(b.X * _density) - 1, (float)(b.Y * _density) - 1, (float)(b.Width * _density) + 2, (float)(b.Height * _density) + 2));
-		area.Intersect(new(0, 0, _frame!.Width, _frame.Height));
-		if (area.Width <= 0 || area.Height <= 0) return;
-		using var behind = _frame.Clone(area, PixelFormat.Format32bppPArgb);
-		ImageEffects.GaussianBlur(behind, new(0, 0, area.Width, area.Height), (float)(14 * _density), BlurEdgeMode.Duplicate);
-		using var path = Gdi.Rounded(bounds, pane.Radius);
-		ImageEffects.DropShadow(g, path, SDColor.FromArgb(46, 10, 20, 50), 9, new(0, 3));
-		using (var brush = new System.Drawing.TextureBrush(behind, WrapMode.Clamp))
-		{
-			brush.ScaleTransform((float)(1 / _density), (float)(1 / _density));
-			brush.TranslateTransform(area.X, area.Y);
-			g.FillPath(brush, path);
-		}
-		using (var tint = new SolidBrush(SDColor.FromArgb(140, 246, 248, 255))) g.FillPath(tint, path);
-		bounds.Inflate(-.5f, -.5f);
-		using var edge = Gdi.Rounded(bounds, pane.Radius - .5);
-		using var pen = new Pen(SDColor.FromArgb(150, 255, 255, 255), 1);
-		g.DrawPath(pen, edge);
 	}
 
 	static void Circle(SDGraphics g, SDColor color, SDPoint p, float radius)

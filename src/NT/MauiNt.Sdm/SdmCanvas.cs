@@ -59,6 +59,9 @@ public sealed class SdmCanvas : ICanvas
 	/// <summary>Gets or sets the size of the bitmap <see cref="Graphics"/> draws into, in pixels (for layers).</summary>
 	public System.Drawing.Size TargetSize { get; set; }
 
+	/// <summary>The bitmap <see cref="Graphics"/> draws into, when known: glass in a layer shows what is under the layer.</summary>
+	internal Bitmap? Target { get; set; }
+
 	public float DisplayScale { get; set; } = 1;
 
 	public float StrokeSize { set => _state.StrokeWidth = value; }

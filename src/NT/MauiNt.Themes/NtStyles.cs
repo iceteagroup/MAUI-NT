@@ -5,6 +5,7 @@ using Microsoft.Maui;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Internals;
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Platform.MauiGraphics;
 
 namespace MauiNt.Theming;
 
@@ -15,10 +16,10 @@ namespace MauiNt.Theming;
 /// </summary>
 /// <remarks>
 /// Keyed styles: buttons <c>AccentButtonStyle</c>, <c>SubtleButtonStyle</c>, <c>DangerButtonStyle</c>,
-/// <c>OutlineButtonStyle</c>; text <c>DisplayTextStyle</c>, <c>TitleLargeTextStyle</c>, <c>TitleTextStyle</c>,
+/// <c>OutlineButtonStyle</c>, <c>GlassButtonStyle</c>; text <c>DisplayTextStyle</c>, <c>TitleLargeTextStyle</c>, <c>TitleTextStyle</c>,
 /// <c>SubtitleTextStyle</c>, <c>BodyTextStyle</c>, <c>BodyStrongTextStyle</c>, <c>CaptionTextStyle</c>,
 /// <c>MutedTextStyle</c>, <c>LinkTextStyle</c>; containers <c>CardStyle</c>, <c>SurfaceStyle</c>, <c>DividerStyle</c>
-/// (BoxView).
+/// (BoxView), and <c>GlassBarStyle</c> and <c>GlassSheetStyle</c> (Border) for what floats over the content.
 /// </remarks>
 internal static class NtStyles
 {
@@ -42,6 +43,7 @@ internal static class NtStyles
 		resources["Nt.CornerRadius"] = cornerRadius;
 		resources["Nt.SmallCornerRadius"] = theme.Number("SmallCornerRadius", cornerRadius / 2);
 		resources["Nt.LargeCornerRadius"] = largeCornerRadius;
+		resources["Nt.GlassCornerRadius"] = theme.Number("GlassCornerRadius", largeCornerRadius);
 		resources["Nt.ControlHeight"] = controlHeight;
 		foreach (var metric in new[] { "ButtonPadding", "InputPadding", "ItemPadding", "MenuItemPadding", "TabPadding" })
 			resources[$"Nt.{metric}"] = theme.Thickness(metric, new Thickness(8, 4));
@@ -198,6 +200,23 @@ internal static class NtStyles
 			(Border.StrokeThicknessProperty, 0.0),
 			(Border.StrokeShapeProperty, new RoundRectangle { CornerRadius = new CornerRadius(cornerRadius) }),
 			(Border.PaddingProperty, new Thickness(12))));
+		// Views that float over the content: glass in a theme that has it, a solid surface in the others.
+		var glassRadius = theme.Number("GlassCornerRadius", largeCornerRadius);
+		Add(resources, "GlassBarStyle", Keyed<Border>(null,
+			(MgGlass.MaterialProperty, MgGlassMaterial.Bar),
+			(Border.StrokeThicknessProperty, 0.0),
+			(Border.StrokeShapeProperty, new RoundRectangle { CornerRadius = new CornerRadius(glassRadius) }),
+			(Border.PaddingProperty, new Thickness(3))));
+		Add(resources, "GlassSheetStyle", Keyed<Border>(null,
+			(MgGlass.MaterialProperty, MgGlassMaterial.Sheet),
+			(Border.StrokeThicknessProperty, 0.0),
+			(Border.StrokeShapeProperty, new RoundRectangle { CornerRadius = new CornerRadius(glassRadius) }),
+			(Border.PaddingProperty, new Thickness(16))));
+		Add(resources, "GlassButtonStyle", Keyed<Button>(button,
+			(MgGlass.MaterialProperty, MgGlassMaterial.Bar),
+			(Button.TextColorProperty, new DynamicResource(MgGlass.ForegroundResource)),
+			(Button.BorderWidthProperty, 0.0),
+			(Button.CornerRadiusProperty, (int)Math.Round(glassRadius))));
 		Add(resources, "DividerStyle", Keyed<BoxView>(null,
 			(BoxView.ColorProperty, Dyn("Border")),
 			(VisualElement.HeightRequestProperty, 1.0)));

@@ -208,6 +208,7 @@ internal static class NtTheme
 				MenuItemPadding = theme.Thickness("MenuItemPadding", basis.MenuItemPadding),
 				// (a finger needs more than a theme made for a pointer gives)
 				MinimumItemHeight = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? 32 : 0,
+				Glass = theme.Number("Glass", 0) > 0,
 				PopupCornerRadius = (float)theme.Number("LargeCornerRadius", basis.PopupCornerRadius),
 			};
 		}
