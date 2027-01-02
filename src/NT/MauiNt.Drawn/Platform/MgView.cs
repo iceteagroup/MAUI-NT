@@ -516,7 +516,7 @@ public class MgView
 
 	internal void RaiseThemeChanged()
 	{
-		_glass?.Update();
+		_material?.Update();
 		OnThemeChanged();
 		ThemeChanged?.Invoke(this, EventArgs.Empty);
 		foreach (var child in _children.ToArray())
@@ -861,7 +861,7 @@ public class MgView
 	/// </summary>
 	protected virtual Rect PaintBounds => Bounds.Inflate(PaintReach, PaintReach);
 
-	double PaintReach => Glass?.Reach ?? PaintMargin;
+	double PaintReach => Material?.Reach ?? PaintMargin;
 
 	/// <summary>The margin around the bounds every node is assumed to paint into (focus rings reach 4.5 units out in high contrast).</summary>
 	public const double PaintMargin = 5;
@@ -870,27 +870,27 @@ public class MgView
 	/// True for a node that samples what was drawn under it (a backdrop blur): when damage touches it, its whole area
 	/// is repainted, since it must not read back the pixels it drew over last frame.
 	/// </summary>
-	protected virtual bool ReadsBackdrop => Glass is not null && MgGlass.IsActive;
+	protected virtual bool ReadsBackdrop => Material is { ReadsBackdrop: true };
 
-	/// <summary>The glass the view is made of in place of its background (<see cref="MgGlass.MaterialProperty"/>).</summary>
-	internal MgGlassSurface? Glass
+	/// <summary>What the view is made of in place of its background (<see cref="Nt.MaterialProperty"/>).</summary>
+	internal MgMaterialSurface? Material
 	{
-		get => _glass;
+		get => _material;
 		set
 		{
-			_glass = value;
+			_material = value;
 			Invalidate();
 		}
 	}
 
-	MgGlassSurface? _glass;
+	MgMaterialSurface? _material;
 
-	/// <summary>Draws the view's glass, if it has one; its background is not drawn then.</summary>
-	protected bool DrawGlass(MgCanvas canvas, double radius)
+	/// <summary>Draws the view's material, if it has one; its background is not drawn then.</summary>
+	protected bool DrawMaterial(MgCanvas canvas, double radius)
 	{
-		if (_glass is null)
+		if (_material is null)
 			return false;
-		_glass.Draw(canvas, Bounds, radius);
+		_material.Draw(canvas, Bounds, radius);
 		return true;
 	}
 
@@ -984,7 +984,7 @@ public class MgView
 	/// <summary>Fills <see cref="Background"/> over the bounds. Controls with a shaped background override it.</summary>
 	protected virtual void DrawBackground(MgCanvas canvas)
 	{
-		if (DrawGlass(canvas, 0))
+		if (DrawMaterial(canvas, _material?.CornerRadius ?? 0))
 			return;
 		var paint = _background is null || _background.IsNullOrEmpty() ? null : MgPaints.Fill(_background, Bounds);
 		if (paint is not null)
@@ -1035,7 +1035,7 @@ public class MgView
 	}
 
 	/// <summary>Whether a point inside the bounds hits this node itself (not a child). Plain containers let it through.</summary>
-	protected virtual bool HitTestSelf(Point point) => _background is not null && !_background.IsNullOrEmpty() || HandlesInput || _glass is not null;
+	protected virtual bool HitTestSelf(Point point) => _background is not null && !_background.IsNullOrEmpty() || HandlesInput || _material is not null;
 
 	/// <summary>
 	/// A press on this node or in it leaves the focus where it is, and Tab passes it over: a list of suggestions, picked

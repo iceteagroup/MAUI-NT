@@ -41,10 +41,10 @@ public interface IMgPlatformCanvas
 	bool BeginLayer(ICanvas canvas, RenderRect? bounds, float opacity, RenderBlendMode blendMode, RenderDropShadowFilter? shadow);
 
 	/// <summary>
-	/// Draws a piece of glass over what is drawn so far, and returns the brightness behind it when
+	/// Draws a surface of glass or metal over what is drawn so far, and returns the brightness behind it when
 	/// <paramref name="measure"/> asks for it. False when the platform can't; the player then fills the shape.
 	/// </summary>
-	bool DrawGlass(ICanvas canvas, RenderRect bounds, float radius, in MgGlassLook look, bool measure, out float? brightness)
+	bool DrawMaterial(ICanvas canvas, RenderRect bounds, float radius, in MgMaterialLook look, bool measure, out float? brightness)
 	{
 		brightness = null;
 		return false;
@@ -80,15 +80,31 @@ public interface IMgPlatformCanvas
 	Microsoft.Maui.Graphics.IImage? CreateImage(RenderBitmap bitmap);
 }
 
-/// <summary>How a piece of glass looks, for <see cref="IMgPlatformCanvas.DrawGlass"/>.</summary>
-public readonly record struct MgGlassLook
+/// <summary>How a surface looks, for <see cref="IMgPlatformCanvas.DrawMaterial"/>.</summary>
+public readonly record struct MgMaterialLook
 {
-	/// <summary>Thicker glass, for panels with text.</summary>
-	public bool Sheet { get; init; }
+	/// <summary>A plate of metal of the <see cref="Color"/>; otherwise glass, with the color over what is behind it.</summary>
+	public bool IsMetal { get; init; }
 
-	/// <summary>From 0, light glass under dark symbols, to 1, dark glass under light ones.</summary>
-	public float Darkness { get; init; }
+	/// <summary>Polished metal, not brushed.</summary>
+	public bool IsPolished { get; init; }
 
+	public RenderColor Color { get; init; }
+
+	/// <summary>The standard deviation of the blur of what is behind the glass.</summary>
+	public float Blur { get; init; }
+
+	/// <summary>How far the edge of the glass bends what is behind it.</summary>
+	public float Refraction { get; init; }
+
+	/// <summary>The width of that edge.</summary>
+	public float EdgeWidth { get; init; }
+
+	/// <summary>The strength of the light on the rim, 0 to 1.</summary>
+	public float Highlight { get; init; }
+
+	/// <summary>The saturation of what is behind the glass.</summary>
+	public float Saturation { get; init; }
 }
 
 /// <summary>One glyph run for <see cref="IMgPlatformCanvas.DrawGlyphs"/>.</summary>

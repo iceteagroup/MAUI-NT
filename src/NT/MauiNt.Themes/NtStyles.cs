@@ -16,10 +16,10 @@ namespace MauiNt.Theming;
 /// </summary>
 /// <remarks>
 /// Keyed styles: buttons <c>AccentButtonStyle</c>, <c>SubtleButtonStyle</c>, <c>DangerButtonStyle</c>,
-/// <c>OutlineButtonStyle</c>, <c>GlassButtonStyle</c>; text <c>DisplayTextStyle</c>, <c>TitleLargeTextStyle</c>, <c>TitleTextStyle</c>,
+/// <c>OutlineButtonStyle</c>, <c>FloatingButtonStyle</c>; text <c>DisplayTextStyle</c>, <c>TitleLargeTextStyle</c>, <c>TitleTextStyle</c>,
 /// <c>SubtitleTextStyle</c>, <c>BodyTextStyle</c>, <c>BodyStrongTextStyle</c>, <c>CaptionTextStyle</c>,
 /// <c>MutedTextStyle</c>, <c>LinkTextStyle</c>; containers <c>CardStyle</c>, <c>SurfaceStyle</c>, <c>DividerStyle</c>
-/// (BoxView), and <c>GlassBarStyle</c> and <c>GlassSheetStyle</c> (Border) for what floats over the content.
+/// (BoxView), and <c>FloatingBarStyle</c> and <c>FloatingPanelStyle</c> (Border) for what floats over the content.
 /// </remarks>
 internal static class NtStyles
 {
@@ -43,7 +43,9 @@ internal static class NtStyles
 		resources["Nt.CornerRadius"] = cornerRadius;
 		resources["Nt.SmallCornerRadius"] = theme.Number("SmallCornerRadius", cornerRadius / 2);
 		resources["Nt.LargeCornerRadius"] = largeCornerRadius;
-		resources["Nt.GlassCornerRadius"] = theme.Number("GlassCornerRadius", largeCornerRadius);
+		resources["Nt.MaterialCornerRadius"] = theme.Number("MaterialCornerRadius", largeCornerRadius);
+		resources["Nt.BarMaterial"] = SurfaceMaterialConverter.Create(theme.Text("BarMaterial", "None"));
+		resources["Nt.PanelMaterial"] = SurfaceMaterialConverter.Create(theme.Text("PanelMaterial", "None"));
 		resources["Nt.ControlHeight"] = controlHeight;
 		foreach (var metric in new[] { "ButtonPadding", "InputPadding", "ItemPadding", "MenuItemPadding", "TabPadding" })
 			resources[$"Nt.{metric}"] = theme.Thickness(metric, new Thickness(8, 4));
@@ -200,23 +202,26 @@ internal static class NtStyles
 			(Border.StrokeThicknessProperty, 0.0),
 			(Border.StrokeShapeProperty, new RoundRectangle { CornerRadius = new CornerRadius(cornerRadius) }),
 			(Border.PaddingProperty, new Thickness(12))));
-		// Views that float over the content: glass in a theme that has it, a solid surface in the others.
-		var glassRadius = theme.Number("GlassCornerRadius", largeCornerRadius);
-		Add(resources, "GlassBarStyle", Keyed<Border>(null,
-			(MgGlass.MaterialProperty, MgGlassMaterial.Bar),
-			(Border.StrokeThicknessProperty, 0.0),
-			(Border.StrokeShapeProperty, new RoundRectangle { CornerRadius = new CornerRadius(glassRadius) }),
-			(Border.PaddingProperty, new Thickness(3))));
-		Add(resources, "GlassSheetStyle", Keyed<Border>(null,
-			(MgGlass.MaterialProperty, MgGlassMaterial.Sheet),
-			(Border.StrokeThicknessProperty, 0.0),
-			(Border.StrokeShapeProperty, new RoundRectangle { CornerRadius = new CornerRadius(glassRadius) }),
-			(Border.PaddingProperty, new Thickness(16))));
-		Add(resources, "GlassButtonStyle", Keyed<Button>(button,
-			(MgGlass.MaterialProperty, MgGlassMaterial.Bar),
-			(Button.TextColorProperty, new DynamicResource(MgGlass.ForegroundResource)),
-			(Button.BorderWidthProperty, 0.0),
-			(Button.CornerRadiusProperty, (int)Math.Round(glassRadius))));
+		// Views that float over the content: of the theme's material, or a solid surface with a line around it.
+		var floatingRadius = theme.Number("MaterialCornerRadius", largeCornerRadius);
+		(BindableProperty, object)[] Floating(string material, double padding) =>
+		[
+			(Nt.MaterialProperty, Dyn(material)),
+			(Border.BackgroundColorProperty, Dyn("PopupBackground")),
+			(Border.StrokeProperty, Dyn("BorderBrush")),
+			(Border.StrokeThicknessProperty, theme.Text(material, "None") == "None" ? 1.0 : 0.0),
+			(Border.StrokeShapeProperty, new RoundRectangle { CornerRadius = new CornerRadius(floatingRadius) }),
+			(Border.PaddingProperty, new Thickness(padding)),
+		];
+		Add(resources, "FloatingBarStyle", Keyed<Border>(null, Floating("BarMaterial", 3)));
+		Add(resources, "FloatingPanelStyle", Keyed<Border>(null, Floating("PanelMaterial", 16)));
+		Add(resources, "FloatingButtonStyle", Keyed<Button>(button,
+			(Nt.MaterialProperty, Dyn("BarMaterial")),
+			(Button.TextColorProperty, Dyn("MaterialForeground")),
+			(VisualElement.BackgroundColorProperty, Dyn("PopupBackground")),
+			(Button.BorderColorProperty, Dyn("Border")),
+			(Button.BorderWidthProperty, theme.Text("BarMaterial", "None") == "None" ? 1.0 : 0.0),
+			(Button.CornerRadiusProperty, (int)Math.Round(floatingRadius))));
 		Add(resources, "DividerStyle", Keyed<BoxView>(null,
 			(BoxView.ColorProperty, Dyn("Border")),
 			(VisualElement.HeightRequestProperty, 1.0)));

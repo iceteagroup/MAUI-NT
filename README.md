@@ -29,6 +29,7 @@ Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/package
 |---|---|
 | How the drawn MAUI is put together | [DRAWN.md](docs/DRAWN.md) |
 | Themes and the theme builder | [THEMES.md](docs/THEMES.md) |
+| Materials: glass, frosted glass, acrylic and metal for any view | [MATERIALS.md](docs/MATERIALS.md) |
 | Modern controls | [MODERN.md](docs/MODERN.md) |
 | Suite controls, in a package of their own: a tree view, a tree with columns, a lookup and multi-select combo box | [SUITE.md](docs/SUITE.md) |
 | Fluent markup: pages written as C# expressions, without XAML | [MARKUP.md](docs/MARKUP.md) |

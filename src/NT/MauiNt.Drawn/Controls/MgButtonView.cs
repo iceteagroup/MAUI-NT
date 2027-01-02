@@ -130,7 +130,7 @@ public class MgButtonView : MgView, IMgTextBaseline
 		var shape = MgPaints.RoundRect(bounds, radius);
 		var opacity = IsEffectivelyEnabled ? 1 : theme.DisabledOpacity;
 
-		if (!DrawGlass(canvas, radius))
+		if (!DrawMaterial(canvas, radius))
 		{
 			var fill = new RenderPaint { IsAntialias = true };
 			if (HasCustomBackground)

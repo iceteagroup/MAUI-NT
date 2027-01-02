@@ -148,7 +148,7 @@ sealed class IconButton : Grid
 		Add(_back);
 		Add(_icon);
 		Add(_button);
-		SetDynamicResource(InkProperty, MgGlass.ForegroundResource);
+		SetDynamicResource(InkProperty, Nt.MaterialForegroundResource);
 		Paint();
 	}
 

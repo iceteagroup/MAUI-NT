@@ -42,7 +42,7 @@ public class MgBorderView : MgView
 		return MgPaints.ShapePath(_strokeShape, Bounds.Inflate(-inset, -inset));
 	}
 
-	/// <summary>The corners of the shape, for glass: of a rounded rectangle the first one, which all have.</summary>
+	/// <summary>The corners of the shape, for a material: of a rounded rectangle the first one, which all have.</summary>
 	double CornerRadius => _strokeShape switch
 	{
 		Microsoft.Maui.Controls.Shapes.RoundRectangle round => round.CornerRadius.TopLeft,
@@ -54,9 +54,9 @@ public class MgBorderView : MgView
 
 	protected override void DrawBackground(MgCanvas canvas)
 	{
-		if (Glass is not null)
+		if (Material is not null)
 		{
-			DrawGlass(canvas, CornerRadius);
+			DrawMaterial(canvas, CornerRadius);
 			return;
 		}
 		if (Background is null || Background.IsNullOrEmpty())

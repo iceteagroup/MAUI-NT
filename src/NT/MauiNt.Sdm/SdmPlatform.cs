@@ -235,26 +235,30 @@ public sealed class SdmPlatformCanvas : IMgPlatformCanvas
 		}
 	}
 
-	static GlassStyle StyleOf(in MgGlassLook look)
+	static GlassStyle StyleOf(in MgMaterialLook look) => new()
 	{
-		var style = GlassStyle.Light;
-		if (look.Sheet)
-			style.BlurRadius = 12;
-		var light = look.Sheet ? System.Drawing.Color.FromArgb(188, 250, 251, 255) : style.Tint;
-		var dark = look.Sheet ? System.Drawing.Color.FromArgb(178, 36, 38, 46) : GlassStyle.Dark.Tint;
-		var t = Math.Clamp(look.Darkness, 0, 1);
-		int Mix(int a, int b) => (int)MathF.Round(a + (b - a) * t);
-		style.Tint = System.Drawing.Color.FromArgb(Mix(light.A, dark.A), Mix(light.R, dark.R), Mix(light.G, dark.G), Mix(light.B, dark.B));
-		return style;
-	}
+		BlurRadius = look.Blur,
+		Refraction = look.Refraction,
+		EdgeWidth = look.EdgeWidth,
+		Highlight = look.Highlight,
+		Saturation = look.Saturation,
+		Tint = ColorOf(look),
+	};
 
-	public bool DrawGlass(ICanvas canvas, RenderRect bounds, float radius, in MgGlassLook look, bool measure, out float? brightness)
+	static System.Drawing.Color ColorOf(in MgMaterialLook look) => System.Drawing.Color.FromArgb(look.Color.Alpha, look.Color.Red, look.Color.Green, look.Color.Blue);
+
+	public bool DrawMaterial(ICanvas canvas, RenderRect bounds, float radius, in MgMaterialLook look, bool measure, out float? brightness)
 	{
 		brightness = null;
 		if (canvas is not SdmCanvas sdm)
 			return false;
-		var style = StyleOf(look);
 		var pane = new RectangleF(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+		if (look.IsMetal)
+		{
+			SdmMetal.Draw(sdm.Graphics, pane, radius, ColorOf(look), look.IsPolished, look.Highlight);
+			return true;
+		}
+		var style = StyleOf(look);
 		if (_layers.Count > 0 && sdm.Target is { } target)
 		{
 			DrawGlassInLayer(sdm.Graphics, target, pane, radius, style, measure, out brightness);

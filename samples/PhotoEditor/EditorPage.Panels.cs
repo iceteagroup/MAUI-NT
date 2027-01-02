@@ -69,7 +69,7 @@ sealed partial class EditorPage
 		});
 		panel.Add(scroll, 0, 1);
 		panel.SetColumnSpan(scroll, 2);
-		_panel = Float(panel, LayoutOptions.Fill, LayoutOptions.End, new(10, 0, 10, 10), 24, material: MgGlassMaterial.Sheet);
+		_panel = Float(panel, LayoutOptions.Fill, LayoutOptions.End, new(10, 0, 10, 10), 24, material: new FrostedGlassMaterial());
 		PlacePanel(_panel);
 	}
 

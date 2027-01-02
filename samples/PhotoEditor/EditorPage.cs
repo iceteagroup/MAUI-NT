@@ -81,14 +81,14 @@ sealed partial class EditorPage : ContentPage
 	// ── Layout ────────────────────────────────────────────────────────────
 
 	/// <summary>Puts a view over the canvas, on glass: a bar that follows the picture behind it, or a panel.</summary>
-	View Float(View view, LayoutOptions horizontal, LayoutOptions vertical, Thickness margin, double radius = 23, double padding = 3, MgGlassMaterial material = MgGlassMaterial.Bar)
+	View Float(View view, LayoutOptions horizontal, LayoutOptions vertical, Thickness margin, double radius = 23, double padding = 3, SurfaceMaterial? material = null)
 	{
 		var host = new Border
 		{
 			Content = view, Padding = padding, Margin = margin, HorizontalOptions = horizontal, VerticalOptions = vertical,
 			StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = radius },
 		};
-		MgGlass.SetMaterial(host, material);
+		host.Material = material ?? new GlassMaterial();
 		host.PropertyChanged += Moved;
 		_overlay.Add(host);
 		return host;
@@ -185,7 +185,7 @@ sealed partial class EditorPage : ContentPage
 		{
 			var button = Ui.Button(text, action, id: id);
 			button.BackgroundColor = Colors.Transparent;
-			button.SetDynamicResource(Button.TextColorProperty, MgGlass.ForegroundResource);
+			button.SetDynamicResource(Button.TextColorProperty, Nt.MaterialForegroundResource);
 			button.VerticalOptions = LayoutOptions.Center;
 			button.FontAttributes = FontAttributes.Bold;
 			return button;
