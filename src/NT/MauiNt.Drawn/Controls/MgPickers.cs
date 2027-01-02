@@ -6,7 +6,8 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Controls;
 
 /// <summary>
 /// The closed state of a picker (Picker, DatePicker, TimePicker): a field showing the value (or a placeholder) and a
-/// chevron. Clicking it, Enter, Space or Alt+↓ asks the handler to open the popup.
+/// chevron. Clicking it, Enter, Space or Alt+↓ asks the handler to open the popup; ↑, ↓, Home and End go to the handler, which
+/// selects another item of a Picker with them.
 /// </summary>
 public class MgPickerFieldView : MgView, IMgTextBaseline
 {
@@ -28,6 +29,9 @@ public class MgPickerFieldView : MgView, IMgTextBaseline
 	}
 
 	public event EventHandler? OpenRequested;
+
+	/// <summary>Takes ArrowUp, ArrowDown, Home and End, pressed without modifiers on the closed field; returns whether it used the key.</summary>
+	public Func<string, bool>? SelectionKey { get; set; }
 
 	/// <summary>A popup belonging to this field is open (draws the field as focused).</summary>
 	public bool IsOpen { get; set; }
@@ -153,6 +157,10 @@ public class MgPickerFieldView : MgView, IMgTextBaseline
 		{
 			e.Handled = true;
 			OpenRequested?.Invoke(this, EventArgs.Empty);
+		}
+		else if (e.Key is "ArrowUp" or "ArrowDown" or "Home" or "End" && e.Modifiers == MgKeyModifiers.None && !IsOpen)
+		{
+			e.Handled = SelectionKey?.Invoke(e.Key) == true;
 		}
 	}
 }

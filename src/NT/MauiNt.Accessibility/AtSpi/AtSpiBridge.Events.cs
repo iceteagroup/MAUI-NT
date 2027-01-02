@@ -98,7 +98,7 @@ internal sealed partial class AtSpiBridge
 		if (node.Text is { } text && old.Text is { } oldText)
 		{
 			if (text != oldText)
-				EmitTextChange(path, oldText, text);
+				EmitTextChange(path, oldText, text, whole: node.Item is { Role: MgSemanticRole.ComboBox, TextSelection: null });
 			if (CaretOf(node) is >= 0 and var caret && caret != CaretOf(old))
 				EmitObject(path, "TextCaretMoved", "", caret);
 			// A caret that only moves is no selection change.
@@ -120,11 +120,22 @@ internal sealed partial class AtSpiBridge
 			EmitObject(path, "SelectionChanged", "");
 	}
 
-	/// <summary>A text change as a deletion and an insertion between the common prefix and suffix, in characters.</summary>
-	void EmitTextChange(string path, string before, string after)
+	/// <summary>
+	/// A text change as a deletion and an insertion between the common prefix and suffix, in characters, or of the
+	/// <paramref name="whole"/> text: a picker's other item, which Orca is to read whole. That one is inserted before the
+	/// old item is deleted, as Orca would say "Selection deleted" first the other way around.
+	/// </summary>
+	void EmitTextChange(string path, string before, string after, bool whole)
 	{
 		var old = before.EnumerateRunes().ToArray();
 		var now = after.EnumerateRunes().ToArray();
+		if (whole)
+		{
+			Send("insert", now, 0, 0);
+			Send("delete", old, now.Length, 0);
+			return;
+		}
+
 		var shorter = Math.Min(old.Length, now.Length);
 		var prefix = 0;
 		while (prefix < shorter && old[prefix] == now[prefix])
@@ -132,14 +143,14 @@ internal sealed partial class AtSpiBridge
 		var suffix = 0;
 		while (suffix < shorter - prefix && old[^(suffix + 1)] == now[^(suffix + 1)])
 			suffix++;
-		Send("delete", old);
-		Send("insert", now);
+		Send("delete", old, prefix, prefix, suffix);
+		Send("insert", now, prefix, prefix, suffix);
 
-		void Send(string kind, Rune[] text)
+		void Send(string kind, Rune[] text, int position, int start, int end = 0)
 		{
-			var count = text.Length - prefix - suffix;
+			var count = text.Length - start - end;
 			if (count > 0)
-				EmitObject(path, "TextChanged", kind, prefix, count, new Variant("s", string.Concat(text.Skip(prefix).Take(count))));
+				EmitObject(path, "TextChanged", kind, position, count, new Variant("s", string.Concat(text.Skip(start).Take(count))));
 		}
 	}
 }

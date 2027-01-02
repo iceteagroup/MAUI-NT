@@ -49,6 +49,9 @@ Each control whose parts react to a click is one stop of the Tab key. Inside it 
 (and select it, among radio buttons), `Home` and `End` to the first and the last one, `Enter` and the space bar click it. On a
 rating, and to the side on a slider of the color picker, the arrow keys set the value.
 
+On a closed `Picker` the up and down arrow keys, `Home` and `End` select another item without opening the list, as in a combo
+box on Windows. In the open list they only move, and `Enter` selects. Orca says the item in both.
+
 What a drag does works without one: on a card of the board, Ctrl (Command on macOS) and Left or Right move it to the next column,
 on a task of the Gantt chart by a day. Screen readers with custom actions (Orca, VoiceOver, TalkBack) offer to move a card to any
 column, and a task by a day or a week. When the application handles `SchedulerView.SlotClicked`, the free hours of the schedule
