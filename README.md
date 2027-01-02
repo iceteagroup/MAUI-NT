@@ -8,6 +8,8 @@
 
 **Website, samples and docs: [maui-nt.org](https://maui-nt.org)**
 
+**Release date: January 12, 2027**
+
 .NET MAUI "New Technology": the .NET Multi-platform App UI drawing every control itself, on Linux, macOS, Windows,
 iOS, Android and in web browsers. It is built from the MIT sources of [dotnet/maui](https://github.com/dotnet/maui)
 with the native handlers and renderers removed (WinUI, UIKit, Android views, Tizen and the Xamarin.Forms
@@ -19,7 +21,7 @@ with which it shares the fluent markup methods and the device modules behind MAU
 <a href="https://maui-nt.org"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/infographic/infographic-dark.svg"><img src="docs/images/infographic/infographic-light.svg" alt="MAUI-NT, New Technology for .NET MAUI. Every control is drawn, on every platform, Linux and the browser included, with the same XAML, startup code and Essentials. New ways to build: fluent C#, Reactor components, an MCP server for AI agents and a visual designer for Visual Studio, VS Code and Rider. Modern controls: charts, Kanban, planning, dashboards, chat and maps. Six theme families. Its drawing engine draws a 4K window 4.5x as fast as SkiaSharp on Linux. In any browser: as WebAssembly, or running on a server. Every platform: Windows, Linux, macOS, Android, iOS and the browser. Free and open source, MIT license." width="100%"></picture></a>
 </p>
 
-Status: preview, on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/packages/IceTeaGroup.MAUI-NT). The plan and progress: [docs/PLAN.md](docs/PLAN.md).
+The preview is on NuGet as [IceTeaGroup.MAUI-NT](https://www.nuget.org/packages/IceTeaGroup.MAUI-NT). The plan and progress: [docs/PLAN.md](docs/PLAN.md).
 
 ![The gallery's business controls](docs/images/modern/business.png)
 
