@@ -99,4 +99,4 @@ Use glass for what floats over the content, not for the content, and do not put 
 
 The styles of the themes for toolbars, buttons and panels that float over the content, with the material the theme has for
 them, are in [THEMES.md](THEMES.md#what-floats-over-the-content). `samples/FluentMarkup/MaterialChecks.cs` checks the
-materials; `samples/PhotoEditor` uses them.
+materials; `samples/PhotoEditor` uses them, and `samples/Orrery` is a page made of them.
