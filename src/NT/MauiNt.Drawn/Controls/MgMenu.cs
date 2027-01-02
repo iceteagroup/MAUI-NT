@@ -57,6 +57,9 @@ public sealed class MgMenu : MgOverlay
 	/// <summary>Raised when the menu closes (picked, dismissed or replaced).</summary>
 	public event EventHandler? Closed;
 
+	/// <summary>The entry that was chosen, once <see cref="Closed"/> is raised (its <see cref="MgMenuEntry.Invoked"/> runs after that); null when the menu was dismissed.</summary>
+	public MgMenuEntry? Chosen { get; private set; }
+
 	public override bool IsModal => false;
 
 	/// <summary>Shows a menu with its top-left at <paramref name="position"/> (window coordinates), kept inside the window.</summary>
@@ -228,6 +231,8 @@ public sealed class MgMenu : MgOverlay
 				root.Focus(_submenu);
 			return;
 		}
+		for (var menu = this; menu is not null; menu = menu._parentMenu)
+			menu.Chosen = entry;
 		CloseAll();
 		entry.Invoked?.Invoke();
 	}

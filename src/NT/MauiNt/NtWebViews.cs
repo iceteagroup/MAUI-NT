@@ -829,7 +829,6 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 			choose(-1);
 			return;
 		}
-		var chosen = false;
 		var entries = new List<MgMenuEntry>(items.Count);
 		for (var i = 0; i < items.Count; i++)
 		{
@@ -840,20 +839,18 @@ internal abstract class NtWebView : IMgFramedNativeView, IPlatformWebViewClient,
 				Text = item.Label,
 				IsEnabled = item.IsEnabled && !item.IsGroupLabel,
 				IsChecked = item.IsSelected,
-				Invoked = () =>
-				{
-					chosen = true;
-					choose(index);
-				},
+				Invoked = () => choose(index),
 			});
 		}
 		var origin = host.BoundsInRoot();
 		var menu = MgMenu.ShowBelow(root, entries, new MauiRect(origin.X + bounds.X, origin.Y + bounds.Y, bounds.Width, bounds.Height));
+		// A menu closes before its entry runs, and the page's list takes one answer: it is gone after that.
+		var dismissed = false;
 		menu.Closed += (_, _) =>
 		{
-			if (!chosen)
+			if (menu.Chosen is null && !dismissed)
 			{
-				chosen = true;
+				dismissed = true;
 				choose(-1);
 			}
 		};
