@@ -652,8 +652,14 @@ namespace Microsoft.Maui.Controls
 			public object Source { get; private set; }
 		}
 
-		internal sealed class WeakPropertyChangedProxy : WeakEventProxy<INotifyPropertyChanged, PropertyChangedEventHandler>
+		/// <summary>
+		/// A binding's subscription to the PropertyChanged event of its source, which holds neither the source nor the
+		/// handler. The proxies of one source share the handler that <see cref="SharedPropertyChangedHandler"/> adds to it.
+		/// </summary>
+		internal sealed class WeakPropertyChangedProxy
 		{
+			WeakReference<PropertyChangedEventHandler> _handler;
+
 			public WeakPropertyChangedProxy() { }
 
 			public WeakPropertyChangedProxy(INotifyPropertyChanged source, PropertyChangedEventHandler listener)
@@ -661,38 +667,38 @@ namespace Microsoft.Maui.Controls
 				Subscribe(source, listener);
 			}
 
+			// Where the source's notifications come from, and the place there. Set by SharedPropertyChangedHandler only.
+			internal SharedPropertyChangedHandler Shared;
+			internal int Index;
 
-
-			public override void Subscribe(INotifyPropertyChanged source, PropertyChangedEventHandler listener)
+			public bool TryGetSource(out INotifyPropertyChanged source)
 			{
-				source.PropertyChanged += OnPropertyChanged;
-				if (source is BindableObject bo)
-					bo.BindingContextChanged += OnBCChanged;
+				var shared = Shared;
+				if (shared is not null)
+					return shared.TryGetSource(out source);
 
-				base.Subscribe(source, listener);
+				source = null;
+				return false;
 			}
 
-			public override void Unsubscribe()
+			public void Subscribe(INotifyPropertyChanged source, PropertyChangedEventHandler listener)
 			{
-				if (TryGetSource(out var source))
-					source.PropertyChanged -= OnPropertyChanged;
-				if (source is BindableObject bo)
-					bo.BindingContextChanged -= OnBCChanged;
-
-				base.Unsubscribe();
+				_handler = new WeakReference<PropertyChangedEventHandler>(listener);
+				SharedPropertyChangedHandler.Subscribe(source, this);
 			}
 
-			void OnPropertyChanged(object sender, PropertyChangedEventArgs e)
+			public void Unsubscribe()
 			{
-				if (TryGetHandler(out var handler))
+				Shared?.Remove(this);
+				_handler = null;
+			}
+
+			internal void OnPropertyChanged(object sender, PropertyChangedEventArgs e)
+			{
+				if (_handler is { } reference && reference.TryGetTarget(out var handler))
 					handler(sender, e);
 				else
 					Unsubscribe();
-			}
-
-			void OnBCChanged(object sender, EventArgs e)
-			{
-				OnPropertyChanged(sender, new PropertyChangedEventArgs(nameof(BindableObject.BindingContext)));
 			}
 		}
 
