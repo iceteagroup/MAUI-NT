@@ -53,7 +53,7 @@ public abstract class OpaqueMaterial : SurfaceMaterial
 		var style = CreateStyle();
 		style.Highlight = (float)Highlight;
 		if (GetColor(background) is { } color)
-			style.Color = color.ToDrawing();
+			style.Color = color.WithAlpha(255).ToDrawing();
 		return new() { Surface = style };
 	}
 }
