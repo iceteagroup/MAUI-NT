@@ -175,7 +175,7 @@ internal static class SnapshotBuilder
 	{
 		MgSemanticRole.TextField when item.IsPassword => new string('•', item.TextLength),
 		MgSemanticRole.TextField => item.Value ?? "",
-		MgSemanticRole.ComboBox => item.Value,
+		MgSemanticRole.ComboBox => item.Value ?? "",
 		MgSemanticRole.Text or MgSemanticRole.Header or MgSemanticRole.Link => item.Label,
 		_ => null,
 	};

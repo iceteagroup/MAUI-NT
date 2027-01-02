@@ -20,16 +20,21 @@ public abstract class PickerFieldHandler<TVirtualView> : MgViewHandler<TVirtualV
 	{
 		base.ConnectHandler(platformView);
 		platformView.OpenRequested += OnOpenRequested;
+		platformView.SelectionKey = OnSelectionKey;
 	}
 
 	protected override void DisconnectHandler(MgPickerFieldView platformView)
 	{
 		platformView.OpenRequested -= OnOpenRequested;
+		platformView.SelectionKey = null;
 		_popup?.Close();
 		base.DisconnectHandler(platformView);
 	}
 
 	void OnOpenRequested(object? sender, EventArgs e) => Open();
+
+	/// <summary>ArrowUp, ArrowDown, Home or End on the closed field; returns whether the picker used it.</summary>
+	protected virtual bool OnSelectionKey(string key) => false;
 
 	/// <summary>Opens the popup (also from IsOpen = true).</summary>
 	protected void Open()
@@ -180,6 +185,24 @@ public class PickerHandler : PickerFieldHandler<IPicker>, Microsoft.Maui.Handler
 			handler.Open();
 		else
 			handler.Close();
+	}
+
+	/// <summary>Selects another item without opening the list, as a closed combo box does on Windows; it stops at the ends.</summary>
+	protected override bool OnSelectionKey(string key)
+	{
+		if (CurrentView is not { } picker || picker.GetCount() is not (> 0 and var count))
+			return false;
+		var index = picker.SelectedIndex;
+		var next = key switch
+		{
+			"ArrowUp" => index > 0 ? index - 1 : index,
+			"ArrowDown" => Math.Min(count - 1, index + 1),
+			"Home" => 0,
+			_ => count - 1,
+		};
+		if (next != index)
+			picker.SelectedIndex = next;
+		return true;
 	}
 
 	protected override MgAnchoredPopup CreatePopup(Rect anchor)

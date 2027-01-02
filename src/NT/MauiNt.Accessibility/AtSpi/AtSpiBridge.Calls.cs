@@ -456,7 +456,10 @@ internal sealed partial class AtSpiBridge
 			return DBusMessage.Return(call, "b", true);
 		}
 
-		var selected = node.Item!.TextSelection is { Length: > 0 } s ? s : (MgTextSelection?)null;
+		// The text of a picker is its selection, selected as a whole: Orca speaks an inserted text that is selected, which is
+		// how it says the new item when the arrow keys change a picker.
+		var selected = node.Item!.TextSelection is { Length: > 0 } s ? s
+			: node.Item is { Role: MgSemanticRole.ComboBox, TextSelection: null } && text.Length > 0 ? new MgTextSelection(0, text.Length) : (MgTextSelection?)null;
 		switch (call.Member)
 		{
 			case "GetText":
