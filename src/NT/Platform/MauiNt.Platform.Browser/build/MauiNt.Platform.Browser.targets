@@ -37,7 +37,7 @@
     refuses its unresolved references, so the interpreter runs it, as on Android and iOS (MauiNt.Trimming.targets).
   -->
   <PropertyGroup Condition="'$(RunAOTCompilation)' == 'true' And '$(MauiNtAotAssemblies)' == ''">
-    <MauiNtAotAssemblies>System.Drawing.Managed;MauiNt.Sdm;MauiNt.Drawn;MauiNt.Modern;MauiNt.Platform;MauiNt.Platform.Browser;MauiNt;Microsoft.Maui;Microsoft.Maui.Graphics;Microsoft.Maui.Controls</MauiNtAotAssemblies>
+    <MauiNtAotAssemblies>System.Drawing.Managed;System.Drawing.Managed.Drawing3D;MauiNt.Sdm;MauiNt.Drawn;MauiNt.Modern;MauiNt.Platform;MauiNt.Platform.Browser;MauiNt;Microsoft.Maui;Microsoft.Maui.Graphics;Microsoft.Maui.Controls</MauiNtAotAssemblies>
   </PropertyGroup>
   <ItemGroup>
     <_AOT_InternalForceInterpretAssemblies Include="PresentationUI.dll" />

@@ -370,6 +370,12 @@ public class MgView
 	protected internal virtual bool YieldsDrag(MgPointerEventArgs e) => false;
 
 	/// <summary>
+	/// The node has its own use for every drag that starts on it, in all directions (a scene that turns under the finger):
+	/// no ancestor takes its press over, so a page around it doesn't scroll.
+	/// </summary>
+	protected internal virtual bool KeepsDrag => false;
+
+	/// <summary>
 	/// The node pans or swipes (a gesture recognizer): it may take over a press held by a descendant that
 	/// <see cref="YieldsDragToAncestors"/>, through <see cref="InterceptPointerMoved"/>.
 	/// </summary>

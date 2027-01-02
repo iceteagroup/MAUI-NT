@@ -80,6 +80,7 @@
     <Project Path="samples/Orrery/Orrery.csproj" />
     <Project Path="samples/PhotoEditor.Engine/PhotoEditor.Engine.csproj" />
     <Project Path="samples/PhotoEditor/PhotoEditor.csproj" />
+    <Project Path="samples/Scenes3D/Scenes3D.csproj" />
     <Project Path="samples/SuiteGallery/SuiteGallery.csproj" />
   </Folder>
 </Solution>

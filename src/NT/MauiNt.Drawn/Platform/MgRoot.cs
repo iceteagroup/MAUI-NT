@@ -1203,7 +1203,7 @@ public sealed partial class MgRoot : MgView
 		MgContextFlyouts.OnPointerMoved(this, id, position);
 		if (_pointers.TryGetValue(id, out var state) && state.Capture is { } capture)
 		{
-			if (!state.Intercepted)
+			if (!state.Intercepted && !capture.KeepsDrag)
 			{
 				// Ancestors of the pressed view may take a drag over (a scroll view, a swipe, a parent's pan).
 				var interceptor = FindInterceptor(state, capture, position, e);

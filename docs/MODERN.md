@@ -33,6 +33,7 @@ through the host (`MauiNt`).
 | Inputs | `RatingControl` (halves, hover preview, read-only), `ColorPicker` (saturation and value square, hue and alpha bars, hex, presets), `NumericUpDown` (clamped, rounded, formatted), `AutoSuggestBox` (suggestions from `ItemsSource` or `SuggestionsRequested`), `CalendarView` (months with a day, a range or any days selected) and `DateRangePicker` (a field with a range); see [below](#calendarview-and-daterangepicker) |
 | Business | `ActionCard`, `ApprovalTrail` (approve and reject the pending step), `DiffViewer` (two versions of a record, field by field, with revert), `DropZone` (files dropped from the system or picked, with type, size and count limits), `QueryBuilder` (field, operator and value rows; `Matches`, `Filter`), `MapView` (OpenStreetMap or any tile URL, pins, clusters, pan and zoom) |
 | Chat | `ChatBox` (a conversation with formatted messages, tools and controls of the application, and an input), `MarkdownView`, `HtmlView`; not in Wisej; see [below](#chatbox-markdownview-and-htmlview) |
+| Scenes | `SceneView` (a 3D model, a plan or any drawing that the user turns, moves and zooms); not in Wisej; see [below](#sceneview) |
 | Navigation | `CommandPalette` (a searchable list of commands over the window; every word must match title, category or keywords) |
 | Animation | `Motion` (CSS-style animations and transitions for any view); see [below](#motion) |
 | Common | `ModernOverlay` (shows a view over an element's window, modal or not), `SuggestionList` (the drawn list of the last two) |
@@ -55,6 +56,42 @@ opens a page, `MAUINT_THEME=Material.Dark` picks a theme).
 ![Inputs: the command palette](images/modern/inputs.png)
 ![Business controls](images/modern/business.png)
 ![Map](images/modern/map.png)
+
+## SceneView
+
+`SceneView` shows a `System.Drawing.Scene`: a drawing that the user turns, moves and zooms. The scene draws, and its view
+(`Scene.View`) has the camera and what the mouse, the fingers and the keys do; the control only passes them on. It is in
+MauiNt.Modern and needs no other package.
+
+A scene of your own draws in its own units and says how large it is. It gets moving, zooming, throwing and clicks without
+more code (the gallery's page "Scenes"):
+
+```csharp
+sealed class FloorPlan : System.Drawing.Scene
+{
+	protected override RectangleF ContentBounds => new(0, 0, 1200, 800);
+	protected override void Draw(Graphics graphics, RectangleF visible) { /* the rooms */ }
+	protected override object? HitTest(PointF point) => _rooms.Find(r => r.Bounds.Contains(point));
+}
+
+var view = new SceneView { Scene = new FloorPlan(), HeightRequest = 400 };
+view.ItemClicked += (s, e) => Open((Room)e.Item);
+```
+
+A 3D model takes the package `IceTeaGroup.SystemDrawing-NT.3D`, whose `Scene3D` is a `Scene` too (`samples/Scenes3D`):
+
+```csharp
+view.Scene = Scene3D.Load("chair.glb");                      // glTF, OBJ, STL, 3MF, USDZ
+((Scene3D.View)view.View!).AutoTurnSpeed = 20;               // degrees per second
+```
+
+- Dragging with the left button or one finger turns a 3D scene and moves a flat one; the right or the middle button, or
+  Shift with the left one, moves both. The wheel zooms to the mouse, two fingers move and zoom, and a page around the
+  control doesn't scroll. The arrow keys turn or move, + and - zoom, Home shows the whole scene again. `AllowTurn`,
+  `AllowPan` and `AllowZoom` switch these off.
+- The control makes a view for each scene it gets (`View`) and disposes it; it never disposes the scene. One scene can be
+  in several controls, each with its own view. Call `Scene.Invalidate()` after you changed the scene.
+- A scene that wants another camera or other input overrides `Scene.CreateView` and returns its own `Scene.View`.
 
 ## Motion
 

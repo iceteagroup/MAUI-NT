@@ -41,6 +41,7 @@ internal static class ModernText
 	internal const string SeriesSummary = "{0} values from {1} to {2}, lowest {3}, highest {4}";
 	internal const string MonthSummary = "{0}: {1} days, total {2}, highest {3}";
 	internal const string Map = "Map";
+	internal const string Scene = "Scene";
 	internal const string Places = "{0} places: {1}";
 	internal const string ZoomIn = "Zoom in";
 	internal const string ZoomOut = "Zoom out";

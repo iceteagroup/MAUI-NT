@@ -148,6 +148,7 @@ The modern controls implement the automation interfaces themselves:
 | `ProgressStepper` | `next`, `previous`, `click_step`, `set_current` | steps, status, current |
 | `ActivityTimeline` | `click_item` | the events |
 | `ChatBox` | `send`, `attach_files` (what a drop does), `remove_attachment`, `stop`, `click_suggestion`, `click_tool`, `click_link`, `click_attachment`, `scroll_to_message` | Sender, Time, Text, Status; the title, the input, its attachments, suggestions, who is typing, tools (`chat`) |
+| `SceneView` | `turn`, `pan`, `zoom`, `reset_view` | |
 | `MarkdownView`, `HtmlView` | `click_link`, `select_text` | Text (a row per line); links (`formatted text`) |
 | `TreeView` (IceTeaGroup.MAUI-NT.Suite) | `expand`, `collapse`, `expand_all`, `collapse_all`, `scroll_to`, `select`, `clear_selection`, `activate`, `set_checked`, `rename`, `move`, `filter` | the nodes that show: path, text, level, expanded, checked, selected (`tree`) |
 

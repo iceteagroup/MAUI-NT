@@ -87,8 +87,15 @@ internal static class MarkupImages
 	/// <summary>The pixels of a bitmap of System.Drawing as an image of the renderer.</summary>
 	internal static RenderImage ToImage(SD.Bitmap bitmap)
 	{
+		var pixels = new byte[bitmap.Width * bitmap.Height * 4];
+		CopyPixels(bitmap, pixels);
+		return RenderImage.FromPixels(bitmap.Width, bitmap.Height, pixels);
+	}
+
+	/// <summary>Copies the pixels of a bitmap of System.Drawing in the order of the renderer's.</summary>
+	internal static void CopyPixels(SD.Bitmap bitmap, byte[] pixels)
+	{
 		int width = bitmap.Width, height = bitmap.Height;
-		var pixels = new byte[width * height * 4];
 		var data = bitmap.LockBits(new SD.Rectangle(0, 0, width, height), SD.Imaging.ImageLockMode.ReadOnly, SD.Imaging.PixelFormat.Format32bppPArgb);
 		try
 		{
@@ -100,7 +107,6 @@ internal static class MarkupImages
 			bitmap.UnlockBits(data);
 		}
 		SwapRedBlue(pixels);
-		return RenderImage.FromPixels(width, height, pixels);
 	}
 
 	static void SwapRedBlue(Span<byte> pixels)

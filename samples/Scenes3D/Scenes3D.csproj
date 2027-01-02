@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SceneView (docs/MODERN.md, "SceneView") with a 3D scene of the package IceTeaGroup.SystemDrawing-NT.3D. An application of
+    its own: the MAUI-NT package is put together from what MauiNtGallery refers to (eng/NT/sdk/pack-sdk.sh), and 3D isn't
+    part of it.
+
+      dotnet build samples/Scenes3D && dotnet artifacts/bin/Scenes3D/Debug/net10.0/Scenes3D.dll [a glTF, OBJ, STL, 3MF or USDZ file]
+  -->
+  <PropertyGroup>
+    <RootNamespace>Scenes3D</RootNamespace>
+    <!-- The NT packages float to their newest version, as in src/NT. -->
+    <SystemDrawingNtVersion Condition="'$(SystemDrawingNtVersion)' == ''">*-*</SystemDrawingNtVersion>
+  </PropertyGroup>
+  <Import Project="../MauiNt.Sample.props" />
+  <ItemGroup>
+    <PackageReference Include="IceTeaGroup.SystemDrawing-NT.3D" Version="$(SystemDrawingNtVersion)" />
+  </ItemGroup>
+</Project>

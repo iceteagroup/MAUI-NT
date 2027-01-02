@@ -14,6 +14,7 @@ public partial class MainPage : ContentPage
 		("Planning", () => new Pages.PlanningPage()),
 		("Inputs", () => new Pages.InputsPage()),
 		("Business", () => new Pages.BusinessPage()),
+		("Scenes", () => new Pages.ScenesPage()),
 		("Chat", () => new Pages.ChatPage()),
 		("Standard controls", () => new Pages.ControlsPage()),
 		("Device", () => new Pages.DevicePage()),
